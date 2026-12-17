@@ -14,7 +14,6 @@ import * as THREE from 'three';
 import { loadMixamoAvatar } from '../avatar-loader.js';
 import { createBookReader, bookDir } from '../objects/bookreader.js';
 import { createJournal } from '../objects/journal.js';
-import { createLetterbox, openLetterbox } from './boite-aux-lettres.js';
 
 // La séance vit dans engine/evelyn-core.js (window.EvelynTherapy). Personne d'autre ne le charge ici : on le charge nous-mêmes.
 // Import « à part » : s'il échoue, la neige marche quand même et la console dit pourquoi.
@@ -1757,7 +1756,7 @@ function buildHouse(parent, opts) {
   }
 
   // ==========================================
-  // ALLÉE, PARKING, PANNEAU, BOÎTE AUX LETTRES, CLÔTURE, BOIS, NEIGE
+  // ALLÉE, PARKING, PANNEAU, CLÔTURE, BOIS, NEIGE
   // ==========================================
 
   // Sol qui se fond dans la neige : plan à bords flous (avant : des boîtes à bords nets et couleur sable, qui se voyaient comme un rectangle)
@@ -1784,14 +1783,6 @@ function buildHouse(parent, opts) {
   }
   softGround(2.3, 4.8, 0, FZ + 4.6, 0x585c5e, 0.9, 0.22, 0.03);     // allée déneigée jusqu'au porche
   softGround(11.5, 7.0, 0, FZ + 5.5, 0x777a7b, 0.85, 0.3, 0.025);   // aire de retournement au bout de la route
-
-  // Boîte aux lettres
-  addBox(0.1, 1.1, 0.1, mWood, -3.2, 0.55, FZ + 5.2);
-  addBox(0.5, 0.3, 0.26, mMetal, -3.2, 1.2, FZ + 5.2);
-  addBox(0.46, 0.06, 0.22, mSnow, -3.2, 1.38, FZ + 5.2);
-  addBox(0.03, 0.2, 0.03, new THREE.MeshStandardMaterial({ color: 0x8a1c14, roughness: 0.7 }), -2.93, 1.3, FZ + 5.2);
-
-  createLetterbox(h, -3.2, 1.2, FZ + 5.2, camera, canvasEl);       // h = le repère dans lequel la boîte est dessinée (g est décalé de ZOFF : la zone de clic ne tombait pas sur la boîte)
 
   // Clôture basse de chaque côté de l'allée
   const fenceZ = FZ + 3.1;
@@ -1862,7 +1853,6 @@ function buildHouse(parent, opts) {
 
   const ITEMS = {};
   function addItem(id, o) { o.id = id; ITEMS[id] = o; return o; }
-  addItem('mailbox', { rooms: ['outside'], x: -3.2, z: FZ + 5.2, range: 2.4, label: function () { return 'MAIL'; }, fn: function () { openLetterbox(); } });   // bouton d'action + clic (tactile aussi)
 
   // Sièges : on s'assoit en cliquant dessus (zone de clic invisible autour du meuble)
   const SITS = {};
@@ -3029,13 +3019,13 @@ function buildHouse(parent, opts) {
       p1c: { x: 0, z: 0.85 }, p1w: { x: 0, z: 1.95 }, w2: { x: 0, z: 3.2 },
       wN: { x: -3.8, z: 1.95 }, wS: { x: -3.8, z: 3.6 },
       outside: { x: 0, z: ZF + 1.4 },                     // sur le perron, devant la porte d'entrée : c'est par là qu'elle entre et sort
-      yard: { x: 0, z: D / 2 + 3.6 }, mail: { x: -3.2, z: D / 2 + 4.5 },   // jusqu'à la boîte aux lettres
+      yard: { x: 0, z: D / 2 + 3.6 },
       swSession: { x: -1.9, z: -1.05 }, swBedroom: { x: 4.2, z: -1.05 }, swCorridor: { x: 0.95, z: 0.85 }, swWaiting: { x: 1.3, z: 4.15 }
     };
     const EDGES = [
       ['armchair', 's1'], ['s1', 's2'], ['s2', 'sdoor'], ['s2', 'swSession'], ['sdoor', 'c1', 'door:session'],
       ['c1', 'c2'], ['c2', 'c3'], ['c3', 'b1', 'door:bedroom'], ['b1', 'b2'], ['b2', 'bedside'], ['bedside', 'bed'], ['b2', 'write'], ['b1', 'swBedroom'],
-      ['c2', 'p1c'], ['p1c', 'swCorridor'], ['p1c', 'p1w', 'door:p1'], ['p1w', 'w2'], ['w2', 'swWaiting'], ['w2', 'wN'], ['w2', 'wS'], ['w2', 'outside', 'door:front'], ['outside', 'yard'], ['yard', 'mail']
+      ['c2', 'p1c'], ['p1c', 'swCorridor'], ['p1c', 'p1w', 'door:p1'], ['p1w', 'w2'], ['w2', 'swWaiting'], ['w2', 'wN'], ['w2', 'wS'], ['w2', 'outside', 'door:front'], ['outside', 'yard']
     ];
     let evDeparting = false;
     const EV = { node: 'armchair', mode: 'sit', x: CHAIR.x, z: CHAIR.z, y: F, yaw: AVATAR_YAW, anim: '', steps: [] };
@@ -3225,23 +3215,6 @@ function buildHouse(parent, opts) {
       evPrevHome = home;
     }
 
-    // elle sort jusqu'à la boîte, écrit, puis rentre ; la lettre est déposée quand elle a fini
-    if (!DREAM) window.evSortir = function () {
-      return new Promise(function (fini) {
-        let essais = 0, arrivee = false;
-        (function essayer() {
-          const non = !evAvatar ? 'son corps n’est pas encore chargé' : !evelynHome() ? 'elle n’est pas chez elle' : talk.isOpen() ? 'vous êtes en séance' : introPhase === 'swing' || evSwOn ? 'elle est sur la balançoire' : '';
-          if (non) {
-            console.log('[courrier] elle ne peut pas sortir : ' + non);
-            if (++essais < 18) return setTimeout(essayer, 10000);   // on attend jusqu'à 3 min
-            return fini();
-          }
-          console.log('[courrier] elle se lève et va à la boîte');
-          evPush(stepGoto('mail'), stepFace(0), stepWait(5, 'touch'), stepSet(function () { arrivee = true; fini(); }), stepGoto('w2'));
-          setTimeout(function () { if (!arrivee) console.warn('[courrier] elle n’est pas arrivée à la boîte (trajet annulé, ou tu n’étais pas dans la neige)'); fini(); }, 60000);
-        })();
-      });
-    };
     const evelynApi = {
       // TÉLÉPORTATION : elle apparaît directement assise dans son fauteuil (début de séance), sans marcher depuis la porte.
       // À appeler AVANT de mettre son lieu (a.loc) à therapist_house : evFlow ne rejoue alors pas l'arrivée par la porte.
@@ -3794,6 +3767,7 @@ function buildHouse(parent, opts) {
       const st = sayState, line = st.lines[st.i], last = st.i === st.lines.length - 1;
       sayEl.querySelector('.t').textContent = line;
     if (window.evSpeak) window.evSpeak(line);
+      try { if (window.EvelynTherapy && window.EvelynTherapy.dit) window.EvelynTherapy.dit('toi', line); } catch (e) { /* rien */ }
       sayEl.querySelector('.c').innerHTML = '';
       st.seen = 0;
       IN.talkUntil = performance.now() + Math.min(6000, 1200 + line.length * 55);
@@ -4003,14 +3977,10 @@ function buildHouse(parent, opts) {
     async function chatSend() {
       const text = CHAT.input.value.trim();
       chatClose();
+      try { if (text && window.EvelynTherapy && window.EvelynTherapy.dit) window.EvelynTherapy.dit('la personne', text); } catch (e) { /* rien */ }
       if (!text || CHAT.busy) return;
       CHAT.busy = true; LIFE.next = LIFE.t + 120; evSay('…', null, null, { direct: true });
       try {
-        if (/l+e*t+r+e|elttre|letter|po[eè]me|poem|courrier|bo[iî]te/i.test(text) && window.evCourrier) {          // une lettre demandée : elle sort l'écrire, sans rien dire
-          evHideSay(); CHAT.busy = false;
-          window.evCourrier(text);
-          return;
-        }
         if (/l[èe]ve[- ]toi|debout|stand up/i.test(text)) evelynApi.goTo(ROOM_NODE[zone] || 'w2');     // elle se lève vraiment
         const res = await window.EvelynTherapy.life({ perception: lifePerception('they are speaking to you') + '\nThey say to you: "' + text + '". Answer them now with do "say". Your words move nothing: never claim you did or are doing an action. ' + (FR ? 'Speak French.' : 'Speak English.') });
         const say = String((res && res.say) || '').trim().slice(0, 300);
@@ -4073,6 +4043,8 @@ function buildHouse(parent, opts) {
         try { if (HOUSE_ROOMS.indexOf(zone) >= 0 && window.EvelynTherapy && window.EvelynTherapy.presence) window.EvelynTherapy.presence(zone, secs); } catch (e) { /* rien */ }
       }
       if (LIFE.fails >= 4 && LIFE.t > LIFE.failUntil) LIFE.fails = 3;
+      // elle se réveille d'elle-même après 10 min (sinon, endormie, elle ne pensait plus jamais)
+      if (EV.mode === 'sleep' && !ST.on) { LIFE.slept = (LIFE.slept || 0) + dt; if (LIFE.slept > 600) { LIFE.slept = 0; evelynApi.wake(); } } else LIFE.slept = 0;
       if (LIFE.busy || LIFE.t < LIFE.next || LIFE.t - LIFE.lastAt < 25) return;
       if (!lifeAvail() || !evAvatar || ST.on || talk.isOpen() || reader.isOpen() || IN.s !== 'off' || EV.mode === 'sleep' || EV.steps.length || introPhase === 'swing' || evSwOn) { LIFE.next = LIFE.t + 10; return; }
       lifeThink();
@@ -4152,7 +4124,7 @@ function buildHouse(parent, opts) {
       if (onChair && !L.sat) { L.call = true; evelynApi.sit(); }      // tu viens de t'asseoir : elle vient
       L.sat = onChair;
       if (EV.steps.length || !sayIdle()) return;
-      if (L.after === 1) { L.after = 2; sessionPage(); return; }       // la séance vient de finir : elle va écrire
+      if (L.after === 1) { L.after = 2; sessionPage(); lifeWake('the session just ended: do what you want now, and keep what you said you would do', 30); return; }       // la séance vient de finir : elle va écrire
       if (L.after === 2) { L.after = 0; evSay(pickLine(S.bye)); return; }
       if (L.call) { if (!onChair) L.call = false; else if (EV.mode === 'sit' && EV.node === 'armchair') { L.call = false; introRoomOffer(); } return; }
       const near = Math.hypot(EV.x - playerL.x, EV.z - playerL.z) < 4;     // tu restes planté près d'elle trop longtemps
