@@ -511,6 +511,10 @@ nav a:hover::before {
             });
             game.src = 'world_base.html?launch=1';
             document.body.appendChild(game);
+            window.BTLoad.building = () => {
+                const b = game.contentWindow && game.contentWindow.BTLoad;
+                return b && b.buildProgress ? b.buildProgress() : 0;
+            };
         });
     }
 

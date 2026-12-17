@@ -16,7 +16,7 @@
 // Réglages rapides :
 const SKIP_AVATARS = false;   // false = les avatars sont préchargés PENDANT l'écran de chargement, jamais après. true = AUCUN avatar (requêtes vers avatars/ bloquées)
 const AVATARS_ON = ['es', 'robin', 'burnedtoast', 'evelyn'];   // dossiers de avatars/ chargés pour l'instant. Pour en ajouter un plus tard : écris son nom ici, ex. ['evelyn', 'oliver', 'pluie'] (leon, lou, nahara, veri, violet existent aussi)
-const SKIP_VIDEOS  = false;   // false = les vidéos sont aussi préchargées (gardées sur l'appareil, servies par sw.js)
+const SKIP_VIDEOS  = true;   // true = les vidéos ne sont PAS préchargées : elles se lisent en direct quand on les regarde
 const PRELOAD = false;        // false = le loader ne télécharge RIEN : il affiche l'écran, c'est le jeu qui charge ce dont il a besoin. true = ancien comportement (tout télécharger depuis le menu)
 const LOADER_MUSIC = 'audio/loader.mp3';   // musique jouée PENDANT l'écran de chargement du jeu ('' = aucune). Même volume / sourdine que le reste du jeu
 const PRELOAD_GAME = true;    // true = PENDANT l'écran de chargement du jeu, on télécharge TOUS les fichiers du site (images, sons, modèles 3D, avatars) : plus rien n'arrive en retard ni ne fait « bugger » le jeu. Écran retenu jusqu'à la fin
@@ -692,8 +692,13 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         const stop = startScene(progress, null, true, message);
 
         BT.active = function () { return !released; };
-        let evelynSeen = false, waitSince = 0;
-        BT.hold = function (n) { if (/^avatar:.*evelyn/i.test(n)) evelynSeen = true; if (!released) { holds[n] = (holds[n] || 0) + 1; lastEvent = performance.now(); } };
+        let evelynSeen = false, waitSince = 0, warmFrac = 0;
+        const seen = new Set();
+        BT.buildProgress = function () {          // avancement de la construction du monde (lu par le menu)
+            const left = Object.keys(holds).length, total = Math.max(seen.size, left);
+            return (document.readyState === 'complete' ? 0.1 : 0) + 0.6 * (total ? 1 - left / total : 0) + 0.3 * warmFrac;
+        };
+        BT.hold = function (n) { seen.add(n); if (/^avatar:.*evelyn/i.test(n)) evelynSeen = true; if (!released) { holds[n] = (holds[n] || 0) + 1; lastEvent = performance.now(); } };
         BT.release = function (n) { if (holds[n]) relCount++; if (holds[n] > 1) holds[n]--; else delete holds[n]; lastEvent = performance.now(); };
         BT.whenReady = function (fn) { if (released) fn(); else readyFns.push(fn); };
         let stopMusic = function () { };
@@ -770,7 +775,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
                     });
                 });
                 let n = 0;
-                for (const t of textures) { if (R.initTexture) R.initTexture(t); if (++n % 2 === 0) await pause(); }   // par petits paquets
+                for (const t of textures) { if (R.initTexture) R.initTexture(t); warmFrac = 0.8 * ++n / textures.size; if (n % 2 === 0) await pause(); }   // par petits paquets
                 await pause();
                 R.compile(S, camera);
                 await pause();
@@ -778,7 +783,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
                 render.call(R, S, camera);
             } catch (e) { console.warn('[ILLUSION] préchauffage incomplet :', e); }
             culled.forEach(function (o) { o.frustumCulled = true; });
-            warmed = true;
+            warmed = true; warmFrac = 1;
         }
         (function watch(now) {
             if (released) return;
@@ -819,9 +824,18 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
 
     // Menu (index.html) : après le mot de passe, à appeler DIRECTEMENT dans le clic (sinon le son est bloqué)
     BT.preloadSite = function (done) {
+        let buildSince = 0;
         buildUi(false);
         const stopMusic = startLoaderMusic();
-        const stop = startScene(function () { return pre.frac * 0.99; }, null, true, function () {
+        const stop = startScene(function () {
+            // 0 à 60 % : téléchargement ; 60 à 99 % : construction du monde
+            if (!BT.building) return pre.frac * 0.6;
+            buildSince = buildSince || Date.now();
+            const creep = 0.8 * (1 - Math.exp(-(Date.now() - buildSince) / 45000));   // avance doucement pendant les gros calculs
+            let real = 0;
+            try { real = BT.building(); } catch (e) { /* le jeu n'est pas encore là */ }
+            return 0.6 + 0.39 * Math.max(real, creep);
+        }, null, true, function () {
             return Date.now() - t0 > 30000 ? 'TAKING A WHILE, PLEASE WAIT' : '';
         });
         const t0 = Date.now();
