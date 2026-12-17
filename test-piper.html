@@ -1,0 +1,34 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Réglage de la voix</title>
+<style>body{font:16px sans-serif;max-width:640px;margin:20px auto;padding:0 16px}section{border:1px solid #bbb;border-radius:8px;padding:12px;margin:14px 0}input[type=range],textarea{width:100%;box-sizing:border-box}textarea{font:inherit}button{font:inherit;padding:8px 14px;margin:6px 6px 0 0}#m{font-weight:bold}</style>
+<h2>Réglage de la voix d'Evelyn</h2><p id="m">Règle, écoute, puis clique sur « Garder ».</p><div id="z"></div>
+<script src="voix/piper-voice.js"></script>
+<script>
+const DEF={fr:{length_scale:0.96,noise_scale:0.58,noise_w:0.63},en:{length_scale:0.96,noise_scale:0.5,noise_w:0.49}};
+const R=[['length_scale','Lenteur (plus grand = plus lent)',0.7,1.5],['noise_scale','Intonation',0,1.2],['noise_w','Rythme',0,1.3]];
+const V={fr:['Français (Jessica)',"Bonjour Déborah, je suis contente de te revoir. Prends ton temps. Comment tu te sens aujourd'hui ?"],en:['Anglais',"Hello, I'm glad to see you again. Take your time. How are you feeling today?"]};
+let S={};try{S=JSON.parse(localStorage.getItem('bt_voix'))||{}}catch(e){}
+const say=t=>m.textContent=t;
+for(const l in V){
+ const d=document.createElement('section');d.innerHTML=`<h3>${V[l][0]}</h3>`+R.map(r=>`<label>${r[1]} : <output></output><input type="range" data-k="${r[0]}" min="${r[2]}" max="${r[3]}" step="0.01"></label>`).join('')+`<textarea rows="3"></textarea><button>Écouter</button><button>Garder ce réglage</button><button>Remettre par défaut</button>`;
+ z.append(d);
+ const I=[...d.querySelectorAll('input')],T=d.querySelector('textarea'),[play,keep,reset]=d.querySelectorAll('button');T.value=V[l][1];
+ const show=()=>I.forEach(i=>i.previousElementSibling.value=i.value);
+ const set=o=>{I.forEach(i=>i.value=o[i.dataset.k]);show()};
+ const get=()=>Object.fromEntries(I.map(i=>[i.dataset.k,+i.value]));
+ const store=()=>localStorage.setItem('bt_voix',JSON.stringify(S));
+ set({...DEF[l],...S[l]});I.forEach(i=>i.oninput=show);
+ reset.onclick=()=>{set(DEF[l]);delete S[l];store();say('Réglage par défaut remis.')};
+ keep.onclick=()=>{S[l]=get();store();say('Gardé : '+l+' '+JSON.stringify(S[l]))};
+ play.onclick=async()=>{
+  if(!window.PiperVoice)return say('voix/piper-voice.js est introuvable.');
+  say('Chargement…');
+  if(!await PiperVoice.preload(l))return say('Erreur : '+PiperVoice.error);
+  PiperVoice.essai=get();
+  say('Lecture…');
+  const n=window.n=(window.n||0)+1;
+  let ko=false;
+  await PiperVoice.speak(T.value,l,()=>{ko=true;say('Erreur : '+(PiperVoice.error||'trop lent, réessaie'))});
+  if(!ko&&n===window.n)say('Terminé.');
+ };
+}
+</script></html>

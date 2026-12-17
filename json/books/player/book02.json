@@ -1,0 +1,11 @@
+{
+    "title":  "My memories of Zephyr",
+    "cover":  {
+                  "color":  "#14213d",
+                  "accent":  "#7aa2e3",
+                  "textColor":  "#cfe0ff",
+                  "symbol":  "none",
+                  "image":  "images/zephyr-cover.svg"
+              },
+    "locked":  "book02.bin"
+}
