@@ -23,7 +23,7 @@ const PRELOAD_GAME = true;    // true = PENDANT l'écran de chargement du jeu, o
 const PRELOAD_MAX_MB = 200;    // un fichier plus gros que ça n'est pas préchargé
 const PRELOAD_TIMEOUT = 60000; // 60 s SANS RECEVOIR un octet = on coupe et on réessaie (un gros fichier lent mais qui avance n'est pas coupé)
 const PRELOAD_CONCURRENCY = 6;
-const LAZY_OVERLAY = false;  // false = l'écran de chargement n'apparaît qu'UNE fois, au début (jamais au grimoire ni en cours de jeu)
+const LAZY_OVERLAY = true;   // true = l'écran revient pour un lieu lourd ou des fichiers pas encore arrivés ; false = seulement au début
 const LAZY_MIN_MS = 450;      // un fichier qui met plus de 450 ms à arriver fait revenir l'écran
 const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance...) ne démarre tant que l'écran de chargement est là ; ils démarrent à sa disparition
 //
@@ -145,6 +145,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     })();
 
     let running = false;
+    BT.light = true;   // true (téléphone ET ordinateur) = pas de préchargement de tout le site ; false = tout précharger (très long)
     const EMBED = window.parent !== window && /[?&]launch\b/.test(location.search);   // jeu préparé derrière le menu
     let ui = null;
 
@@ -519,7 +520,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     // ─── Préchargement de TOUT le site pendant l'écran de chargement du jeu ───
     // Les fichiers vont dans le cache du navigateur : quand le jeu les demande ensuite (image du grimoire, avatar, scène Yandere, son...),
     // ils arrivent tout de suite. L'écran reste affiché jusqu'à la fin ; la progression est la vraie (octets reçus / octets à recevoir).
-    const PRE_SKIP = /(^|\/)(image d'origine|reference)(\/|$)|(^|\/)notes\/illusion-save\.json$|\.(bin|psd|zip|rar|7z)$/i;
+    const PRE_SKIP = /(^|\/)(image d'origine|reference)(\/|$)|(^|\/)notes\/illusion-save\.json$|\.(pdf|bin|psd|zip|rar|7z)$/i;
     const pre = { frac: 0, files: 0, n: 0, finished: false };
     const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
     async function runPreload(onDone) {
@@ -532,7 +533,9 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             // Déjà tout téléchargé par le menu dans cet onglet : le jeu ne recommence pas, il construit seulement le monde
             let ready = false;
             try { ready = sessionStorage.getItem('bt-preloaded') === '1'; } catch (e) { /* tant pis */ }
+            // Sur téléphone : PAS de préchargement de tout le site (des heures). Le jeu charge seulement ce qu'il lui faut, comme avant.
             if (ready) { pre.frac = 1; pre.finished = true; onDone(); return; }
+            if (BT.light) files = files.filter(function (f) { return /\.fbx$/i.test(f.p); });   // mode léger : seulement les FBX, mais toujours eux
 
             files = files.filter(function (f) {
                 if (PRE_SKIP.test(f.p)) return false;

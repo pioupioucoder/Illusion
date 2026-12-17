@@ -1773,6 +1773,7 @@ export function createDreamcore(o) {
   // pour revenir à la maison / recommencer une partie : IllusionDreamcore.reset() dans la console
     // ---- Grimoire : direct teleport to any place of the dreamcore (no reload) ----
   // place : room | hill | park | arc | hall | metro | tree | restaurant | snow | asile | home.  Uses the same "resume" path as a page reload.
+  const seenPlaces = new Set(['home']);      // lieux déjà construits : plus d'écran
   function grimGoto(place, spot) {
     const PX = HILL.x, PZ = HILL.z, pk = zn => ({ zone: zn, at: -1, asked: false, ouv: 0, ox: PX, oz: PZ });
     const bed = d => ({ zone: 'bed', dream: Object.assign({ y: 0, vy: 0, t: 0 }, d) });
@@ -1790,7 +1791,13 @@ export function createDreamcore(o) {
       q = { zone: 'house', x: s.x, y: Number.isFinite(s.y) ? s.y : EYE, z: s.z, yaw: s.yaw || 0, pitch: s.pitch || 0 };
     }
     if (!q) return false;
-    try { if (window.BTLoad && window.BTLoad.begin) { const endLoad = window.BTLoad.begin('go-' + place); setTimeout(endLoad, 2500); } } catch (e) { /* pas de loader */ }   // l'écran de chargement revient pendant que le nouveau lieu se construit
+    // Première visite d'un lieu : on affiche l'écran de chargement, on le laisse se dessiner, PUIS on construit
+    if (!seenPlaces.has(place) && window.BTLoad && window.BTLoad.begin) {
+      seenPlaces.add(place);
+      const endLoad = window.BTLoad.begin('go-' + place);
+      setTimeout(function () { try { grimGoto(place, spot); } finally { setTimeout(endLoad, 1500); } }, 400);
+      return true;
+    }
     if (state !== 'house') leave();              // leaves the current dream cleanly (music, bedroom, park, cat)
     else if (window.IllusionDream && window.IllusionDream.active) window.IllusionDream.leave();   // rêve ouvert depuis le lit
     window.__grimQuick = q.zone === 'bed'; setTimeout(function () { window.__grimQuick = false; }, 5000);
@@ -2904,6 +2911,6 @@ window.IllusionDream = {
 };
 
 // Construit les mondes de rêve PENDANT l'écran de chargement, même sans dormir : buildBedroom() lance warmDreams() (neige, Final Stage, restaurant).
-if (window.BTLoad && window.BTLoad.active && window.BTLoad.active() && !/[?&]nowarm\b/.test(location.search)) {
+if (window.BTLoad && window.BTLoad.active && window.BTLoad.active() && !window.BTLoad.light && !/[?&]nowarm\b/.test(location.search)) {
     try { if (!bedApi) bedApi = buildBedroom(); } catch (e) { console.warn('[dreamcore] préconstruction impossible :', e); }
 }
