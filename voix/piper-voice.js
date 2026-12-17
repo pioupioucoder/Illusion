@@ -5,16 +5,9 @@
     var SRC = (document.currentScript && document.currentScript.src) || '';
     var BASE = SRC ? SRC.replace(/[^\/]*$/, '') : 'voix/';
     var VOICES = {
-        en: { model: 'piper-en.onnx', cfg: 'piper-en.onnx.json', reglage: { length_scale: 0.96, noise_scale: 0.5, noise_w: 0.49 } },
-        fr: { model: 'piper-fr-upmc.onnx', cfg: 'piper-fr-upmc.onnx.json', sid: 0, reglage: { length_scale: 1.18, noise_scale: 0.45, noise_w: 0.4 } }   // upmc-medium : locuteur 0 = Jessica (femme), 1 = Pierre (homme)
+        en: { model: 'piper-en.onnx', cfg: 'piper-en.onnx.json', reglage: { length_scale: 0.96, noise_scale: 0.42, noise_w: 0.43 } },
+        fr: { model: 'piper-fr-upmc.onnx', cfg: 'piper-fr-upmc.onnx.json', sid: 0, reglage: { length_scale: 1.35, noise_scale: 0.58, noise_w: 0.73 } }   // upmc-medium : locuteur 0 = Jessica (femme), 1 = Pierre (homme)
     };
-    // UNE fois : l'ancien réglage français gardé avec test-piper.html (trop rapide) passait avant celui du fichier
-    try {
-        if (!localStorage.getItem('bt_voix_lente')) {
-            var g = JSON.parse(localStorage.getItem('bt_voix') || '{}') || {};
-            delete g.fr; localStorage.setItem('bt_voix', JSON.stringify(g)); localStorage.setItem('bt_voix_lente', '1');
-        }
-    } catch (e) { /* rien */ }
     var CACHE = 'bt-piper-v1';
     var ort = null, phBlobs = null, scripts = {}, sessions = {}, loading = {};
     var ctx = null, current = null, token = 0, queue = Promise.resolve();
@@ -88,8 +81,7 @@
         var L = await load(lang), cfg = L.cfg, sid = VOICES[lang].sid || 0;
         var t0 = Date.now();
         var ids = await phonemize(text, cfg.espeak.voice);
-        var inf = Object.assign({}, cfg.inference, VOICES[lang].reglage);   // réglages choisis avec test-piper.html
-        // les anciens réglages gardés dans le navigateur (bt_voix) sont ignorés : seuls ceux de ce fichier comptent
+        var inf = Object.assign({}, cfg.inference, VOICES[lang].reglage);   // réglages écrits en dur ci-dessus (length_scale plus grand = plus lent)
         Object.assign(inf, PV.essai);   // réglage en cours d'essai (page de test seulement)
         var feeds = {
             input: new ort.Tensor('int64', BigInt64Array.from(ids.map(function (n) { return BigInt(n); })), [1, ids.length]),

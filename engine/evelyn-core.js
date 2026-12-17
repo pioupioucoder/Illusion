@@ -3940,10 +3940,19 @@ function evBrowserSpeak(text, lang) {
 // Le français n'est autorisé que sur TON navigateur : dans la console (F12) tape une fois  localStorage.setItem('bt_fr','1')  puis recharge.
 // Tous les autres joueurs : Evelyn parle et écrit en anglais, toujours.
 function frAllowed() { try { return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true; } catch (e) { return false; } }   // bt_sync_on = ce navigateur est connecté au compte Google ADMIN (save-data.js)
+// Anglais seulement si la phrase est clairement anglaise ; dans le doute (« Oui. », « Bien sûr. ») : français.
+function evEstAnglais(t) {
+    const mots = String(t).toLowerCase().split(/[^a-zà-ÿœ']+/);
+    const en = /^(i|i'm|i'll|you|you're|your|the|is|are|am|my|don't|it's|what|why|how|yes|hello|hi|not|can|would|it|that|this|of|and|with|have|just|know|feel|think|please|thank|thanks|okay|to|we|be|here|there)$/;
+    const fr = /^(je|j'ai|tu|vous|nous|c'est|est|suis|pas|oui|non|bien|merci|bonjour|salut|le|la|les|un|une|des|de|du|et|que|qui|pour|avec|dans|mon|ma|mes|ton|ta|toi|moi|ça|sûr|ici|rien|mais)$/;
+    let a = 0, f = 0;
+    mots.forEach(m => { if (en.test(m)) a++; if (fr.test(m)) f++; });
+    return a > f;
+}
 if (typeof window !== 'undefined') window.evSpeak = function (text) {
     const t = String(text || '').replace(/[♪]/g, ' ').trim();
     if (!t) return;
-    const lang = frAllowed() && /[éèêàçùœ]|\b(je|tu|vous|est|pas|une|les|des|que|pour)\b/i.test(t) ? 'fr' : 'en';
+    const lang = frAllowed() && !evEstAnglais(t) ? 'fr' : 'en';
     if (window.PiperVoice && !window.PiperVoice.failed) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* rien */ } window.PiperVoice.speak(t, lang, function () { evBrowserSpeak(t, lang); }); return; }
     evBrowserSpeak(t, lang);
 };
