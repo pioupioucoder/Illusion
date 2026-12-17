@@ -91,7 +91,12 @@ function makeSleepable(o) {
   const S = { phase: 'idle', t: 0, clock: 0 };
   const startPos = new THREE.Vector3(), startQ = new THREE.Quaternion();
   const lyingQ = new THREE.Quaternion();
-  const _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0), _tg = new THREE.Vector3();
+  const e0 = new THREE.Euler(), e1 = new THREE.Euler(), PITCH = Math.PI / 2 - 0.01;
+  let yaw1 = 0;
+  function pencher(k) {                                  // 0 = debout, 1 = couché : on tourne la tête puis on lève les yeux, jamais de roulis
+    const d = Math.atan2(Math.sin(yaw1 - e0.y), Math.cos(yaw1 - e0.y));
+    camera.quaternion.setFromEuler(e1.set(e0.x + (PITCH - e0.x) * k, e0.y + d * k, 0, 'YXZ'));
+  }
   const ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   const autoWake = o.autoWake === undefined ? 8 : o.autoWake;
 
@@ -118,9 +123,9 @@ function makeSleepable(o) {
     if (S.phase !== 'idle') return;
     startPos.copy(camera.position);
     startQ.copy(camera.quaternion);
-    _tg.copy(o.lyingPos).add(_up);                       // regard vers le plafond, le haut de l'écran vers la tête de lit
-    _m.lookAt(o.lyingPos, _tg, o.headDir);
-    lyingQ.setFromRotationMatrix(_m);
+    e0.setFromQuaternion(startQ, 'YXZ');
+    yaw1 = Math.atan2(o.headDir.x, o.headDir.z);        // au plafond, le haut de l'écran vers la tête de lit
+    lyingQ.setFromEuler(e1.set(PITCH, yaw1, 0, 'YXZ'));
     next('lying');
   }
 
@@ -139,7 +144,7 @@ function makeSleepable(o) {
       const e = ease(k);
       camera.position.lerpVectors(startPos, o.lyingPos, e);
       camera.position.y += Math.sin(Math.PI * e) * 0.12;
-      camera.quaternion.copy(startQ).slerp(lyingQ, e);
+      pencher(e);
       if (k >= 1) next('rest');
     } else if (S.phase === 'rest') {
       camera.position.copy(o.lyingPos);
@@ -167,7 +172,7 @@ function makeSleepable(o) {
       const e = ease(k);
       camera.position.lerpVectors(o.lyingPos, startPos, e);
       camera.position.y += Math.sin(Math.PI * e) * 0.15;
-      camera.quaternion.copy(lyingQ).slerp(startQ, e);
+      pencher(1 - e);
       if (k >= 1) { setLids(0); S.phase = 'idle'; }
     }
   }
@@ -2609,11 +2614,12 @@ function buildHouse(parent, opts) {
         apply: function (e) { drawer.position.z = nz + 0.2 + 0.28 * e; }
       });
 
-      // ── dans le tiroir, sous le carnet : un revolver et ses balles (on les prend en cliquant dessus, tiroir ouvert) ──
+      // ── dans le placard, sous les vêtements : un revolver et ses balles (on les prend en cliquant dessus, placard ouvert) ──
       const GUN_AMMO = 12;                                           // RÉGLAGE : balles de rechange (le revolver arrive déjà chargé : 6)
       const gunKey = 'bt_evelyn_gun';
       let gunTaken = false; try { gunTaken = localStorage.getItem(gunKey) === '1'; } catch (e) { /* rien */ }
-      const gunWrap = new THREE.Group(); gunWrap.userData.use = 'gun'; drawer.add(gunWrap);
+      const gunWrap = new THREE.Group(); gunWrap.userData.use = 'gun';
+      let wardrobeOp = null;
       if (!gunTaken) {
         const steel = new THREE.MeshLambertMaterial({ color: 0x3a3f46, emissive: 0x16181b }), woodG = new THREE.MeshLambertMaterial({ color: 0x5a3820, emissive: 0x1a0f08 });
         const brass = new THREE.MeshLambertMaterial({ color: 0xb8892e, emissive: 0x2a1e08 }), lead = new THREE.MeshLambertMaterial({ color: 0x8a8f96, emissive: 0x1a1b1d });
@@ -2646,8 +2652,8 @@ function buildHouse(parent, opts) {
         return true;
       }
       addItem('gun', {
-        rooms: ['bedroom'], x: nx, z: nz + 0.45, range: 2.0,
-        enabled: function () { return !gunTaken && drawerOp.goal === 1 && drawerOp.t > 0.6; },
+        rooms: ['bedroom'], x: X_P3 + 1.0, z: -1.75, range: 2.0,
+        enabled: function () { return !gunTaken && !!wardrobeOp && wardrobeOp.goal === 1 && wardrobeOp.t > 0.6; },
         label: function () { return 'TAKE REVOLVER'; },
         fn: takeGun
       });
@@ -2666,6 +2672,7 @@ function buildHouse(parent, opts) {
         addBox(0.34, 0.78 + (i % 3) * 0.06, 0.05, rm('bedroom', clothCols[i], { r: 1 }), (WX0 + WX1) / 2, F + 1.2 - (i % 3) * 0.03, WZ0 + 0.14 + i * 0.16);
       }
       solid(WX0, WX1, WZ0, WZ1);
+      gunWrap.position.set((WX0 + WX1) / 2, F + 0.17, -1.58); h.add(gunWrap);          // au fond du placard, sous ses vêtements
       const wDoors = [];
       [{ hz: WZ0, dir: 1, th: 1 }, { hz: WZ1, dir: -1, th: -1 }].forEach(function (d) {
         const pv = new THREE.Group();
@@ -2676,7 +2683,7 @@ function buildHouse(parent, opts) {
         pv.children.forEach(function (c) { c.userData.use = 'wardrobe'; });
         wDoors.push({ pv: pv, th: d.th });
       });
-      addOpenable('wardrobe', {
+      wardrobeOp = addOpenable('wardrobe', {
         rooms: ['bedroom'], x: WX1 + 0.4, z: -1.75, range: 2.4,
         apply: function (e) { wDoors.forEach(function (w) { w.pv.rotation.y = w.th * 1.95 * e; }); }
       });
@@ -3235,7 +3242,7 @@ function buildHouse(parent, opts) {
       },
       sleep: function (dx) {
         return evPush(stepGoto('bed'), stepSet(function () {
-          EV.x = BED.x + SLEEP_POSE.x + (dx || 0); EV.z = BED.z + SLEEP_POSE.z; EV.y = F + 0.55 + SLEEP_POSE.y; EV.yaw = SLEEP_POSE.yaw; EV.mode = 'sleep'; EV.node = 'bed'; evAnim('sleep');
+          EV.bedDx = dx || -0.42; EV.x = BED.x + SLEEP_POSE.x + EV.bedDx; EV.z = BED.z + SLEEP_POSE.z; EV.y = F + 0.55 + SLEEP_POSE.y; EV.yaw = SLEEP_POSE.yaw; EV.mode = 'sleep'; EV.node = 'bed'; evAnim('sleep');
         }));
       },
       wake: function () {
@@ -3559,7 +3566,7 @@ function buildHouse(parent, opts) {
         ['La tempête est partie. Et toi, ça va mieux ?'],
         ['Tu as les yeux de quelqu’un qui a beaucoup rêvé.']
       ],
-      morningGun: [["Prends ce qu’il y a sous mon carnet, dans le tiroir."], ["Prends ce qu’il y a sous mon carnet, dans le tiroir."], ["Prends ce qu’il y a sous mon carnet, dans le tiroir."]],
+      morningGun: [["Regarde dans mon placard, sous mes vêtements."], ["Regarde dans mon placard, sous mes vêtements."], ["Regarde dans mon placard, sous mes vêtements."]],
       morningSwing: [["La balançoire est dehors, si tu veux."], ["La balançoire est dehors, si tu veux."], ["La balançoire est dehors, si tu veux."], ["La balançoire est dehors, si tu veux."]],
       swingHint: ["La balançoire est dehors."],
       stormHint: 'Evelyn dort.',
@@ -3602,7 +3609,7 @@ function buildHouse(parent, opts) {
         ['The storm is gone.'],
         ['You have the eyes of someone who dreamed a lot.']
       ],
-      morningGun: [["Take what is under my notebook, in the drawer."], ["Take what is under my notebook, in the drawer."], ["Take what is under my notebook, in the drawer."]],
+      morningGun: [["Look in my wardrobe, under my clothes."], ["Look in my wardrobe, under my clothes."], ["Look in my wardrobe, under my clothes."]],
       morningSwing: [["The swing is outside, if you like."], ["The swing is outside, if you like."], ["The swing is outside, if you like."], ["The swing is outside, if you like."]],
       swingHint: ["The swing is outside."],
       stormHint: 'Evelyn is asleep. There is room beside her.',
@@ -4413,17 +4420,36 @@ function buildHouse(parent, opts) {
       }
       if (avatar) {
         avatar.position.set(EV.x + AVATAR_OFFSET.x, EV.y + AVATAR_OFFSET.y, EV.z + AVATAR_OFFSET.z);
-      // au lit : on lit la position réelle de son bassin et de sa tête, puis on la recentre, tête vers le mur du fond
+      // au lit : on mesure le corps VRAIMENT affiché (les os seuls la laissaient en travers), puis : dans la longueur du lit,
+      // tête à l'oreiller, sur sa moitié, et posée SUR la couette
       if (EV.mode === 'sleep' && avatar.parent) {
-        let hips = null, head = null;
         avatar.updateMatrixWorld(true);
-        avatar.traverse(function (o) { if (!o.isBone) return; if (!hips && /Hips$/i.test(o.name)) hips = o; if (!head && /Head$/i.test(o.name)) head = o; });
-        if (hips && head) {
-          const h = avatar.parent.worldToLocal(hips.getWorldPosition(new THREE.Vector3())), t = avatar.parent.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
-          let turn = Math.PI - Math.atan2(t.x - h.x, t.z - h.z);
+        const pts = [], v = new THREE.Vector3();
+        let head = null;
+        avatar.traverse(function (o) {
+          if (o.isBone && !head && /Head$/i.test(o.name)) head = o;
+          if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+          const n = o.geometry.attributes.position.count, pas = Math.max(1, Math.floor(n / 250));
+          for (let i = 0; i < n; i += pas) {
+            if (o.getVertexPosition) o.getVertexPosition(i, v);
+            else { v.fromBufferAttribute(o.geometry.attributes.position, i); if (o.isSkinnedMesh) (o.applyBoneTransform || o.boneTransform).call(o, i, v); }
+            pts.push(avatar.parent.worldToLocal(o.localToWorld(v.clone())));
+          }
+        });
+        if (pts.length > 20) {
+          const box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new THREE.Vector3());
+          let xx = 0, zz = 0, xz = 0;
+          pts.forEach(function (p) { const dx = p.x - c.x, dz = p.z - c.z; xx += dx * dx; zz += dz * dz; xz += dx * dz; });
+          const t = 0.5 * Math.atan2(2 * xz, xx - zz);                // axe le plus long du corps, vu de dessus
+          let ax = Math.cos(t), az = Math.sin(t);
+          if (head) { const q = avatar.parent.worldToLocal(head.getWorldPosition(new THREE.Vector3())); if ((q.x - c.x) * ax + (q.z - c.z) * az < 0) { ax = -ax; az = -az; } }
+          let turn = Math.PI - Math.atan2(ax, az);                     // la tête vers le mur du fond
           turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-          EV.yaw += turn * 0.15; EV.x += (BED.x - h.x) * 0.15; EV.z += (BED.z - h.z) * 0.15;
-          avatar.rotation.y += turn * 0.15;
+          EV.yaw += turn * 0.15;
+          EV.x += (BED.x + (EV.bedDx === undefined ? -0.42 : EV.bedDx) - c.x) * 0.15;
+          EV.z += (IZ0 + 0.3 - box.min.z) * 0.15;
+          EV.y += (F + 0.77 - box.min.y) * 0.15;
+          avatar.position.set(EV.x + AVATAR_OFFSET.x, EV.y + AVATAR_OFFSET.y, EV.z + AVATAR_OFFSET.z);
         }
       }
         avatar.rotation.y = EV.yaw;
