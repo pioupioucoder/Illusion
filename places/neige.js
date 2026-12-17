@@ -3228,9 +3228,18 @@ function buildHouse(parent, opts) {
     // elle sort jusqu'à la boîte, écrit, puis rentre ; la lettre est déposée quand elle a fini
     if (!DREAM) window.evSortir = function () {
       return new Promise(function (fini) {
-        if (!evAvatar || !evelynHome() || talk.isOpen() || introPhase === 'swing' || evSwOn) return fini();
-        setTimeout(fini, 60000);
-        evPush(stepGoto('mail'), stepFace(0), stepWait(5, 'touch'), stepSet(fini), stepGoto('w2'));
+        let essais = 0, arrivee = false;
+        (function essayer() {
+          const non = !evAvatar ? 'son corps n’est pas encore chargé' : !evelynHome() ? 'elle n’est pas chez elle' : talk.isOpen() ? 'vous êtes en séance' : introPhase === 'swing' || evSwOn ? 'elle est sur la balançoire' : '';
+          if (non) {
+            console.log('[courrier] elle ne peut pas sortir : ' + non);
+            if (++essais < 18) return setTimeout(essayer, 10000);   // on attend jusqu'à 3 min
+            return fini();
+          }
+          console.log('[courrier] elle se lève et va à la boîte');
+          evPush(stepGoto('mail'), stepFace(0), stepWait(5, 'touch'), stepSet(function () { arrivee = true; fini(); }), stepGoto('w2'));
+          setTimeout(function () { if (!arrivee) console.warn('[courrier] elle n’est pas arrivée à la boîte (trajet annulé, ou tu n’étais pas dans la neige)'); fini(); }, 60000);
+        })();
       });
     };
     const evelynApi = {

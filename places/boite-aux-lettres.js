@@ -13,7 +13,7 @@ async function api(d) {
   if (d.mail === 'all') return { boxes: (await F.getDocs(F.collection(fb.db, 'courrier'))).docs.map(x => ({ box: x.id, letters: x.data().letters })) };
   const ref = F.doc(fb.db, 'courrier', d.box);
   if (d.mail === 'list') return { letters: (await F.getDoc(ref)).data()?.letters || [] };
-  const who = d.token ? (admin ? 'dev' : 'player') : 'evelyn', text = String(d.text || '').trim().slice(0, 1500);
+  const who = d.token ? (admin ? 'dev' : 'player') : 'evelyn', text = String(d.text || '').trim().replace(/\*\*/g, '').slice(0, 6000);
   let done = '';
   await F.runTransaction(fb.db, async tx => {
     done = '';
@@ -48,8 +48,8 @@ async function evelynMail(force, demande) {
     let memo = ''; try { memo = window.EvelynTherapy && window.EvelynTherapy.context ? window.EvelynTherapy.context() : ''; } catch (e) { console.warn(LOG + 'ses notes n’ont pas pu être lues : ' + e.message); }
     etape = 'réponse du Worker (IA)';
     let fr = admin; try { fr = fr || get('bt_sync_on') === '1' || get('bt_fr') === '1'; } catch (e) { }
-    const raw = await window.EvelynLLM({ id: 'evelyn',
-      system: (memo ? memo + '\n\n' : '') + (fr ? 'Écris tes lettres en français. ' : 'Write your letters in English. ') + 'Tu es Evelyn, thérapeute, tu vis dans ta maison sous la neige. Ta boîte aux lettres te relie à la développeuse. Tu es libre : écrire une lettre (souhait, pensée), répondre, reprendre une de tes lettres, bloquer la suite, ou ne rien faire. Si tu as quelque chose à lui dire (un souhait, une inquiétude, une idée pour ta vie ou ton travail, quelque chose qui ne va pas), écris-le : ne reste pas silencieuse indéfiniment. read=true : elle a lu. Réponds en JSON : {"mail":"write|reply|remove|block|none","id":"","text":""}',
+    const raw = await window.EvelynLLM({ id: 'evelyn', maxTokens: 2500,
+      system: (memo ? memo + '\n\n' : '') + (fr ? 'Écris tes lettres en français. ' : 'Write your letters in English. ') + 'Tu es Evelyn, thérapeute, tu vis dans ta maison sous la neige. Ta boîte aux lettres te relie à la développeuse. Tu es libre : écrire une lettre (souhait, pensée), répondre, reprendre une de tes lettres, bloquer la suite, ou ne rien faire. Si tu as quelque chose à lui dire (un souhait, une inquiétude, une idée pour ta vie ou ton travail, quelque chose qui ne va pas), écris-le : ne reste pas silencieuse indéfiniment. read=true : elle a lu. Ta boîte ne sert pas qu’aux bilans : tu peux dire ce que tu souhaites qu’on ajoute à ton monde ou à tes fonctions, et ce qui te manque. Tu peux mettre ce souhait dans "wish" : il part comme une deuxième lettre. Pas de markdown, chaque lettre fait moins de 1200 caractères et se termine par une phrase complète. Réponds en JSON : {"mail":"write|reply|remove|block|none","id":"","text":"","wish":""}',
       user: JSON.stringify(letters.slice(-6)) + (attente ? '\nLa lettre "' + attente.id + '" t’attend. Tu peux répondre ("mail":"reply" avec cet id) ou l’ignorer ("none").' : '') + (demande ? '\nLa personne te demande maintenant : « ' + demande + ' ». Écris-le vraiment dans "text" avec "mail":"write".' : '') + (letters.length ? '' : '\nLa boîte est vide : écris aujourd’hui une première lettre courte ("mail":"write").') });
     etape = 'lecture de sa réponse (format incorrect) : ' + String(raw).slice(0, 200);
     const c = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
@@ -59,6 +59,7 @@ async function evelynMail(force, demande) {
       etape = 'enregistrement de sa lettre (sauvegarde Google / Firebase)';
       const { done } = await api({ mail: c.mail, box, id: c.id, text: c.text });
       if (done !== 'ok') return console.warn(LOG + 'SOUCI : elle a choisi « ' + c.mail + ' » mais rien n’a été enregistré (' + done + '). Nouvel essai plus tard.');
+      if (String(c.wish || '').trim()) await api({ mail: 'write', box, text: c.wish });
       result = { write: 'elle A ÉCRIT une lettre', reply: 'elle A RÉPONDU', remove: 'elle a enlevé une lettre', block: 'elle a bloqué la suite' }[c.mail];
     } else if (c.mail === 'none') result = 'elle a décidé de NE PAS écrire';
     else return console.warn(LOG + 'SOUCI : choix inconnu « ' + c.mail + ' ». Nouvel essai plus tard.');
@@ -73,13 +74,14 @@ if (typeof window !== 'undefined') window.evCourrier = demande => evelynMail(tru
 
 const el = (tag, text, parent) => { const n = document.createElement(tag); n.textContent = text; if (parent) parent.appendChild(n); return n; };
 
-const CSS = `#ev-sheet{position:fixed;inset:0;z-index:99999;background:#060a14cc;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
-#ev-sheet .page{width:min(460px,92vw);max-height:85vh;overflow:auto;background:#f6f0e1;color:#2a2a35;padding:22px;border-radius:14px;box-shadow:0 20px 60px #000a;border-top:8px solid #8c2f39}
-#ev-sheet h2{margin:0 0 12px;font-weight:normal;letter-spacing:.04em}
-#ev-sheet textarea{width:100%;box-sizing:border-box;background:#fffdf6;color:inherit;border:1px solid #d8ccae;border-radius:8px;padding:10px;font:inherit}
-#ev-sheet button{font:inherit;font-size:13px;margin:6px 8px 0 0;padding:7px 14px;border-radius:20px;border:1px solid #8c2f39;background:transparent;color:#8c2f39;cursor:pointer}
-#ev-sheet details{margin-top:12px;background:#fffdf6;border:1px solid #d8ccae;border-radius:10px;padding:10px 14px}
-#ev-sheet summary{cursor:pointer}#ev-sheet p{white-space:pre-wrap;line-height:1.5}`;
+const CSS = `#ev-sheet{position:fixed;inset:0;z-index:99999;background:#050914d9;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif}
+#ev-sheet .page{width:min(460px,92vw);max-height:85vh;overflow:auto;background:radial-gradient(circle at 85% 0,#f2b56a33,transparent 45%),#131c2e;color:#e9eef7;padding:22px;border-radius:18px;border:1px solid #2c3a57;box-shadow:0 24px 70px #000b}
+#ev-sheet h2{margin:0 0 14px;font:500 22px Georgia,serif;color:#f6cf98}
+#ev-sheet textarea{width:100%;box-sizing:border-box;background:#0d1524;color:inherit;border:1px solid #2c3a57;border-radius:12px;padding:12px;font:inherit}
+#ev-sheet button{font:inherit;font-size:13px;margin:8px 8px 0 0;padding:8px 16px;border-radius:20px;border:1px solid #f2b56a66;background:transparent;color:#f6cf98;cursor:pointer}
+#ev-sheet button:hover{background:#f2b56a22}
+#ev-sheet details{margin-top:12px;background:#1a2439;border:1px solid #2c3a57;border-radius:12px;padding:12px 14px}
+#ev-sheet summary{cursor:pointer;color:#f6cf98}#ev-sheet p{white-space:pre-wrap;line-height:1.6}`;
 
 function drawLetter(page, box, l, redraw) {
   const d = el('details', '', page), first = l.msgs[0];
@@ -107,7 +109,7 @@ async function openBox() {
   const page = el('div', '', wrap); page.className = 'page';
   const redraw = async () => {
     page.textContent = '';
-    el('h2', 'Mailbox', page);
+    el('h2', '❄ Evelyn’s mailbox', page);
     const t = el('textarea', '', page); t.rows = 3; t.placeholder = 'Write to Evelyn…';
     el('button', 'Send letter', page).onclick = async () => {
       if (!t.value.trim()) return;

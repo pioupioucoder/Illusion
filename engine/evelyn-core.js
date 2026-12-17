@@ -663,7 +663,7 @@ async function defaultLLM(o) {
         messages: [{ role: 'user', text: o.user }],
         temperature: typeof o.temperature === 'number' ? o.temperature : 0.9,      // séance : plus bas = suit mieux le format et ses notes
         // ... la suite inchangée
-        maxOutputTokens: cfg.avatarMaxTokens || 1000,                 // gpt-oss compte sa réflexion dedans : ne pas descendre
+        maxOutputTokens: o.maxTokens || cfg.avatarMaxTokens || 1000,                 // gpt-oss compte sa réflexion dedans : ne pas descendre
         reasoningEffort: cfg.reasoningEffort || 'low',
         avatar: o.id
     };
