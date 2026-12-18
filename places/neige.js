@@ -667,7 +667,7 @@ export function buildNeige(env) {
     S.fog.density = fogBase + WX.storm * 0.26 * (1 - WX.indoors);                    // dedans le brouillard de tempête ne noie pas les pièces
     fl.setDrawRange(0, Math.round(N0 + (N - N0) * WX.storm));
     flakeMat.size = 0.12 + 0.1 * WX.storm; flakeMat.opacity = 0.55 + 0.35 * WX.storm;
-    if (WX.storm > 0.5 && !WX.announced) { WX.announced = true; wxToast('A violent storm is raging outside. You cannot see anything beyond a few steps.', 5200); }
+    if (WX.storm > 0.5 && !WX.announced) { WX.announced = true; }       // plus de texte « tempête » à l'écran
     if (WX.storm < 0.1) WX.announced = false;
     if (WX.storm > 0.5 && ride.ph === 0 && p && cp && houseApi) {                    // tempête : on est ramené vers la maison, on ne peut pas s'en éloigner
       const x0 = HOUSE.x - 7.5, x1 = HOUSE.x + 7.5, z0 = HOUSE.z - 8, z1 = HOUSE.z + 8.5;
@@ -675,8 +675,7 @@ export function buildNeige(env) {
       if (len > 0.01) {
         const mv = Math.min(len, Math.max(1.5, len * 3) * dt);
         p.x += dx / len * mv; p.z += dz / len * mv; cp.x = p.x; cp.z = p.z;
-        if (now > WX.nextToast) { WX.nextToast = now + 9000; wxToast('The storm is too strong. You cannot see anything out here. Go back inside.', 4200); }
-      } else if (WX.storm > 0.8 && !houseApi.isInside() && now > WX.nextToast) { WX.nextToast = now + 14000; wxToast('There is a violent storm. You cannot see anything. Go back inside.', 4200); }
+      }
     }
     wxWind();
     if (toastEl && toastEl.style.display !== 'none' && now > toastT) toastEl.style.display = 'none';
@@ -3555,6 +3554,7 @@ function buildHouse(parent, opts) {
       // ── nuit de tempête : on tire au hasard dans chaque liste, sans jamais retomber deux fois de suite sur la même (voir pickFresh) ──
       sleepAsk: [["Il est tard.", "On dort ?"], ["La tempête est forte.", "Tu veux dormir ?"], ["Je suis fatiguée.", "Et toi ?"]],
       sleepGo: [["Bien. Je t’attends."], ["Merci. À tout de suite."], ["D’accord. Viens quand tu veux."]],
+      stayUp: [['D’accord.', 'Je reste encore un peu debout.'], ['Très bien. Moi non plus, je n’ai pas encore sommeil.'], ['Comme tu veux. Je reste éveillée un moment.']],
       sleepLater: [
         ['Comme tu voudras.', 'Ma chambre est ouverte, si tu changes d’avis.'],
         ['Alors je vais me coucher.', 'La nuit ne finira pas sans toi, c’est tout.'],
@@ -3598,6 +3598,7 @@ function buildHouse(parent, opts) {
       // ── the storm night: one entry is drawn at random from each list, never the same one twice in a row (see pickFresh) ──
       sleepAsk: [["It is late.", "Shall we sleep?"], ["The storm is strong.", "Do you want to sleep?"], ["I am tired.", "Are you?"]],
       sleepGo: [["Good. I will wait."], ["Thank you. See you soon."], ["All right. Come when you like."]],
+      stayUp: [['All right.', 'I will stay up a little longer.'], ['Fine. I am not sleepy yet either.'], ['As you like. I will stay awake for a while.']],
       sleepLater: [
         ['As you like. I will not wait any longer.', 'My room is open if you change your mind.'],
         ['Then I am going to bed.', 'The night will not end without you, that is all.'],
@@ -3903,13 +3904,32 @@ function buildHouse(parent, opts) {
     // ═════════ SA VIE ENTRE LES SÉANCES : elle lit, écrit, s'assoit, te parle ═════════
     const L = { next: 15, i: 0, wait: 0, offered: -999, t: 0, sat: false, call: false, gun: false, back: false, after: 0, endedAt: 0 };
     window.addEventListener('badtherapist:evelyn-do', function (ev) {   // « stand » = la séance vient de finir
-      if (ev.detail && ev.detail.action === 'stand' && ev.detail.done && !ST.on) { L.after = 1; L.endedAt = L.t; L.call = false; }
+      if (ev.detail && ev.detail.action === 'stand' && ev.detail.done && !ST.on) { dayNote('The session with them took place and ended normally.'); L.after = 1; L.endedAt = L.t; L.call = false; }
     });
     const say = function (fr, en) { return FR ? fr : en; };
     const nextOf = function (a) { return a[L.i++ % a.length]; };
     // ═════════ SA VIE ENTRE LES SÉANCES : plus de scripts répétitifs. Elle écrit, elle réagit à ce que tu fais, c'est tout ═════════
     const NOTE_Q = [];
-    function diaryNote(k) { if (NOTE_Q.length < 5 && NOTE_Q.indexOf(k) < 0) NOTE_Q.push(k); }
+    // ── JOURNAL DE SA JOURNÉE : ce qui s'est vraiment passé depuis son réveil (séance ou pas, coupée ou pas). Il sert à son carnet : elle revoit sa journée avant d'écrire. ──
+    const DAYLOG_KEY = 'bt_evelyn_daylog';
+    function dayRead() { try { const d = JSON.parse(localStorage.getItem(DAYLOG_KEY) || 'null'); return d && Array.isArray(d.ev) ? d : { ev: [], over: false }; } catch (e) { return { ev: [], over: false }; } }
+    function dayWrite(d) { try { localStorage.setItem(DAYLOG_KEY, JSON.stringify(d)); } catch (e) { /* rien */ } }
+    function pagePending() { try { return !!localStorage.getItem('bt_evelyn_page_due'); } catch (e) { return false; } }
+    function dayNote(t) {
+      t = String(t || '').trim().slice(0, 200); if (!t) return;
+      const d = dayRead();
+      if (d.over && !pagePending()) { d.ev = []; d.over = false; }          // une nouvelle journée commence
+      const last = d.ev[d.ev.length - 1];
+      if (last && last.slice(6) === t) return;                                // pas deux fois la même ligne de suite
+      d.ev.push(new Date().toTimeString().slice(0, 5) + ' ' + t);
+      while (d.ev.length > 40) d.ev.shift();
+      dayWrite(d);
+    }
+    function dayText(n) { const d = dayRead(); return (n ? d.ev.slice(-n) : d.ev).join('\n'); }
+    function dayDawn() { const d = dayRead(); d.over = true; if (!pagePending()) { d.ev = []; d.over = false; } dayWrite(d); }      // le jour se lève : on garde le journal seulement si une page reste à écrire
+    function dayPageDone() { const d = dayRead(); if (d.over) dayWrite({ ev: [], over: false }); }
+    const DAY_TXT = { light: 'They touched the lights of your house.', door: 'They opened or closed a door in your house.', journal: 'They opened or wrote in your private journal.', drawer: 'They opened your drawer or your wardrobe.' };
+    function diaryNote(k) { if (DAY_TXT[k]) dayNote(DAY_TXT[k]); if (NOTE_Q.length < 5 && NOTE_Q.indexOf(k) < 0) NOTE_Q.push(k); }
     function secretPage(kind) {
       const last = localStorage.getItem('bt_evelyn_lastpage') || '';
       const date = new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5);
@@ -3934,7 +3954,6 @@ function buildHouse(parent, opts) {
     function sessionPage() {
       try { localStorage.setItem(PAGE_KEY, new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5)); } catch (e) { /* rien */ }
       PAGE.next = 0;
-      evelynApi.write('');                                  // le geste d'écrire (la page arrive quand l'IA a répondu)
     }
     async function pageTick() {
       if (PAGE.busy || performance.now() < PAGE.next || talk.isOpen() || document.hidden) return;
@@ -3944,12 +3963,18 @@ function buildHouse(parent, opts) {
       PAGE.busy = true; PAGE.next = performance.now() + 180000;     // prochain essai dans 3 min si celui-ci rate
       let fr = FR; try { fr = fr || localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { /* rien */ }
       try {
-        const res = await window.EvelynTherapy.life({ perception: (daily ? 'You have not written in your private notebook today. Write today\'s page: your own thought or feeling, two to four sentences, never invent events.' : 'The session of ' + date + ' is over. Now write in your private notebook: your own secret thought about this session, two to four sentences, only about what was really said.') + ' Answer with do "write" and put the page in "text". Write it in ' + (fr ? 'French' : 'English') + '.' });
-        const text = String((res && res.text) || '').trim().slice(0, 600);
-        if (!text) throw new Error('pas de texte (Worker en panne ou occupé)');
-        getEvelynJournal().write(new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5) + ' — ' + text);
-        localStorage.removeItem(PAGE_KEY);
-        pageLog('elle a écrit sa page du ' + (date || new Date().toLocaleDateString()));
+        const dl = dayText();
+        const perception = 'This is your private notebook. Nobody reads it unless they open it, and you owe it nothing: it is not a report. You are completely free: write whatever you want, about anything (the session, something that happened, a song, a memory, a thought that intrigues you, something you would never say aloud), as long or as short as you like, or write nothing at all if you do not feel like it. ' +
+          'In case it helps you remember, here is what happened in your day (it may be incomplete, and it is only a memory, not a list of things you must mention):\n' + (dl || '(nothing was noted)') + '\n' +
+          'To write: do \"write\" and put the page in \"text\". To write nothing: do \"none\". Write in ' + (fr ? 'French' : 'English') + '.';
+        const res = await window.EvelynTherapy.life({ perception: perception });
+        if (!res) throw new Error('pas de réponse (Worker en panne ou occupé)');
+        const text = String(res.text || '').trim().slice(0, 1200);
+        if (res.act === 'write' && text) {
+          getEvelynJournal().write(new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5) + ' — ' + text);
+          pageLog('elle a écrit une page');
+        } else pageLog('elle a choisi de ne rien écrire');
+        localStorage.removeItem(PAGE_KEY); dayPageDone();
       } catch (e) { pageLog('SOUCI : ' + (e && e.message || e) + ' ; nouvel essai dans 3 min'); }
       PAGE.busy = false;
     }
@@ -4045,6 +4070,7 @@ function buildHouse(parent, opts) {
     const HOUSE_ROOMS = ['waiting', 'corridor', 'session', 'bedroom'];
     function lifeTick(dt) {
       LIFE.t += dt; LIFE.pAcc += dt;
+      { const inH = HOUSE_ROOMS.indexOf(zone) >= 0; if (LIFE.was !== undefined && inH !== LIFE.was) dayNote(inH ? 'They came into your house.' : 'They left your house.'); LIFE.was = inH; }
       if (LIFE.pAcc >= 5) {                                        // le temps que tu passes chez elle, noté dans SA mémoire
         const secs = LIFE.pAcc; LIFE.pAcc = 0;
         try { if (HOUSE_ROOMS.indexOf(zone) >= 0 && window.EvelynTherapy && window.EvelynTherapy.presence) window.EvelynTherapy.presence(zone, secs); } catch (e) { /* rien */ }
@@ -4053,7 +4079,7 @@ function buildHouse(parent, opts) {
       // elle se réveille d'elle-même après 10 min (sinon, endormie, elle ne pensait plus jamais)
       if (EV.mode === 'sleep' && !ST.on) { LIFE.slept = (LIFE.slept || 0) + dt; if (LIFE.slept > 600) { LIFE.slept = 0; evelynApi.wake(); } } else LIFE.slept = 0;
       if (LIFE.busy || LIFE.t < LIFE.next || LIFE.t - LIFE.lastAt < 25) return;
-      if (!lifeAvail() || !evAvatar || ST.on || talk.isOpen() || reader.isOpen() || IN.s !== 'off' || EV.mode === 'sleep' || EV.steps.length || introPhase === 'swing' || evSwOn) { LIFE.next = LIFE.t + 10; return; }
+      if (!lifeAvail() || !evAvatar || (ST.on && ST.s !== 'awake') || talk.isOpen() || reader.isOpen() || IN.s !== 'off' || EV.mode === 'sleep' || EV.steps.length || introPhase === 'swing' || evSwOn) { LIFE.next = LIFE.t + 10; return; }
       lifeThink();
     }
     function lifePerception(why) {
@@ -4070,6 +4096,8 @@ function buildHouse(parent, opts) {
       if (lights) out.push('Lights: ' + lights + '.');
       const seenNow = T.recentSeen ? T.recentSeen(8) : [];
       if (seenNow.length) out.push('What you saw them do (newest last): ' + seenNow.join(' ; '));
+      { const dl = dayText(12); if (dl) out.push('Your day so far (newest last; it may be incomplete):\n' + dl); }
+      if (ST.on) out.push('It is night. You usually sleep at night, but nothing forces you to: going to bed is your choice, and staying up is allowed.');
       out.push('Your own recent words and journal pages (do not repeat them): ' + (LIFE.log.length ? LIFE.log.join(' | ') : 'none yet') + '.');
       return out.join('\n');
     }
@@ -4077,18 +4105,18 @@ function buildHouse(parent, opts) {
       LIFE.busy = true; LIFE.lastAt = LIFE.t;
       const why = LIFE.why || 'a quiet moment'; LIFE.why = '';
       try {
-        const res = await window.EvelynTherapy.life({ perception: lifePerception(why) + '\nYou are at home, not in a session. Speak like a person, not like a therapist: never analyse what they do and never ask what it means or represents to them. Doors, lights, books and movements usually deserve no comment: then choose do "none".' + (FR ? '\nSpeak and write in French.' : '') });
+        const res = await window.EvelynTherapy.life({ perception: lifePerception(why) + '\nYou are at home, not in a session. Speak like a person, not like a therapist: never analyse what they do and never ask what it means or represents to them. Doors, lights, books and movements usually deserve no comment: then choose do "none". Never switch off the light of a room where they are: if you want it off, ask them first.' + (FR ? '\nSpeak and write in French.' : '') });
         if (!res) throw new Error('no answer');
         LIFE.fails = 0;
         LIFE.next = LIFE.t + Math.max(60, Math.min(1200, (res.nextMin || 3) * 60));
-        if (!talk.isOpen() && IN.s === 'off' && !ST.on) lifeAct(res);
+        if (!talk.isOpen() && IN.s === 'off' && (!ST.on || ST.s === 'awake')) lifeAct(res);
       } catch (e) {
         LIFE.fails++; LIFE.next = LIFE.t + 90; if (LIFE.fails >= 4) LIFE.failUntil = LIFE.t + 600;
         console.warn('[vie]', e && e.message || e);
       }
       LIFE.busy = false;
     }
-    function lifeRec(s) { LIFE.log.push(String(s).slice(0, 170)); while (LIFE.log.length > 8) LIFE.log.shift(); }
+    function lifeRec(s) { LIFE.log.push(String(s).slice(0, 170)); while (LIFE.log.length > 8) LIFE.log.shift(); dayNote(s); }
     function evApproachSay(lines, after) {                         // jamais de parole depuis une autre pièce : elle vient devant toi, te regarde, puis parle (sous-titre en haut)
       if (HOUSE_ROOMS.indexOf(zone) < 0) return false;
       const near = roomAt(EV.x, EV.z) === zone && Math.hypot(EV.x - playerL.x, EV.z - playerL.z) < 3.4;
@@ -4112,9 +4140,12 @@ function buildHouse(parent, opts) {
           evelynApi.write(new Date().toLocaleDateString() + ' ' + hm + ' — ' + text);
           break;
         case 'go': { const n = EVN[r.go] ? r.go : ROOM_NODE[r.go]; if (n && n !== 'bed' && n !== 'outside') { lifeRec('you went to the ' + r.go); evelynApi.goTo(n); } break; }
-        case 'light': if (r.room) { lifeRec('you switched the ' + r.room + ' light ' + (r.on ? 'on' : 'off')); evelynApi.light(r.room, !!r.on); } break;
+        case 'light': if (r.room && !r.on && zone === r.room) { lifeRec('you did not switch off the ' + r.room + ' light because they are in that room: ask them first'); break; } if (r.room) { lifeRec('you switched the ' + r.room + ' light ' + (r.on ? 'on' : 'off')); evelynApi.light(r.room, !!r.on); } break;
         case 'sit': evelynApi.sit(); break;
-        case 'sleep': if (LIFE.t - LIFE.lastInvite > 0) evelynApi.sleep(); break;
+        case 'sleep':
+          if (ST.on) { if (ST.s === 'awake') { nightGoBed(say); } }
+          else if (LIFE.t - LIFE.lastInvite > 0) evelynApi.sleep();
+          break;
         case 'invite_session':
           if (LIFE.t - LIFE.lastInvite < 1800) return;               // pas plus d'une proposition toutes les 30 min
           LIFE.lastInvite = LIFE.t;
@@ -4288,16 +4319,44 @@ function buildHouse(parent, opts) {
       return true;
     }
     function sayIdle() { const q = sayState; return !q || ST.t > 25 || (!!q.choices && q.i === q.lines.length - 1 && q.seen > 1600 + q.lines[q.i].length * 60); }   // toutes les répliques lues ; les boutons restent sans la bloquer
-    function sayAskSleep(line) {
+    function sayAskSleep(line) {                                                 // secours (cerveau coupé) : « non » = elle reste levée, elle ne se couche plus de force
       evSay(line, [TXT.sleepYes, TXT.sleepNo], function (i) {
         if (!ST.on || ST.s !== 'invite') return;
-        evSay(i === 0 ? pickFresh('sleepGo', TXT.sleepGo) : pickFresh('sleepLater', TXT.sleepLater)); ST.s = 'bedtime'; ST.t = 0;      // oui ou non, elle va se coucher
+        if (i === 0) { evSay(pickFresh('sleepGo', TXT.sleepGo)); ST.s = 'bedtime'; ST.t = 0; }
+        else { evSay(pickFresh('stayUp', TXT.stayUp)); ST.s = 'awake'; ST.t = 0; }
       });
+    }
+    function nightFallback() { ST.dec = (ST.dec || 0) + 1; ST.s = 'invite'; ST.t = 0; ST.retry = (ST.retry || 0) + 1; sayAskSleep(pickFresh('sleepAsk', TXT.sleepAsk)); }
+    function nightGoBed(say) {                                                   // elle a CHOISI d'aller dormir
+      const near = roomAt(EV.x, EV.z) === zone && Math.hypot(EV.x - playerL.x, EV.z - playerL.z) < 3.4;
+      if (say && near) evSay(say, null, null, { direct: true });
+      lifeRec('you went to bed for the night');
+      ST.s = 'bedtime'; ST.t = 0;
+    }
+    async function nightDecide() {                                               // le cerveau choisit : dormir, rester debout, écrire, proposer une séance, parler…
+      ST.s = 'deciding'; ST.t = 0; const my = ST.dec = (ST.dec || 0) + 1;
+      if (!lifeAvail()) { nightFallback(); return; }
+      try {
+        const res = await window.EvelynTherapy.life({ perception: lifePerception('it is night and you decide what to do with it') +
+          '\nYou are at home, not in a session. You usually sleep at night, but nothing forces you: choose freely. You may go to bed (do \"sleep\"), stay up and do something else (write in your journal, sit, go somewhere, read), propose a session (do \"invite_session\"), or speak to them first (do \"come_say\"). If they are in the room with you, ask them rather than assume. Never switch off the light of a room where they are. Do not reuse formulas: say something new, short and true to this moment (your recent lines are listed above). Do not announce the storm and do not announce that you are going to sleep with a fixed phrase. Doing nothing is a valid choice.' + (FR ? '\nSpeak and write in French.' : '') });
+        if (!res) throw new Error('no answer');
+        if (!ST.on || ST.dec !== my || ST.s !== 'deciding') return;             // entre-temps la situation a changé
+        LIFE.fails = 0; LIFE.lastAt = LIFE.t; LIFE.next = LIFE.t + Math.max(60, Math.min(600, (res.nextMin || 3) * 60));
+        if (res.act === 'sleep') { nightGoBed(String(res.say || '').trim().slice(0, 300)); return; }
+        ST.s = 'awake'; ST.t = 0;
+        lifeAct(res);
+      } catch (e) {
+        console.warn('[nuit]', e && e.message || e);
+        if (ST.on && ST.dec === my && ST.s === 'deciding') nightFallback();
+      }
     }
     stormDawnFn = function () { stormDawn(); };
     function stormBegin(reason, o) {
       if (!stormCanBegin(reason)) return false;
-      ST.on = true; ST.reason = reason; ST.s = 'start'; ST.t = 0; ST.nag = 0; ST.nextNag = 4; ST.shared = false; ST.hint = false; ST.morning = false;
+      ST.on = true; ST.reason = reason; ST.s = 'start'; ST.t = 0; ST.nag = 0; ST.nextNag = 4; ST.shared = false; ST.hint = false; ST.morning = false; ST.retry = 0; ST.dec = 0;
+      if (reason === 'tech') dayNote('A technical problem cut your session short: you do not remember how it ended. Night fell right after.');
+      else if (reason === 'arrival') dayNote('You invited them into your house as night fell.');
+      else if (reason !== 'resume') dayNote('Night fell.');
       evHideSay(); EV.steps.length = 0; IN.s = 'off';
       opts.weather.startNight(reason === 'tech' ? true : reason === 'resume' ? 'instant' : false);     // « il fait déjà nuit » : vite si c'est elle qui le déclenche
       return true;
@@ -4305,16 +4364,18 @@ function buildHouse(parent, opts) {
     function askTherapy() {                                                      // « je suis thérapeute, séance gratuite si tu veux » : accepter appelle EvelynTherapy.accept()
       evSay(TXT.therapist, [TXT.therapistYes0, TXT.therapistNo0], function (i) {
         if (i === 0) {
+          dayNote('You proposed a session and they accepted.');
           ST.s = 'sess'; ST.t = 0; ST.opened = false; ST.endT = 0;
           evSay(TXT.therapistYes); evelynApi.sit();
           try { window.EvelynTherapy && window.EvelynTherapy.accept(); } catch (e) { console.warn('[séance]', e); }
-        } else { evSay(TXT.therapistNo); ST.s = 'wait_in'; ST.t = 0; }       // pas de séance : pas de carnet, elle propose vite de dormir
+        } else { dayNote('You proposed a session and they declined.'); evSay(TXT.therapistNo); ST.s = 'wait_in'; ST.t = 0; }       // pas de séance : pas de carnet, elle propose vite de dormir
       });
     }
     function stormDawn() {                                                       // on a dormi : le jour est là, la tempête est partie, elle est assise dans son salon
       if (opts.weather) opts.weather.dawn();
       EV.steps.length = 0; evHideSay();
-      ST.on = false; ST.s = ''; ST.shared = false; ST.hint = false;
+      ST.on = false; ST.s = ''; ST.shared = false; ST.hint = false; ST.retry = 0;
+      dayDawn(); dayNote('A new day began: you woke up.');
       evelynApi.teleportToChair();
       setLight('session', true, 'evelyn'); setLight('bedroom', false, 'evelyn');
       IN.s = 'off'; introPhase = 'done'; introSave('done');
@@ -4337,11 +4398,11 @@ function buildHouse(parent, opts) {
         if (ST.t > 120 && !sayState) { ST.s = 'wait_in'; ST.t = 0; }
       } else if (ST.s === 'sess') {                                              // séance gratuite acceptée : elle t'attend dans son fauteuil
         if (talk.isOpen()) { ST.opened = true; ST.endT = 0; }
-        if (ST.opened && !talk.isOpen()) { ST.endT = (ST.endT || 0) + dt; if (!seated || ST.endT > 25) { ST.s = 'diary'; ST.t = 0; } }
-        else if (!ST.opened && ST.t > 240) { try { window.EvelynTherapy && window.EvelynTherapy.decline(); } catch (e) { /* rien */ } evSay(TXT.therapistNo); ST.s = 'wait_in'; ST.t = 0; }
+        if (ST.opened && !talk.isOpen()) { ST.endT = (ST.endT || 0) + dt; if (!seated || ST.endT > 25) { dayNote('The session with them took place and ended.'); ST.s = 'diary'; ST.t = 0; } }
+        else if (!ST.opened && ST.t > 240) { dayNote('You waited for them to start the session, but they never did.'); try { window.EvelynTherapy && window.EvelynTherapy.decline(); } catch (e) { /* rien */ } evSay(TXT.therapistNo); ST.s = 'wait_in'; ST.t = 0; }
       } else if (ST.s === 'diary') {                                             // dans tous les cas : elle va écrire dans son carnet, referme sa porte, elle reste verrouillée
         if (!EV.steps.length && sayIdle()) {
-          if (ST.opened) sessionPage(); else evelynApi.write(secretPage('storm'));
+          sessionPage();                                           // elle décide elle-même, plus tard, si elle écrit et quoi
           evPush(stepClose('door:bedroom'));
           ST.s = 'diary_wait'; ST.t = 0;
         }
@@ -4356,7 +4417,14 @@ function buildHouse(parent, opts) {
           ST.s = 'come'; ST.t = 0;
         }
       } else if (ST.s === 'come') {
-        if (!EV.steps.length) { sayAskSleep(pickFresh('sleepAsk', TXT.sleepAsk)); ST.s = 'invite'; ST.t = 0; }
+        if (!EV.steps.length) nightDecide();                                     // c'est son cerveau qui décide ce qu'elle fait de la nuit
+      } else if (ST.s === 'deciding') {
+        if (ST.t > 30) nightFallback();                                          // cerveau trop lent : on retombe sur la proposition simple
+      } else if (ST.s === 'awake') {                                             // elle a choisi de rester levée : sa vie normale continue (lifeTick) ; la nuit ne finit que quand tu dors
+        if (ST.t > 150 && !lifeAvail() && !EV.steps.length && sayIdle()) {
+          if ((ST.retry || 0) < 2) nightFallback();
+          else { evSay(pickFresh('sleepLater', TXT.sleepLater)); ST.s = 'bedtime'; ST.t = 0; }     // sans cerveau, après deux refus, elle se couche seule
+        }
       } else if (ST.s === 'invite') {
         if (ST.t > 35 && !EV.steps.length) { evHideSay(); evSay(pickFresh('sleepLater', TXT.sleepLater)); ST.s = 'bedtime'; ST.t = 0; }       // sans réponse : elle se couche quand même (une seule proposition, pas d'insistance)
       } else if (ST.s === 'follow') {                                            // elle te suit et insiste, sans te forcer
@@ -4371,15 +4439,16 @@ function buildHouse(parent, opts) {
       } else if (ST.s === 'bedtime') {                                           // elle éteint, puis se couche
         if ((sayDone() && ST.t > 1) || ST.t > 20) {
           const L = getLights();
-          ['session', 'corridor', 'waiting'].forEach(function (r) { if (L[r]) evelynApi.light(r, false); });
-          evelynApi.light('bedroom', false);
+          ['session', 'corridor', 'waiting'].forEach(function (r) { if (L[r] && zone !== r) evelynApi.light(r, false); });     // jamais la lumière d'une pièce où tu es
+          if (zone !== 'bedroom') evelynApi.light('bedroom', false);
+          dayNote('You turned in for the night and went to bed.');
           evelynApi.sleep(STORM_SLEEP_DX);
           ST.s = 'tuck'; ST.t = 0;
         }
       } else if (ST.s === 'tuck') {
         if (!EV.steps.length && EV.mode === 'sleep') { ST.shared = true; ST.s = 'asleep'; ST.t = 0; evHideSay(); }
       } else if (ST.s === 'asleep') {                                            // elle dort : la nuit ne finit que si tu dors aussi
-        if (zone === 'bedroom' && !ST.hint && !seated) { ST.hint = true; if (opts.weather) opts.weather.toast(TXT.stormHint, 4500); }
+        /* plus de texte « Evelyn dort » */
       }
     }
 
@@ -4558,7 +4627,7 @@ function buildHouse(parent, opts) {
         if (bt && openedBooks.indexOf(String(bt)) === -1) openedBooks.push(String(bt).slice(0, 60));
         reader.open(s.data);
       } else if (p.use === 'therapist') {
-        if (EV.mode === 'sleep') { if (Math.hypot(playerL.x - EV.x, playerL.z - EV.z) < 3.4) evSay(TXT.zzz); return; }     // elle dort : on ne la réveille pas, on voit juste des « zzz »
+        if (EV.mode === 'sleep') return;     // elle dort : on ne la réveille pas, on voit juste des « zzz »
         if (introPhase === 'swing' && (IN.s === 'offer' || IN.s === 'bellwalk' || IN.s === 'bellback')) return;      // elle attend ta réponse / elle marche : un clic ne doit pas effacer les boutons
         if (introPhase === 'swing' && IN.s === 'called' && Math.hypot(camera.position.x, camera.position.z + 7.5) < 6) { offerNow(TXT.talk); return; }     // tu es venu lui parler : elle te fait sa proposition
         if (introPhase === 'swing' && evSwOn && IN.s === 'refused') {                 // tu as refusé : elle ne redemande pas, elle te dit comment entrer
@@ -4632,7 +4701,7 @@ function buildHouse(parent, opts) {
       const atOpenDoor = d && d.goal && Math.hypot(at.x - d.cx, at.z - d.zc) < 1.6;
       if (!(atOpenDoor || now - stormBlockedAt < 200) || now - stormTextAt < 4500) return;
       stormTextAt = now;
-      opts.weather.toast('There is a violent storm. You cannot go outside.', 4000);
+      /* plus de texte : la porte reste simplement bloquée */
     }
 
     // hauteur du sol sous les pieds : porche et marches, puis plancher de la maison
