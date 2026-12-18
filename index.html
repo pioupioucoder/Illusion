@@ -8,10 +8,11 @@
 <title>Illusion</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+
 <script>if (window.top !== window) window.top.location.replace(location.href);</script>
 <script src="save-data.js"></script>
 <script src="loader.js"></script>
-<script type="module" src="engine/evelyn-core.js"></script>
+
 <script src="audio-manager.js" defer></script>
 
 <style>
@@ -472,55 +473,15 @@ nav a:hover::before {
     const entryScreen = document.getElementById('entry-screen');
     const gameMenu = document.getElementById('game-menu');
     const pass = document.getElementById('pass');
-    const ACCEPTED_KEY = 'bt_intro_accepted_v2';
+    const ACCEPTED_KEY = 'bt_intro_accepted';     // same flag as audio-manager.js
 
     function showMenu() {
         entryScreen.classList.add('hidden');
         gameMenu.classList.remove('hidden');
     }
 
-    let game = null;    // the game, built hidden behind the menu
-
-    // Loading screen: download everything, then build the world. PLAY only reveals it.
-    function boot() {
-        entryScreen.classList.add('hidden');
-        gameMenu.classList.add('hidden');
-        sessionStorage.removeItem('bt_intro_accepted');   // no menu music during loading
-        window.BTLoad.preloadSite((closeLoader) => {
-            game = document.createElement('iframe');
-            game.allow = 'autoplay; fullscreen';
-            game.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10;opacity:0;pointer-events:none';
-            window.addEventListener('message', (e) => {
-                if (e.source !== game.contentWindow || e.data !== 'bt-ready') return;
-                closeLoader();
-                // HOME in the game: show the menu over it instead of reloading the page (so no second loading).
-                game.contentDocument.addEventListener('click', (ev) => {
-                    if (!ev.target.closest('#homeButton')) return;
-                    ev.preventDefault();
-                    ev.stopImmediatePropagation();
-                    game.contentWindow.BTLoad.mute();
-                    game.style.opacity = '0';
-                    game.style.pointerEvents = 'none';
-                    window.focus();
-                    showMenu();
-                    document.getElementById('intro-music').play().catch(() => {});
-                }, true);
-                sessionStorage.setItem(ACCEPTED_KEY, '1');
-                showMenu();
-                setTimeout(() => { if (window.IllusionAudio) window.IllusionAudio.start(); }, 900);
-            });
-            game.src = 'world_base.html?launch=1';
-            document.body.appendChild(game);
-            window.BTLoad.building = () => {
-                const b = game.contentWindow && game.contentWindow.BTLoad;
-                return b && b.buildProgress ? b.buildProgress() : 0;
-            };
-        });
-    }
-
-    // Already entered in this tab (back from settings): no password again.
-    if (sessionStorage.getItem(ACCEPTED_KEY) === '1') boot();
-    else sessionStorage.removeItem('bt_intro_accepted');
+    // Password already entered in this tab (back from the game or settings): straight to the menu.
+    if (sessionStorage.getItem(ACCEPTED_KEY) === '1') showMenu();
 
     document.getElementById('pass-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -529,20 +490,11 @@ nav a:hover::before {
             pass.value = '';
             return;
         }
-        boot();
+        sessionStorage.setItem(ACCEPTED_KEY, '1');
+        showMenu();
+        if (window.IllusionAudio) window.IllusionAudio.start();     // menu music starts only now
     });
-
-    // PLAY: the world is already built, just show it (no second loading screen)
-    document.getElementById('play-link').addEventListener('click', (e) => {
-        if (!game) return;
-        e.preventDefault();
-        document.getElementById('intro-music').pause();
-        game.style.opacity = '1';
-        game.style.pointerEvents = 'auto';
-        gameMenu.classList.add('hidden');
-        game.contentWindow.BTLoad.unmute();
-        game.focus();
-    });
+    // PLAY is a normal link: the loading screen appears in the game itself.
 })();
 </script>
 

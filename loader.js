@@ -599,6 +599,8 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             async function worker() { while (next < files.length) { await one(files[next++]); } }
             const ws = [];
             for (let k = 0; k < Math.min(PRELOAD_CONCURRENCY, files.length); k++) ws.push(worker());
+            // Mode léger : les FBX continuent de se télécharger EN ARRIÈRE-PLAN, l'écran de chargement ne les attend pas
+            if (BT.light) { pre.frac = 1; pre.finished = true; onDone(); onDone = function () { }; }
             await Promise.all(ws);
         } catch (e) { console.warn('[ILLUSION] préchargement interrompu :', e); }
         pre.frac = 1; pre.finished = true;
@@ -823,7 +825,6 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         return function () { BT.release(key); };
     };
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register(urlOf('sw.js')).catch(function () { });
 
     // Menu (index.html) : après le mot de passe, à appeler DIRECTEMENT dans le clic (sinon le son est bloqué)
     BT.preloadSite = function (done) {
