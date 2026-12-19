@@ -19,11 +19,11 @@ const AVATARS_ON = ['es', 'robin', 'burnedtoast', 'evelyn'];   // dossiers de av
 const SKIP_VIDEOS  = true;   // true = les vidéos ne sont PAS préchargées : elles se lisent en direct quand on les regarde
 const PRELOAD = false;        // false = le loader ne télécharge RIEN : il affiche l'écran, c'est le jeu qui charge ce dont il a besoin. true = ancien comportement (tout télécharger depuis le menu)
 const LOADER_MUSIC = 'audio/loader.mp3';   // musique jouée PENDANT l'écran de chargement du jeu ('' = aucune). Même volume / sourdine que le reste du jeu
-const PRELOAD_GAME = true;    // true = PENDANT l'écran de chargement du jeu, on télécharge TOUS les fichiers du site (images, sons, modèles 3D, avatars) : plus rien n'arrive en retard ni ne fait « bugger » le jeu. Écran retenu jusqu'à la fin
+const PRELOAD_GAME = false;    // true = PENDANT l'écran de chargement du jeu, on télécharge TOUS les fichiers du site (images, sons, modèles 3D, avatars) : plus rien n'arrive en retard ni ne fait « bugger » le jeu. Écran retenu jusqu'à la fin
 const PRELOAD_MAX_MB = 200;    // un fichier plus gros que ça n'est pas préchargé
 const PRELOAD_TIMEOUT = 60000; // 60 s SANS RECEVOIR un octet = on coupe et on réessaie (un gros fichier lent mais qui avance n'est pas coupé)
 const PRELOAD_CONCURRENCY = 6;
-const LAZY_OVERLAY = true;   // true = l'écran revient pour un lieu lourd ou des fichiers pas encore arrivés ; false = seulement au début
+const LAZY_OVERLAY = false;   // true = l'écran revient pour un lieu lourd ou des fichiers pas encore arrivés ; false = seulement au début
 const LAZY_MIN_MS = 450;      // un fichier qui met plus de 450 ms à arriver fait revenir l'écran
 const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance...) ne démarre tant que l'écran de chargement est là ; ils démarrent à sa disparition
 //
@@ -40,7 +40,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     const HANDOFF_KEY = 'bt-handoff';
     const HANDOFF_MAX_AGE = 120000;
     const HANDOFF_MIN = 1.0;
-    const HANDOFF_SETTLE = 1200;        // calme (aucun fichier, aucun hold) avant de retirer l'écran
+    const HANDOFF_SETTLE = 2500;        // calme (aucun fichier, aucun hold) avant de retirer l'écran
     const FLUID_GIVEUP = 4000;        // si le jeu reste lent, on retire l'écran quand même après ce calme (ms)
     const HANDOFF_TIMEOUT = 150000;   // sécurité : l'écran part de force après 150 s (connexion très lente)
     const SMOOTH_FRAMES = 20, SMOOTH_MS = 50;   // 20 images d'affilée à plus de 20 images/s
@@ -712,7 +712,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             if (SILENCE_WORLD) silenceWorld();
             stopMusic = EMBED ? function () { } : startLoaderMusic();
             addEventListener('load', function () { loaded = true; lastEvent = performance.now(); });
-            lazyInstall();
+            if (LAZY_OVERLAY) lazyInstall();
             if (PRELOAD_GAME) {
                 holds.preload = 1;
                 runPreload(function () { delete holds.preload; relCount++; lastEvent = performance.now(); });
