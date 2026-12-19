@@ -14,7 +14,6 @@ import * as THREE from 'three';
 import { buildPhone } from '../objects/phone.js';
 import { buildTV } from '../objects/tv.js';
 import { buildComputer } from '../objects/computer.js';
-import { createGuardianCat } from '../engine/guardian-cat.js';   // le chat gardien (engine/guardian-cat.js)
 
 // ==========================================================================
 // ÉTAGE 6 (places/immeuble/floor6.js)
@@ -903,7 +902,7 @@ export function buildBedroom(scene, o) {
 
 // ════════════════════════════════════════════════════════════
 // LE PETIT THÉÂTRE DES SOUVENIRS : une maisonnette-autel vintage contre le mur d'entrée.
-// Le RIDEAU reste fermé tant que la boîte à musique n'a pas joué une première fois : il s'ouvre alors et révèle tout le contenu (récompense).
+// Le RIDEAU est DÉJÀ OUVERT dès le départ (avant : il restait fermé jusqu'à la 1re musique de la boîte) : tout le contenu est visible.
 // Deux cadres (images/giftzephyr/) : clic = l'image en grand + bouton « Download ».
 // Un livre sur son coussin : clic = il s'ouvre en vrai livre à pages qui se tournent, lu depuis le PDF (realitem/).
 // ════════════════════════════════════════════════════════════
@@ -1292,7 +1291,7 @@ function buildMemoryCorner(scene, o) {
         } catch (e) {}
     }
 
-    let cState = storeOpened() ? 'open' : 'closed', cT = 0, cWait = -1, cSway = 0, cLate = false;
+    let cState = 'open', cT = 0, cWait = -1, cSway = 0, cLate = false;   // toujours ouvert au départ
     function setBulbsVisible() { bulbs.forEach(function(b, i) { b.visible = bulbK[i] > 0.001; }); }
     function openInstant() {
         cState = 'open'; cWait = -1; cT = 99;
@@ -1769,8 +1768,8 @@ function buildMusicBox(scene, o) {
 
     // Couvercle ouvert : charnières à l'arrière, miroir ovale dans un cadre de laiton
     const lid = new THREE.Group();
-    lid.position.set(0, 0.116, -BD / 2 + 0.006);
-    lid.rotation.x = 1.5708;                      // fermé : le couvercle est couché sur la boîte (miroir vers le bas)
+    lid.position.set(0, 0.118, -BD / 2 + 0.006);
+    lid.rotation.x = -0.18;                       // DÉJÀ OUVERT : le couvercle est relevé (plus besoin de cliquer pour l'ouvrir)
     music.add(lid);
     const panel = slab(lid, BW + 0.004, 0.19, 0.022, 0.028, 0.005, mBox, 0, 0, 0);
     panel.rotation.x = Math.PI / 2;                 // debout
@@ -1797,15 +1796,11 @@ function buildMusicBox(scene, o) {
     const grip = cyl(crank, 0.008, 0.008, 0.026, mIvory, 0.057, 0.044, 0);
     grip.rotation.z = Math.PI / 2;
     ball(crank, 0.008, mIvory, 0.07, 0.044, 0);
-    // La manivelle n'est PAS livrée avec la boîte : c'est un objet (engine/items.js : 'music_crank') caché dans la peluche My Melody
-    // de l'armoire du dreamcore (il faut la découper avec le cutter). Tant qu'on ne l'a pas posée sur l'axe, la boîte s'ouvre mais ne joue pas.
-    // L'état est gardé dans Illusion.store (clé 'musicbox-crank-v1'). Pour la remettre à zéro : Illusion.store.set('musicbox-crank-v1', false) puis recharger.
+    // La manivelle est DÉJÀ posée sur l'axe de la boîte : plus aucun objet à trouver (avant : 'music_crank' cachée dans la peluche de l'armoire).
     const stub = cyl(music, 0.0045, 0.0045, 0.012, mSteel, BW / 2 + 0.009, 0.067, 0.025);
     stub.rotation.z = Math.PI / 2;
-    const CRANK_KEY = 'musicbox-crank-v1';
-    let crankOn = false;
-    try { crankOn = !!(window.Illusion && window.Illusion.store && window.Illusion.store.get(CRANK_KEY, false)); } catch (e) {}
-    crank.visible = crankOn; stub.visible = !crankOn;
+    const crankOn = true;
+    crank.visible = true; stub.visible = false;
 
     // ── LA BALLERINE (originale) : sur une pointe, l'autre pied au genou, bras en couronne
     cyl(music, 0.045, 0.048, 0.006, mBrass, 0, DECK + 0.003, 0.01);
@@ -1933,26 +1928,15 @@ function buildMusicBox(scene, o) {
     });
 
     // ── MECANIQUE : wind = secondes de ressort restantes
-    let wind = 0, winding = 0, step = 0, nextNote = 0, spin = 0, openT = 0, openV = 0;
-    dancer.scale.y = 0.02; dancer.visible = false;   // la danseuse est couchée sous le couvercle
+    let wind = 0, winding = 0, step = 0, nextNote = 0, spin = 0, openT = 1, openV = 1;   // openT / openV = 1 : la boîte démarre déjà ouverte
+    dancer.scale.y = 1; dancer.visible = true;       // la danseuse est déjà debout
     function openBox() {                                         // 1er clic : le couvercle s'ouvre, la danseuse se redresse, petit carillon
         if (openT) return;
         openT = 1;
         if (audio()) [0, 4, 7, 12].forEach(function(n, k) { tine(76 + n, ac.currentTime + 0.15 + k * 0.16, 0.08); });
     }
-    function fitCrank() {                                        // pose la manivelle (objet de l'inventaire) sur l'axe de la boîte
-        const it = window.Illusion && window.Illusion.items;
-        if (it && it.has && it.has('music_crank') && it.remove('music_crank', 1)) {
-            crankOn = true; crank.visible = true; stub.visible = false; winding = 0.9;
-            try { window.Illusion.store.set(CRANK_KEY, true); } catch (e) {}
-            for (let i = 0; i < 6; i++) ratchet(ac.currentTime + i * 0.08);
-            return;
-        }
-        try { if (it && it.toast) it.toast('Something is missing. The winding key.'); } catch (e) {}
-    }
     function turnKey() {
         if (openV < 0.95 || !audio()) return;
-        if (!crankOn) { fitCrank(); return; }
         winding = 0.9;                                           // la manivelle fait un tour
         for (let i = 0; i < 9; i++) ratchet(ac.currentTime + i * 0.095);
         if (wind <= 0) { step = 0; spin = 0; nextNote = ac.currentTime + 1.0; wordsNext = 1.2; loadWords(); try { window.dispatchEvent(new CustomEvent('illusion-musicbox-play')); } catch (e) {} }      // nouveau tour de musique : le 1er mot monte au bout d'1 s
@@ -2935,18 +2919,14 @@ export function buildBathroom(scene, o) {
   if (typeof BT.bathDoorOpen !== 'boolean') BT.bathDoorOpen = false;
   if (typeof BT.hateDoorShown !== 'boolean') BT.hateDoorShown = false;
   if (typeof BT.hateDoorOpen !== 'boolean') BT.hateDoorOpen = false;
-  if (typeof BT.mirrorBroken !== 'boolean') BT.mirrorBroken = false;
-  if (typeof BT.mirrorStage !== 'number') BT.mirrorStage = BT.mirrorBroken ? 3 : 0;   // 0 intact, 1 fissuré, 2 très fissuré + sang, 3 brisé (mécanisme visible)
+  BT.mirrorBroken = false; BT.mirrorStage = 0;   // le miroir n'a plus besoin d'être cassé : il reste intact (on peut seulement essuyer la buée)
   BT.getState = function() {
     return { bathDoorOpen: !!BT.bathDoorOpen, hateDoorShown: !!BT.hateDoorOpen, hateDoorOpen: !!BT.hateDoorOpen, mirrorBroken: !!BT.mirrorBroken, mirrorStage: BT.mirrorStage, mirrorDmg: BT.mirrorDmg || null };
   };
   BT.setState = function(st) {
     if (st) {                                       // porte secrète coulissante : ouverte ou fermée (plus de porte « cachée / montrée »)
       BT.hateDoorOpen = !!st.hateDoorOpen;
-      BT.mirrorStage = (typeof st.mirrorStage === 'number') ? st.mirrorStage : (st.mirrorBroken ? 3 : 0);
-      if (BT.hateDoorOpen) BT.mirrorStage = 3;                  // porte ouverte = le miroir a forcément été brisé
-      BT.mirrorBroken = BT.mirrorStage >= 3;
-      if (st.mirrorDmg) BT.mirrorDmg = st.mirrorDmg;
+      BT.mirrorStage = 0; BT.mirrorBroken = false;              // ancienne sauvegarde avec un miroir brisé : il redevient intact
       hateT = BT.hateDoorOpen ? 1 : 0;
       applyHateDoor();
       applyMirrorBroken();
@@ -3285,6 +3265,8 @@ export function buildBathroom(scene, o) {
   const HX = X0 + 4.9;                              // centre de la porte secrète (à côté du lavabo / miroir, pour la voir s'ouvrir)
   const HW0 = HX - DOOR_W / 2, HW1 = HX + DOOR_W / 2;
   const z1Mat = wallMat(W, H, 0.57);
+  const TILE_N = Math.floor((X1 + 1.652 - HW1) / 0.3);              // le premier carreau entier à droite de la porte (au moins 0,1 m du bord)
+  const TILE_X = X1 + 1.902 - 0.3 * TILE_N, TILE_Y = 1.65, TILE_S = 0.3;
   function z1Piece(x0, x1, y0, y1) {
     const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
     const uv = g.attributes.uv;
@@ -3298,7 +3280,26 @@ export function buildBathroom(scene, o) {
     return m;
   }
   z1Piece(X0, HW0, 0, H);
-  z1Piece(HW1, X1, 0, H);
+  // Le carreau taché de sang est un vrai BOUTON : on perce un trou de la taille d'un carreau dans le mur, avec un petit creux derrière.
+  // Le carreau (même texture que le mur, donc invisible au repos) est dans le groupe hateBtn, qui recule dans le creux au clic puis ressort.
+  const BTN_GAP = 0.004, BTN_DEPTH = 0.02, BTN_TRAVEL = 0.016;
+  const BX0 = TILE_X - TILE_S / 2 - BTN_GAP, BX1 = TILE_X + TILE_S / 2 + BTN_GAP, BY0 = TILE_Y - TILE_S / 2 - BTN_GAP, BY1 = TILE_Y + TILE_S / 2 + BTN_GAP;
+  z1Piece(HW1, BX0, 0, H);
+  z1Piece(BX1, X1, 0, H);
+  z1Piece(BX0, BX1, 0, BY0);
+  z1Piece(BX0, BX1, BY1, H);
+  const hateBtn = new THREE.Group();
+  root.add(hateBtn);
+  hateBtn.add(z1Piece(TILE_X - TILE_S / 2, TILE_X + TILE_S / 2, TILE_Y - TILE_S / 2, TILE_Y + TILE_S / 2));   // face du carreau
+  (function() {
+    const mHole = new THREE.MeshLambertMaterial({ color: 0x1c1411, side: THREE.DoubleSide });
+    const hw_ = BX1 - BX0, hh_ = BY1 - BY0, cx = (BX0 + BX1) / 2, cy = (BY0 + BY1) / 2, zc = Z1 + BTN_DEPTH / 2;
+    plane(hw_, hh_, mHole, cx, cy, Z1 + BTN_DEPTH, 0, Math.PI);                      // fond du creux
+    plane(BTN_DEPTH, hh_, mHole, BX0, cy, zc, 0, Math.PI / 2);                       // côté gauche
+    plane(BTN_DEPTH, hh_, mHole, BX1, cy, zc, 0, Math.PI / 2);                       // côté droit
+    plane(hw_, BTN_DEPTH, mHole, cx, BY0, zc, Math.PI / 2, 0);                       // dessous
+    plane(hw_, BTN_DEPTH, mHole, cx, BY1, zc, Math.PI / 2, 0);                       // dessus
+  })();
   z1Piece(HW0, HW1, DOOR_H, H);
   const hatePlug = z1Piece(HW0, HW1, 0, DOOR_H);
   const sideW = (D - DOOR_W) / 2;
@@ -3500,6 +3501,50 @@ export function buildBathroom(scene, o) {
   hatePanel.add(hateBase);
   box(DOOR_W - 0.02, DOOR_H - 0.02, 0.12, mDark, HX, DOOR_H / 2, Z1 + 0.07, hatePanel);   // épaisseur du panneau (dos sombre)
 
+  // TACHE DE SANG sur UN SEUL carreau du mur, à droite de la porte secrète : un clic dessus déclenche le mécanisme (la porte s'ouvre ; nouveau clic = elle se referme).
+  // La tache et la zone de clic font exactement la taille d'un carreau (0,3 m) et sont alignées sur la grille du carrelage : rien ne déborde sur les carreaux voisins.
+  // Grille du mur z = Z1 : texture de 12 x 12 carreaux répétée tous les 3,6 m, décalée de 0,57 (voir wallMat / z1Piece) -> carreau n couvre x = X1 + 1,752 - 0,3 n  ->  X1 + 2,052 - 0,3 n ;
+  // la rangée crème juste au-dessus de la frise verte va de y = 1,5 à 1,8 m.
+  const stainCanvas = (function() {
+    const cs = 256, c = mkCanvas(cs, cs), g = c.getContext('2d'), r = rng(2024);
+    g.lineCap = 'round';
+    // courtes coulures qui descendent de la tache et s'arrêtent avant le bas du carreau
+    [[100, 150], [128, 158], [154, 150]].forEach(function(d) {
+      const len = 30 + r() * 38, w = 4.5 + r() * 3;
+      g.strokeStyle = 'rgba(' + Math.floor(70 + r() * 20) + ',6,9,0.92)'; g.lineWidth = w;
+      g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(d[0] + (r() - 0.5) * 4, d[1] + len); g.stroke();
+      g.fillStyle = 'rgba(62,4,7,0.95)'; g.beginPath(); g.arc(d[0], d[1] + len, w * 0.75, 0, 6.283); g.fill();
+    });
+    // la tache principale : plusieurs taches qui se chevauchent
+    for (let i = 0; i < 8; i++) {
+      const x = 128 + (r() - 0.5) * 56, y = 108 + (r() - 0.5) * 44, rad = 22 + r() * 24;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, 'rgba(70,5,8,0.95)'); gr.addColorStop(0.65, 'rgba(92,9,12,0.8)'); gr.addColorStop(1, 'rgba(92,9,12,0)');
+      g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    // centre un peu plus clair, encore luisant
+    const sh = g.createRadialGradient(120, 104, 0, 120, 104, 30);
+    sh.addColorStop(0, 'rgba(150,20,24,0.55)'); sh.addColorStop(1, 'rgba(150,20,24,0)');
+    g.fillStyle = sh; g.fillRect(85, 70, 70, 70);
+    // petites éclaboussures, toutes à l'intérieur du carreau
+    for (let i = 0; i < 26; i++) {
+      const a = r() * 6.283, d = 40 + r() * 50;
+      g.fillStyle = 'rgba(' + Math.floor(60 + r() * 25) + ',5,8,' + (0.5 + r() * 0.45) + ')';
+      g.beginPath(); g.arc(128 + Math.cos(a) * d, 112 + Math.sin(a) * d * 0.8, 1 + r() * 3, 0, 6.283); g.fill();
+    }
+    return c;
+  })();
+  const hateTile = new THREE.Mesh(new THREE.PlaneGeometry(TILE_S, TILE_S), decalMat(new THREE.CanvasTexture(stainCanvas)));
+  hateTile.position.set(TILE_X, TILE_Y, Z1 - 0.004);
+  hateTile.rotation.y = Math.PI;                                    // face visible depuis la salle de bain (comme le mur z = Z1)
+  hateTile.userData.kind = 'tile';
+  hateBtn.add(hateTile);
+  const hateShade = new THREE.Mesh(new THREE.PlaneGeometry(TILE_S, TILE_S),       // ombre du creux : s'assombrit quand le carreau s'enfonce
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  hateShade.position.set(TILE_X, TILE_Y, Z1 - 0.006);
+  hateShade.rotation.y = Math.PI;
+  hateBtn.add(hateShade);
+
   let hateT = BT.hateDoorOpen ? 1 : 0;
   function applyHateDoor() {
     const e = hateT * hateT * (3 - 2 * hateT);
@@ -3508,6 +3553,20 @@ export function buildBathroom(scene, o) {
     hateBackPlug.visible = hateT < 0.001;
   }
   applyHateDoor();
+
+  // Le carreau est un BOUTON : au clic il s'enfonce, puis ressort tout seul (il ne reste pas enfonce).
+  let pressT = -1;                                   // -1 = au repos ; sinon 0 -> 1 pendant l'animation
+  const PRESS_DUR = 0.55;                            // secondes
+  function applyPress() {
+    let k = 0;
+    if (pressT >= 0) {
+      const t = pressT;
+      k = t < 0.3 ? (t / 0.3) : (t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55);   // enfonce vite, reste un instant, revient doucement
+      k = k * k * (3 - 2 * k);
+    }
+    hateBtn.position.z = k * BTN_TRAVEL;             // le carreau recule dans le creux du mur
+    hateShade.material.opacity = 0.4 * k;            // et passe dans l'ombre
+  }
 
   // ==========================================
   // DOUCHE-BAIGNOIRE ARRONDIE
@@ -3800,16 +3859,30 @@ export function buildBathroom(scene, o) {
   const MW = 512, MH = 700;
   const mc = mkCanvas(MW, MH), mg = mc.getContext('2d');
   const mirrorTex = new THREE.CanvasTexture(mc);
-  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.3), new THREE.MeshBasicMaterial({ map: mirrorTex }));
-  mirror.position.set(X1 - 0.03, 1.85, DZ);
+  // VRAI MIROIR : 3 couches, de la plus proche du mur a la plus proche de la piece.
+  //   1) fond gris sombre (secours si le reflet ne peut pas se charger)  2) le reflet (Reflector : la scene est redessinee vue depuis le miroir)
+  //   3) la buee / les traces, dessinees sur un canvas TRANSPARENT : quand on essuie la buee, on voit le reflet (et son propre avatar) dessous.
+  const mirrorBase = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.3), new THREE.MeshBasicMaterial({ color: 0x38433e }));
+  mirrorBase.position.set(X1 - 0.025, 1.85, DZ);
+  mirrorBase.rotation.y = -Math.PI / 2;
+  root.add(mirrorBase);
+  import('three/examples/jsm/objects/Reflector.js').then(function(mod) {
+    const refl = new mod.Reflector(new THREE.PlaneGeometry(0.95, 1.3), { clipBias: 0.003, textureWidth: 512, textureHeight: 700 });
+    refl.position.set(X1 - 0.028, 1.85, DZ);
+    refl.rotation.y = -Math.PI / 2;
+    sinkGrp.add(refl);   // le reflet doit suivre le groupe lavabo/miroir (déplacé sur le mur z = Z1), pas rester dans root
+  }).catch(function(e) { console.warn('[maison] vrai miroir indisponible (Reflector.js introuvable) : miroir gris a la place', e); });
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.3), new THREE.MeshBasicMaterial({ map: mirrorTex, transparent: true, depthWrite: false }));
+  mirror.position.set(X1 - 0.031, 1.85, DZ);
   mirror.rotation.y = -Math.PI / 2;
   mirror.userData.kind = 'mirror';
+  mirror.visible = false;                 // plus de buee : la couche de buee n'est plus affichee ni cliquable, il ne reste que le vrai miroir
   root.add(mirror);
 
   const MESSAGES = ['tu es toujours là ?', 'ce n’est pas ton sang', 'ouvre la porte', 'elle te regarde', 'reste encore un peu', 'regarde derrière toi', 'tu as oublié'];
   let msgIdx = 0;
   const wipes = [];
-  let fog = 1;
+  let fog = 0.3;                      // buee legere au depart : on se voit deja dans le miroir (cliquer = essuyer)
   const mr = rng(97);
   const specks = [];
   for (let i = 0; i < 60; i++) specks.push([mr() * MW, mr() * MH, 1 + mr() * 3]);
@@ -3914,18 +3987,13 @@ export function buildBathroom(scene, o) {
 
   function drawMirror(t) {
     const g = mg;
-    const gr = g.createLinearGradient(0, 0, 0, MH);
-    gr.addColorStop(0, '#6d7a72'); gr.addColorStop(1, '#2d3834');
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = gr; g.fillRect(0, 0, MW, MH);
-    const lg = g.createRadialGradient(MW / 2 + Math.sin(t * 0.6) * 6, 120, 0, MW / 2, 120, 150);
-    lg.addColorStop(0, 'rgba(255,230,170,0.4)'); lg.addColorStop(1, 'rgba(255,230,170,0)');
-    g.fillStyle = lg; g.fillRect(0, 0, MW, 300);
+    g.clearRect(0, 0, MW, MH);                                   // canvas TRANSPARENT : le reflet du vrai miroir se voit dessous
     specks.forEach(function(sp) {
-      g.fillStyle = 'rgba(15,12,8,0.5)';
+      g.fillStyle = 'rgba(15,12,8,0.28)';
       g.beginPath(); g.arc(sp[0], sp[1], sp[2], 0, 6.283); g.fill();
     });
-    g.fillStyle = 'rgba(200,205,195,' + (0.62 * fog) + ')';
+    g.fillStyle = 'rgba(205,210,200,' + (0.85 * fog) + ')';     // la buee
     g.fillRect(0, 0, MW, MH);
     g.globalCompositeOperation = 'destination-out';
     wipes.forEach(function(w) {
@@ -3946,41 +4014,6 @@ export function buildBathroom(scene, o) {
   }
   drawMirror(0);
 
-  // ─── MÉCANISME DERRIÈRE LE MIROIR (visible au 3e coup de marteau, quand le miroir cède) ───
-  // Une manivelle à deux bras sur un gros engrenage rouillé. On la tourne en cliquant : le carrelage de la porte secrète s'ouvre / se referme.
-  const GEAR_Y = 1.85;                                          // centre du miroir (fixe)
-  const gearPivot = new THREE.Group();
-  gearPivot.position.set(X1 - 0.04, GEAR_Y, DZ);
-  gearPivot.rotation.y = -Math.PI / 2;                         // la face regarde dans la pièce (-x)
-  gearPivot.visible = false;
-  root.add(gearPivot);
-  const mRustG = new THREE.MeshStandardMaterial({ color: 0x6a5230, metalness: 0.55, roughness: 0.6, emissive: 0x1c1208 });
-  const mGrip = new THREE.MeshLambertMaterial({ color: 0x2a1a10, emissive: 0x0d0805 });
-  box(0.38, 0.38, 0.012, mDark, 0, 0, -0.004, gearPivot);                                  // fond sombre du logement
-  [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]].forEach(function(p) { sph(0.013, mChrome, p[0], p[1], 0.004, gearPivot); });   // boulons
-  const gear = new THREE.Group();                                                          // tout ce qui tourne
-  gearPivot.add(gear);
-  const gearShape = (function() {
-    const R = 0.13, r0 = 0.108, teeth = 12, step = Math.PI * 2 / teeth, sh = new THREE.Shape();
-    for (let i = 0; i < teeth; i++) {
-      const a = i * step;
-      [[r0, 0], [R, 0.15], [R, 0.45], [r0, 0.6]].forEach(function(p, j) {
-        const x = Math.cos(a + step * p[1]) * p[0], y = Math.sin(a + step * p[1]) * p[0];
-        if (i === 0 && j === 0) sh.moveTo(x, y); else sh.lineTo(x, y);
-      });
-    }
-    sh.closePath();
-    const hole = new THREE.Path(); hole.absarc(0, 0, 0.03, 0, Math.PI * 2, true); sh.holes.push(hole);
-    return sh;
-  })();
-  gear.add(new THREE.Mesh(new THREE.ExtrudeGeometry(gearShape, { depth: 0.014, bevelEnabled: false }), mRustG));   // engrenage : à fleur du fond, tout dans le logement
-  const hub = cyl(0.036, 0.036, 0.03, 16, mGold, 0, 0, 0.03, gear);      hub.rotation.x = Math.PI / 2;
-  box(0.42, 0.034, 0.022, mChrome, 0, 0, 0.042, gear);                                     // la barre à deux bras, plate, au ras du cadre
-  [-1, 1].forEach(function(s) {                                                            // une poignée ronde au bout de chaque bras
-    const gp = cyl(0.026, 0.026, 0.03, 14, mGrip, s * 0.19, 0, 0.044, gear); gp.rotation.x = Math.PI / 2;
-  });
-  const gearHit = sph(0.26, new THREE.MeshBasicMaterial({ visible: false }), X1 - 0.09, GEAR_Y, DZ);   // zone de clic (invisible)
-  gearHit.userData.kind = 'gear';
 
 
   // ─── éclats de verre et gouttes de sang qui TOMBENT petit à petit, puis restent dans le lavabo / par terre ───
@@ -4098,33 +4131,9 @@ export function buildBathroom(scene, o) {
     sndThump(a, t0, 90, 0.9); sndThump(a, t0 + dur - 0.35, 70, 0.8);
   }
 
-  function placeGear() {                                       // la manivelle suit le trou, donc l'endroit frappé
-    gearPivot.position.set(X1 - 0.04, glassY(hcy), glassZ(hcx));
-    gearHit.position.set(X1 - 0.09, glassY(hcy), glassZ(hcx));
-  }
-  function applyMirrorBroken() {                               // remet l'aspect d'après l'état (chargement / sauvegarde)
-    const st = BT.mirrorStage || 0, dm = BT.mirrorDmg;
-    if (dm) { impacts[0] = dm.i0; impacts[1] = dm.i1; }
-    placeGear();
-    gearPivot.visible = st >= 3;
-    gear.rotation.z = -hateT * Math.PI * 2.5;
+  function applyMirrorBroken() {                               // le miroir reste intact (plus de marteau) : on efface juste d'éventuels éclats et on le redessine
     clearChips();
-    if (st > 0) restoreChips(st);
     drawMirror(0);
-  }
-  function hitMirror(point) {                                  // un coup de marteau sur le miroir : une étape de plus, là où on a frappé
-    if ((BT.mirrorStage || 0) >= 3) return;
-    BT.mirrorStage = (BT.mirrorStage || 0) + 1;
-    BT.mirrorBroken = BT.mirrorStage >= 3;
-    const p = mirror.worldToLocal(point.clone());              // même repère que l'essuyage de la buée
-    const cx = (p.x / 0.95 + 0.5) * MW, cy = (0.5 - p.y / 1.3) * MH;
-    if (BT.mirrorStage <= 2) impacts[BT.mirrorStage - 1] = [cx, cy];
-    BT.mirrorDmg = { i0: impacts[0], i1: impacts[1] };
-    placeGear();
-    gearPivot.visible = BT.mirrorStage >= 3;
-    drawMirror(0);
-    spawnBurst(BT.mirrorStage);
-    sndSmash(BT.mirrorStage);
   }
   applyMirrorBroken();
 
@@ -4169,21 +4178,6 @@ export function buildBathroom(scene, o) {
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dust, 3));
   root.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xd8d0b8, size: 0.035, transparent: true, opacity: 0.5, depthWrite: false })));
-
-  // ==========================================
-  // CUTTER : un seul, par terre, on clique dessus pour le prendre
-  // ==========================================
-  // L'objet « cutter » est défini dans engine/items.js (moteur commun de tous les objets).
-  // S'il n'est pas dans l'inventaire, on le repose à sa place à chaque chargement (impossible de le perdre).
-  const CUTTER_SPOTS = [[X1 - 1.78, Z1 - 0.99]];   // l'endroit d'origine des cutters, par terre
-  if (window.Illusion && window.Illusion.whenItems) {
-    window.Illusion.whenItems(function(items) {
-      if (items.has('cutter')) return;
-      items.clearDrops('cutter');
-      const p = flip(CUTTER_SPOTS[0][0], CUTTER_SPOTS[0][1]);
-      items.spawnAt('cutter', 1, p.x, p.z, 0);
-    });
-  }
 
   // ==========================================
   // COLLISIONS
@@ -4303,8 +4297,8 @@ export function buildBathroom(scene, o) {
     const cy = (ev.clientY !== undefined && !document.pointerLockElement) ? ev.clientY : rect.top + rect.height / 2;
     mouse.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const list = [mirror, ring, tubFloor].concat(doorPivot.children, tapParts, sinkParts, plugParts);
-    if (BT.mirrorBroken) list.push(gearHit);   // l'engrenage ne se voit et ne se tourne qu'une fois le miroir cassé
+    const list = [ring, tubFloor].concat(doorPivot.children, tapParts, sinkParts, plugParts);
+    list.push(hateTile);                       // la tache de sang sur le carreau, à côté de la porte secrète
     if (tubWater.visible) list.push(tubWater);
     const hits = ray.intersectObjects(list, false);
     return hits.length ? hits[0] : null;
@@ -4323,9 +4317,10 @@ export function buildBathroom(scene, o) {
       if (Math.abs(nTmp.y) < 0.9 && (nTmp.x * toCx + nTmp.z * toCz) > 0) kind = 'tubin';
     }
 
-    if (kind === 'gear') {
+    if (kind === 'tile') {
       if (hateT !== (BT.hateDoorOpen ? 1 : 0)) return;   // déjà en mouvement
-      BT.hateDoorOpen = !BT.hateDoorOpen;                // on tourne la manivelle : le carrelage s'ouvre / se referme
+      BT.hateDoorOpen = !BT.hateDoorOpen;                // clic sur le carreau taché de sang : le carrelage de la porte s'ouvre / se referme
+      pressT = 0;                                        // le carreau s'enfonce puis ressort
       sndGrind(3.7);                                     // grondement de pierre, pour qu'on sache que quelque chose s'est ouvert
     } else if (kind === 'door') {
       BT.bathDoorOpen = !BT.bathDoorOpen;
@@ -4351,14 +4346,6 @@ export function buildBathroom(scene, o) {
   }
   if (canvas) canvas.addEventListener('click', onClick);
 
-  // Coup de marteau (événement envoyé par engine/items.js) : si on vise le miroir de près, il se brise.
-  window.addEventListener('bt-attack', function(ev) {
-    const d = ev && ev.detail;
-    if (!d || d.id !== 'hammer' || BT.mirrorBroken || !d.origin || !d.dir) return;
-    ray.set(d.origin, d.dir);
-    const hits = ray.intersectObject(mirror, false);
-    if (hits.length && hits[0].distance < 2.6) hitMirror(hits[0].point);
-  });
 
   // ==========================================
   // VIGNETTE DE TENSION (rouge sombre, monte quand on reste dedans)
@@ -4412,6 +4399,11 @@ export function buildBathroom(scene, o) {
         applyDoor();
       }
 
+      if (pressT >= 0) {                                           // animation du bouton (carreau)
+        pressT += dt / PRESS_DUR;
+        if (pressT >= 1) pressT = -1;
+        applyPress();
+      }
       // porte secrète + lumière de la pièce (éteinte tant que la porte est fermée et qu'on est dehors)
       const hGoal = BT.hateDoorOpen ? 1 : 0;
       if (hateT !== hGoal) {
@@ -4428,7 +4420,6 @@ export function buildBathroom(scene, o) {
         if (!c.blood) { c.m.rotation.x += c.wx * dt; c.m.rotation.y += c.wy * dt; }
         if (p.y <= landY(p.x, p.z)) settle(c);
       }
-      gear.rotation.z = -hateT * Math.PI * 2.5;      // la manivelle tourne avec le carrelage
       let inHate = false;
       if (camera) {
         const c = flip(camera.position.x, camera.position.z);
@@ -4513,9 +4504,7 @@ export function buildBathroom(scene, o) {
       dustGeo.attributes.position.needsUpdate = true;
 
       // miroir : la buée revient, redessin ~8 fois par seconde
-      fog = Math.min(1, fog + dt * 0.03);
-      mirrorTimer += dt;
-      if (mirrorTimer > 0.12) { mirrorTimer = 0; drawMirror(clock); }
+      fog = fog < 0.3 ? Math.min(0.3, fog + dt * 0.03) : Math.max(0.3, fog - dt * 0.02);   // la buee revient doucement a un voile leger (le reflet reste visible) ; la vapeur de l'eau chaude se dissipe
 
       // tension
       if (inside()) tension = Math.min(1, tension + dt * 0.025);
@@ -6534,13 +6523,6 @@ export function buildFourooms(scene, o) {
     // plan de travail, placards, etagere contre le mur du fond
     box(6.0, 0.85, 0.6, kWoodD, 6.4, 0.425, KFAR - 0.3);       // plan de travail raccourci : 6 m au lieu de 8,2 m (le frigo prend la place a gauche)
     box(6.1, 0.05, 0.66, lam(0x4a4a44), 6.4, 0.875, KFAR - 0.3);
-    // marteau posé UNE SEULE FOIS sur le plan de travail : on le ramasse pour casser le miroir de la salle de bain
-    if (window.Illusion && window.Illusion.whenItems) {
-        window.Illusion.whenItems(function (items) {
-            const hp = toWorld(6.2, KFAR - 0.33);
-            items.placeOnce('kitchen-hammer', 'hammer', [[hp.x, hp.z]], { floorY: 0.9 });
-        });
-    }
     for (let i = 0; i <= 5; i++) box(0.02, 0.7, 0.02, lam(0x0e0804), 3.4 + i * 1.2, 0.45, KFAR - 0.61);
     for (let i = 0; i < 5; i++) box(0.03, 0.1, 0.03, mBrass, 4.0 + i * 1.2, 0.6, KFAR - 0.63);
     box(6.0, 0.04, 0.28, kWoodM, 6.4, 1.7, KFAR - 0.15);
@@ -6869,7 +6851,7 @@ export function buildFourooms(scene, o) {
     melody.userData.kind = 'plush';                 // cliquable / visable (armoire ouverte)
     ward.add(melody);
 
-    // ── LA PELUCHE SE DÉCOUD : la manivelle de la boîte à musique (objet 'music_crank') est cachée dedans.
+    // ── (ANCIEN) LA PELUCHE SE DÉCOUD : la manivelle n'est plus cachée dedans (elle est déjà sur la boîte à musique) ; ce code n'est plus déclenché.
     // Armoire ouverte + cutter en main, lame SORTIE, on vise la peluche et on tape : elle s'ouvre (fente + bourre de coton, pas de sang),
     // elle parle (texte + petite voix si le navigateur sait parler), et la manivelle tombe sur l'étagère : on la prend en cliquant dessus.
     // État sauvegardé (state.plush) ; la manivelle n'apparaît qu'une seule fois (items.placeOnce).
@@ -7147,8 +7129,6 @@ export function buildFourooms(scene, o) {
     }
     makeMessage(0, MSGS[0], -0.2, -0.17, 0.1);
     if (MSGS[1]) makeMessage(1, MSGS[1], 0.2, 0.17, -0.12);
-    const mTape = lam(0xb59a62, { transparent: true, opacity: 0.9 });
-    const mSeal = lam(0xc6ab6e, { transparent: true, opacity: 0.96 });
     const flapMats = { A: lam(0xc8b090, { map: cardTex }), B: lam(0xc8b090, { map: cardTex }) };
     function makeFlap(sign, kind) {
         const pivot = new THREE.Group();
@@ -7158,19 +7138,8 @@ export function buildFourooms(scene, o) {
         const flap = new THREE.Mesh(new THREE.BoxGeometry(BL - 0.02, 0.014, BW / 2 - 0.003), flapMats[kind === 'flapA' ? 'A' : 'B']);
         flap.position.set(0, 0, -sign * BW / 4);
         pivot.add(flap);
-        const tape = new THREE.Mesh(new THREE.PlaneGeometry(BL - 0.04, 0.05), mTape);
-        tape.rotation.x = -Math.PI / 2;
-        tape.position.set(0, 0.0085, -sign * (BW / 4 - 0.04));
-        tape.raycast = noop;
-        flap.add(tape);
-        // demi-ruban de scotch qui ferme le carton : bord extérieur = charnière, il se soulève quand il est coupé
+        // (plus de scotch : `half` reste un groupe vide, gardé pour que le reste du code n'ait pas à changer)
         const half = new THREE.Group();
-        half.position.set(0, 0.0095, -sign * (BW / 4 - 0.0225 - 0.0205));
-        const halfMesh = new THREE.Mesh(new THREE.PlaneGeometry(BL - 0.04, 0.041), mSeal);
-        halfMesh.rotation.x = -Math.PI / 2;
-        halfMesh.position.set(0, 0, -sign * 0.0205);
-        halfMesh.raycast = noop;
-        half.add(halfMesh);
         flap.add(half);
         return { pivot: pivot, flap: flap, half: half };
     }
@@ -7223,7 +7192,7 @@ export function buildFourooms(scene, o) {
     }, undefined, function() { /* pas d'image : on garde le papier dessiné par défaut */ });
     rect(BOX_U - 0.4, BOX_U + 0.4, BOX_V - 0.25, BOX_V + 0.25);          // collision réduite : on peut s'approcher et se pencher au-dessus du carton
 
-    // ─── CARTON SCOTCHÉ : on le coupe avec le cutter (animation), puis on ouvre les rabats à la main ──
+    // ─── CARTON : plus de scotch. Les rabats sont fermés au départ et s'ouvrent d'un clic. (Le code de coupe au cutter ci-dessous n'est plus jamais déclenché.) ──
     const TAPE_Y = BH + 0.017, CUT_DUR = 1.5, CUT_X0 = -BL / 2 + 0.07, CUT_X1 = BL / 2 - 0.07;
     const cutG = new THREE.Group();                          // petit cutter rose qui glisse le long du scotch (origine = pointe de la lame)
     cutG.visible = false;
@@ -7236,7 +7205,7 @@ export function buildFourooms(scene, o) {
     slit.rotation.x = -Math.PI / 2; slit.position.y = TAPE_Y + 0.0005; slit.visible = false; slit.raycast = noop;
     cardbox.add(slit);
     const scrapGeo = new THREE.BoxGeometry(0.007, 0.003, 0.007), mScrap = lam(0xb89a6a), scraps = [];
-    let cutT = -1, liftT = 0, scrapClock = 0, toastT = null, actx = null;
+    let cutT = -1, liftT = 1, scrapClock = 0, toastT = null, actx = null;   // liftT = 1 : plus de scotch à décoller
     function applyCutVisual() {
         const l = ease(liftT) * 0.1;
         flapA.half.rotation.x = -l; flapB.half.rotation.x = l;          // les deux moitiés du scotch se décollent un peu
@@ -7335,7 +7304,7 @@ export function buildFourooms(scene, o) {
     // « remise à zéro » du jeu : le carton restait coupé / ouvert. On ne s'en sert plus (sauf si useLocalStorage: true est demandé) et on supprime l'ancienne.
     const useLS = o.useLocalStorage === true;
     if (!useLS) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
-    const state = { door: 0, flapA: 0, flapB: 0, ward: 0, cut: 0, seated: 0, kitchen: 0, fridge: 0, plush: 0 };     // cut : 0 = carton scotché, 1 = scotch coupé
+    const state = { door: 0, flapA: 0, flapB: 0, ward: 0, cut: 1, seated: 0, kitchen: 0, fridge: 0, plush: 0 };     // cut est toujours 1 : plus de scotch, les rabats (fermés de base) s'ouvrent d'un simple clic
     let doorT = 0, fAT = 0, fBT = 0, wT = 0, kT = 0, frT = 0;
     function save() {
         if (!useLS) return;
@@ -7347,8 +7316,8 @@ export function buildFourooms(scene, o) {
         state.plush = s.plush ? 1 : 0; plushCut.visible = !!state.plush; melody.rotation.z = state.plush ? 0.1 : 0;     // peluche déjà découpée
         state.kitchen = s.kitchen ? 1 : 0; kT = state.kitchen;
         state.fridge = s.fridge ? 1 : 0; frT = state.fridge;     // le frigo reste ouvert / ferme comme on l'a laisse
-        if (s.cut === undefined) { state.cut = 0; state.flapA = 0; state.flapB = 0; }   // ancienne sauvegarde : le carton redevient fermé et scotché
-        else { state.cut = s.cut ? 1 : 0; state.flapA = state.cut && s.flapA ? 1 : 0; state.flapB = state.cut && s.flapB ? 1 : 0; }
+        state.cut = 1;                                                                  // plus de scotch : jamais besoin de cutter
+        state.flapA = s.flapA ? 1 : 0; state.flapB = s.flapB ? 1 : 0;                   // les rabats restent comme on les a laissés (fermés de base)
         doorT = state.door; fAT = state.flapA; fBT = state.flapB; wT = state.ward;   // immédiat, sans animation
         cutT = -1; cutG.visible = false; liftT = state.cut ? 1 : 0; slit.visible = false; applyCutVisual();
         state.seated = s.seated ? 1 : 0;
@@ -7670,12 +7639,6 @@ export function buildFourooms(scene, o) {
         for (let i = 0; i < 16; i++) spawnPuff();
         const L = ['Oh… you found me.', 'It was hiding in here, just for you.', 'Wind the little dancer. She has waited so long.'];
         L.forEach(function(t, i) { setTimeout(function() { plushSay(t); }, 700 + i * 3000); });
-        // la manivelle tombe sur l'étagère, devant la peluche (une seule fois : le jeu retient qu'elle a été posée)
-        const sp = toWorld(WARD_U + 0.2, WARD_V + 0.16);
-        setTimeout(function() {
-            const IL = window.Illusion;
-            if (IL && IL.whenItems) IL.whenItems(function(it) { try { it.placeOnce('fourooms-music-crank-v1', 'music_crank', [[sp.x, sp.z]], { floorY: 1.015 }); } catch (e) {} });
-        }, 900);
     }
     function plushTick(dt) {
         if (plushT >= 0) {                                  // la peluche tressaille, puis reste un peu penchée
@@ -7692,30 +7655,6 @@ export function buildFourooms(scene, o) {
             if (u.life <= 0) { melody.remove(u.m); puffs.splice(i, 1); }
         }
     }
-    // Coup de cutter (items.js envoie 'bt-attack' { id, damage, origin, dir }) : lame sortie + regard sur le scotch = on le coupe
-    window.addEventListener('bt-attack', function(e) {
-        const d = e && e.detail;
-        if (!d || d.id !== 'cutter') return;
-        let origin = d.origin, dir = d.dir;
-        if (camera && camera.getWorldPosition) {            // position / direction MONDE de la caméra (elle peut être dans un parent)
-            camera.getWorldPosition(_cw); camera.getWorldDirection(_cd); origin = _cw; dir = _cd;
-        }
-        if (!origin || !dir) return;
-        if (aimsAtPlush(origin, dir)) {                     // la peluche de l'armoire
-            clearTimeout(toastT);
-            if ((d.damage || 0) < 6) { toast('Pull the blade out first.'); return; }   // lame rentrée = dégâts réduits
-            startPlushCut();
-            return;
-        }
-        if (state.cut || cutT >= 0) return;
-        if (!aimsAtSeal(origin, dir)) {
-            
-            return;
-        }
-        clearTimeout(toastT);
-        if ((d.damage || 0) < 6) { toast('Pull the blade out first.'); return; }   // lame rentrée = dégâts réduits
-        startCut();
-    });
 
     // ─── ANIMATION ───────────────────────────────────────────────
     const DOOR_OPEN = 1.7, FLAP_OPEN = 2.15, WARD_OPEN = 1.9;
@@ -8193,7 +8132,7 @@ export function buildOutside(scene, physics, opts) {
     const brass = new THREE.MeshPhongMaterial({ color: 0xc9a24a, specular: 0x886622, shininess: 70 });
     const peepBrass = new THREE.MeshPhongMaterial({ color: 0xd4ad52, specular: 0x998833, shininess: 90 });
     const peepLens = new THREE.MeshPhongMaterial({ color: 0x0e1822, specular: 0xaabbcc, shininess: 140 });
-    const brassOut = brass.clone();                      // laiton du DEHORS (sonnette, lanterne) : suit la regle jour / nuit ; `brass` reste pour le cote couloir
+    const brassOut = brass.clone();                      // laiton du DEHORS (lanterne) : suit la regle jour / nuit ; `brass` reste pour le cote couloir
     const DEAD_LAMP = 0x2a241c;                          // verre des lampes de dehors : eteintes en permanence (voir la REGLE en haut)
     const stoneMat = new THREE.MeshLambertMaterial({ map: rep(cobbleTex(), 3, 1), color: 0xc4c8ce });
     const matMat = new THREE.MeshLambertMaterial({ color: 0x4a1c18 });
@@ -8232,85 +8171,12 @@ export function buildOutside(scene, physics, opts) {
     box(2 * DW, 0.03, 0.12, frameIn, 0, DOOR_H - 0.015, WALL_Z);
     box(2 * DW, 0.05, 0.22, frameIn, 0, 0.0, WALL_Z);
 
-    // ── COTE DEHORS : cadre vert, corniche, sonnette, paillasson, marches en pierre ──
+    // ── COTE DEHORS : cadre vert, corniche, paillasson, marches en pierre ──
     box(0.12, 2.4, 0.06, green, -(DW + 0.06), 1.2, -13.17);
     box(0.12, 2.4, 0.06, green, DW + 0.06, 1.2, -13.17);
     box(1.56, 0.12, 0.06, green, 0, DOOR_H + 0.1, -13.17);
     box(1.76, 0.06, 0.12, trim, 0, DOOR_H + 0.2, -13.19);
-    // Sonnette ancienne : cadre sombre, plaque de laiton a vis, bouton en ivoire dans une bague de laiton, petite etiquette de nom.
-    // (meme position et meme zone de clic qu'avant ; Lambert = suit la regle jour / nuit comme le reste du dehors)
-    const BX = DW + 0.32;
-    const mBellDark = new THREE.MeshLambertMaterial({ color: 0x2a1e14 });
-    const mBellIvory = new THREE.MeshLambertMaterial({ color: 0xe8e0c8 });
-    const mBellCard = new THREE.MeshLambertMaterial({ color: 0xcfc6a8 });
-    box(0.15, 0.28, 0.014, mBellDark, BX, 1.35, -13.154);                       // cadre sombre
-    box(0.125, 0.25, 0.02, brassOut, BX, 1.35, -13.166);                        // plaque de laiton
-    const bezel = add(new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.011, 8, 20), brassOut), BX, 1.405, -13.18);   // bague du bouton
-    const btn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 18), mBellIvory), BX, 1.405, -13.183);   // bouton (ivoire)
-    btn.rotation.x = Math.PI / 2;
-    const btnCap = add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 8), mBellIvory), BX, 1.405, -13.19);
-    btnCap.scale.set(1, 1, 0.35);                                               // bouton legerement bombe
-    box(0.09, 0.012, 0.006, mBellDark, BX, 1.33, -13.178);                      // grille / fente (3 traits)
-    box(0.09, 0.012, 0.006, mBellDark, BX, 1.305, -13.178);
-    box(0.09, 0.012, 0.006, mBellDark, BX, 1.28, -13.178);
-    box(0.09, 0.045, 0.006, mBellDark, BX, 1.235, -13.178);                     // cadre de l'etiquette
-    box(0.08, 0.035, 0.007, mBellCard, BX, 1.235, -13.180);                     // etiquette de nom
-    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(function (c) {                 // 4 vis
-        add(new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), mBellDark), BX + c[0] * 0.05, 1.35 + c[1] * 0.115, -13.178);
-    });
-    const bellHit = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.5), new THREE.MeshBasicMaterial({ visible: false }));   // zone de clic (invisible) : large et profonde, facile a viser meme de pres ou de biais
-    bellHit.position.set(DW + 0.32, 1.33, -13.4);
-    group.add(bellHit);
-
-    // SONNERIE : vieux carillon « ding-dong » à deux notes. Même volume partout (dehors, couloir, chambre) :
-    // on l'entend dans toute la maison quand quelqu'un sonne.
-    let bellCtx = null, bellLast = -9;
-    function ringBell() {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!bellCtx) bellCtx = new AC();
-        if (bellCtx.state === 'suspended') bellCtx.resume();
-        const now = bellCtx.currentTime;
-        if (now - bellLast < 1.6) return;              // pas de sonnerie par-dessus la précédente
-        bellLast = now;
-        const out = bellCtx.createGain();
-        out.gain.value = 0.55;
-        const lp = bellCtx.createBiquadFilter();       // un peu étouffé : vieux carillon dans un boîtier en bois
-        lp.type = 'lowpass'; lp.frequency.value = 3200;
-        out.connect(lp); lp.connect(bellCtx.destination);
-        const echo = bellCtx.createDelay(); echo.delayTime.value = 0.09;    // petite résonance de la maison
-        const fb = bellCtx.createGain(); fb.gain.value = 0.28;
-        out.connect(echo); echo.connect(fb); fb.connect(echo); fb.connect(lp);
-        function strike(f, t0) {
-            [[1, 0.6, 2.2], [2.76, 0.18, 0.9], [5.4, 0.07, 0.4], [0.5, 0.12, 1.6]].forEach(function(h) {   // fondamentale + partiels de cloche
-                const o = bellCtx.createOscillator(), g = bellCtx.createGain();
-                o.type = 'sine'; o.frequency.value = f * h[0];
-                g.gain.setValueAtTime(0.0001, t0);
-                g.gain.exponentialRampToValueAtTime(h[1], t0 + 0.008);
-                g.gain.exponentialRampToValueAtTime(0.0001, t0 + h[2]);
-                o.connect(g); g.connect(out);
-                o.start(t0); o.stop(t0 + h[2] + 0.05);
-            });
-        }
-        strike(659.3, now + 0.02);                     // « ding » (mi)
-        strike(523.3, now + 0.62);                     // « dong » (do)
-    }
-    // BOUTON QUI S'ENFONCE : il rentre dans sa bague dès qu'on appuie (avant même d'entendre le son), puis ressort.
-    const BTN_Z = btn.position.z, CAP_Z = btnCap.position.z, PRESS = 0.014;
-    let bellHeld = false, bellUntil = 0, bellDepth = 0, bellAnim = false, bellPrev = 0;
-    function bellStep(now) {
-        const dt = Math.min(0.05, Math.max(0, (now - bellPrev) / 1000)); bellPrev = now;
-        const down = bellHeld || now < bellUntil;
-        bellDepth += ((down ? 1 : 0) - bellDepth) * Math.min(1, dt * (down ? 45 : 16));   // s'enfonce vite, ressort plus doucement
-        if (!down && bellDepth < 0.01) bellDepth = 0;
-        btn.position.z = BTN_Z + PRESS * bellDepth;          // vers le mur (+z)
-        btnCap.position.z = CAP_Z + PRESS * bellDepth;
-        if (down || bellDepth > 0) requestAnimationFrame(bellStep); else bellAnim = false;
-    }
-    function pressBell() {
-        bellUntil = performance.now() + 220;                 // même un clic très bref se voit
-        if (!bellAnim) { bellAnim = true; bellPrev = performance.now(); requestAnimationFrame(bellStep); }
-    }
+    let bellCtx = null;                          // contexte audio (sert encore au bruit sourd de la porte verrouillee)
     // PORTE VERROUILLEE : on pousse dessus = deux bruits sourds de bois + le battant tremble a peine, et rien d'autre.
     let knockLast = -9;
     function knockLocked() {
@@ -8651,7 +8517,7 @@ export function buildOutside(scene, physics, opts) {
     let doorOpen = !interactive;                 // sans camera : porte ouverte, comme avant
     let doorAnimating = false;
     let doorLocked = !!opts.locked;              // verrouillee : un clic dessus ne fait rien (juste un bruit sourd) ; le chat la deverrouille (voir engine/guardian-cat.js)
-    let bellCb = null, knockCb = null;           // rappels : sonnette pressee / coup sur la porte verrouillee
+    let knockCb = null;                          // rappel : coup sur la porte verrouillee
     hinge.rotation.y = doorOpen ? OPEN_ANG : 0;
     if (physics) {
         physics.add({ x0: -DW, x1: DW, z0: -13.14, z1: -13.02, active: function () { return !(doorOpen && !doorAnimating); } });
@@ -8735,8 +8601,6 @@ export function buildOutside(scene, physics, opts) {
             ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
             ray.setFromCamera(ndc, cam);
             const hits = ray.intersectObject(leafRoot, true);
-            const bh = cam.position.z < -13.15 ? ray.intersectObject(bellHit, false) : [];   // on ne sonne que de DEHORS
-            if (bh.length && (!hits.length || bh[0].distance < hits[0].distance)) return 'bell';
             return hits.length ? hits[0].object.userData.kind : null;
         }
         let hover = null;
@@ -8746,17 +8610,12 @@ export function buildOutside(scene, physics, opts) {
             const doorGlow = kind === 'door' ? 0x2a1608 : 0x000000, peepGlow = kind === 'peep' ? 0x6a4a10 : 0x000000;
             [mDoorIn, mDoorInPanel, mDoorOut, mDoorOutPanel].forEach(function (m) { m.emissive.setHex(doorGlow); });
             peepBrass.emissive.setHex(peepGlow);
-            mBellIvory.emissive.setHex(kind === 'bell' ? 0x6a5a30 : 0x000000);   // la sonnette s'allume au survol : on voit qu'on la vise
-            brassOut.emissive.setHex(kind === 'bell' ? 0x3a2a08 : 0x000000);
             cvs.style.cursor = kind ? 'pointer' : 'default';
         }
         cvs.addEventListener('mousemove', function (ev) { if (peeping) return; let k = pick(ev); if (doorLocked && !doorOpen && (k === 'door' || k === 'peep')) k = null; setHover(k); });
-        cvs.addEventListener('pointerdown', function (ev) { if (!peeping && pick(ev) === 'bell') { bellHeld = true; pressBell(); } });   // reste enfoncé tant qu'on appuie
-        ['pointerup', 'pointercancel'].forEach(function (n) { window.addEventListener(n, function () { bellHeld = false; }); });
         cvs.addEventListener('click', function (ev) {
             if (peeping) return;
             const kind = pick(ev);
-            if (kind === 'bell') { pressBell(); ringBell(); if (bellCb) { try { bellCb(); } catch (e) {} } return; }
             if (doorAnimating) return;
             if (doorLocked && !doorOpen && (kind === 'door' || kind === 'peep')) { knockLocked(); return; }
             if (kind === 'peep' && !doorOpen && cam.position.z > WALL_Z) enterPeep();      // le judas ne marche que de l'interieur
@@ -9179,12 +9038,7 @@ export function buildOutside(scene, physics, opts) {
     };
     window.IllusionSky = skyApi;
 
-    // ── La lampe torche : posee UNE SEULE FOIS dans le couloir, a cote de la porte d'entree (le jeu retient ensuite ou elle est). ──
-    //    Change TORCH_SPOT [x, z] si ca tombe sur un meuble. Le sol du couloir est a y = 0.
-    const TORCH_SPOT = [1.7, -12.3];
-    if (window.Illusion && window.Illusion.whenItems) {
-        window.Illusion.whenItems(function (items) { items.placeOnce('dehors-flashlight', 'flashlight', [TORCH_SPOT], { floorY: 0 }); });
-    }
+    // (la lampe torche n'est plus posee dans le couloir : plus aucun objet a ramasser dans la maison)
 
     return {
         group: group,
@@ -9201,7 +9055,6 @@ export function buildOutside(scene, physics, opts) {
         setDoorOpen: setDoorOpen,
         setLocked: function (v) { doorLocked = !!v; },
         isLocked: function () { return doorLocked; },
-        onBell: function (f) { bellCb = f; },
         onKnock: function (f) { knockCb = f; }
     };
 }
@@ -9226,7 +9079,7 @@ export function buildWorld(scene, ctx) {
     const outside = buildOutside(scene, physics, {
         camera: camera,
         canvas: renderer.domElement,
-        locked: true,                                        // porte verrouillee tant que le chat ne l'a pas ouverte (premiere partie)
+        locked: false,                                       // plus de chat gardien : la porte d'entree n'est plus verrouillee
         wallMaterial: floor6.corridor.wallMaterial,          // le mur de la porte d'entrée a le même papier que le couloir
         setView: function (yaw, pitch) { if (ctx.setView) ctx.setView(yaw, pitch); }
     });
@@ -9234,21 +9087,366 @@ export function buildWorld(scene, ctx) {
     // Première partie : l'interrupteur est sur la position NORMALE (murs normaux, pas de scare).
     // S'il y a une sauvegarde, applySaveState remet ensuite la dernière position de l'interrupteur.
     floor6.bedroom.setDark(false);
-    // PREMIERE PARTIE : on commence DEVANT la porte d'entree (verrouillee), face a la porte (regard vers +z). Il faut sonner : le chat gardien vient ouvrir.
+    // PREMIERE PARTIE : on commence DEVANT la porte d'entree (verrouillee), face a la porte (regard vers +z). 
     // (BEDROOM_SPAWN reste exporte, mais n'est plus le depart ; la sauvegarde ecrase cette position si elle existe.)
     camera.position.set(BEDROOM_SPAWN.x, BEDROOM_SPAWN.y, BEDROOM_SPAWN.z);   // depart : dans la chambre
     if (ctx.setView) ctx.setView(0, 0);
-
-    // Le chat gardien (engine/guardian-cat.js) : vit dans la maison, ouvre la porte, guide et suit le joueur
-    const cat = createGuardianCat({ scene: scene, camera: camera, renderer: renderer, boxes: boxes, outside: outside, floor6: floor6, setView: ctx.setView });
-    outside.setLocked(true);
-    outside.onBell(cat.onBell);
-    outside.onKnock(cat.onKnock);
 
     // Le fauteuil de la pièce dreamcore prévient par ces événements : assis = pas de collisions
     let seated = false;
     window.addEventListener('bt-sit', function () { seated = true; });
     window.addEventListener('bt-stand', function () { seated = false; });
+
+    // ─── LE CORPS DU JOUEUR : l'avatar (Es.fbx) vu a la PREMIERE PERSONNE ───
+    // On voit ses mains, ses bras et ses jambes quand on baisse les yeux ; la tete est cachee (sinon on verrait l'interieur du crane).
+    // Les doigts ont leurs os (3 par doigt, pouce compris) : ils bougent avec l'animation.
+    const FP = {
+        height: 1.82,      // taille de l'avatar (m) : avec des yeux a 1,70 m (BEDROOM_SPAWN.y), les pieds touchent le sol
+        eye: 1.7,          // hauteur des yeux au-dessus du sol (la camera est a cette hauteur quand on est debout)
+        back: 0.14,        // le corps est recule de 14 cm derriere la camera (sinon le torse passe devant les yeux)
+        turn: 0.9,         // radians : on peut tourner la tete de +-0,9 rad sans que le corps pivote (au-dela il suit)
+        idlePhase: [0.25, 0.75]   // moments du cycle de marche ou les jambes sont jointes : le corps s'y arrete quand on s'immobilise (a regler si les pieds s'arretent en plein pas)
+    };
+    const fpBody = { av: null, walk: null, idle: null, blend: 0, head: null, yaw: 0, init: false, px: 0, pz: 0, speed: 0 };
+
+    // ── Tete cachee SEULEMENT pour ta camera : un shader jette les pixels de la tete quand c'est ta camera qui dessine (uHideHead = 1).
+    //    Dans le miroir (autre camera) la tete est dessinee : tu te vois en entier dans le reflet.
+    const fpHideHead = { value: 1 };
+    function prepareHeadHiding(av, head) {
+        if (!head) return;
+        const inHead = new Set(); head.traverse(function (o) { if (o.isBone) inHead.add(o); });
+        const mats = new Set();
+        av.model.traverse(function (o) {
+            if (!o.isSkinnedMesh || !o.skeleton) return;
+            const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+            if (!si || !sw) return;
+            const flags = o.skeleton.bones.map(function (bn) { return inHead.has(bn); });
+            const hw = new Float32Array(si.count);
+            for (let i = 0; i < si.count; i++) {
+                const ix = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], wt = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+                let w = 0; for (let k = 0; k < 4; k++) if (flags[ix[k]]) w += wt[k];
+                hw[i] = w;
+            }
+            g.setAttribute('headW', new THREE.BufferAttribute(hw, 1));
+            o.onBeforeRender = function (r, sc, cam) { fpHideHead.value = (cam === camera) ? 1 : 0; };
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { mats.add(m); });
+        });
+        mats.forEach(function (m) {
+            m.onBeforeCompile = function (sh) {
+                sh.uniforms.uHideHead = fpHideHead;
+                sh.vertexShader = sh.vertexShader
+                    .replace('#include <common>', '#include <common>\nattribute float headW;\nvarying float vHeadW;')
+                    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeadW = headW;');
+                sh.fragmentShader = sh.fragmentShader
+                    .replace('#include <common>', '#include <common>\nuniform float uHideHead;\nvarying float vHeadW;')
+                    .replace('void main() {', 'void main() {\n  if (uHideHead > 0.5 && vHeadW > 0.5) discard;');
+            };
+            m.customProgramCacheKey = function () { return 'fp-head-v1'; };
+            m.needsUpdate = true;
+        });
+    }
+
+    // ── La MAIN TOUCHE ce qu'on clique : le bras va chercher le point cliqué (IK a 2 segments : epaule -> coude -> poignet), les doigts en avant.
+    const fpReach = { t: 99, active: false, side: 'right', target: new THREE.Vector3(), bones: null };
+    const REACH_NEAR = 0.7;                    // en dessous de cette distance (m) les doigts touchent vraiment l'objet ; au-dela, la main monte devant la camera
+    const REACH_MAX = 4;                       // on ne tend le bras que vers ce qui est a moins de 4 m
+    function collectReachBones(av) {
+        const map = {};
+        av.model.traverse(function (o) { if (o.isBone) map[o.name.replace(/^mixamorig[:_]?/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase()] = o; });
+        const out = {};
+        ['left', 'right'].forEach(function (sd) {
+            const B = { arm: map[sd + 'arm'], fore: map[sd + 'forearm'], hand: map[sd + 'hand'], mid: map[sd + 'handmiddle1'] };
+            B.fingers = ['index', 'middle', 'ring', 'pinky', 'thumb'].map(function (f) {     // chaque doigt : os 1, 2, 3 (+ 4 = bout, s'il existe)
+                const bones = [];
+                for (let n = 1; n <= 4; n++) { const bn = map[sd + 'hand' + f + n]; if (bn) bones.push(bn); }
+                return { name: f, thumb: f === 'thumb', bones: bones };
+            }).filter(function (c) { return c.bones.length >= 3; });
+            if (B.arm && B.fore && B.hand && B.mid) out[sd] = B;
+        });
+        fpReach.bones = out;
+        if (!out.left && !out.right) console.warn('[maison] corps du joueur : os des bras introuvables, la main ne touchera pas');
+    }
+    const _rc = new THREE.Raycaster(), _rv = new THREE.Vector2(), _rr = new THREE.Vector3();
+    function reachable(o) {
+        if (!o.isMesh) return false;
+        for (let p = o; p; p = p.parent) { if (p.visible === false) return false; if (fpBody.av && p === fpBody.av.root) return false; }
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!m || m.visible === false || m.colorWrite === false || (m.transparent && m.opacity < 0.05)) return false;   // zones de clic invisibles : ignorees
+        return true;
+    }
+    function onReachClick(ev) {
+        if (!fpBody.av || !fpBody.av.root.visible || !fpReach.bones) return;
+        const cv = renderer.domElement;
+        if (ev.target !== cv && ev.target !== document.pointerLockElement) return;     // un clic sur un bouton HTML (menu...) ne tend pas la main
+        const rect = cv.getBoundingClientRect(), locked = !!document.pointerLockElement;
+        const cx = (ev.clientX !== undefined && !locked) ? ev.clientX : rect.left + rect.width / 2;
+        const cy = (ev.clientY !== undefined && !locked) ? ev.clientY : rect.top + rect.height / 2;
+        _rv.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+        _rc.setFromCamera(_rv, camera);
+        let point = null, what = '';
+        try {
+            const hits = _rc.intersectObjects(scene.children, true);
+            for (let i = 0; i < hits.length; i++) {
+                const h = hits[i];
+                if (h.distance > REACH_MAX) break;
+                if (!reachable(h.object)) continue;
+                point = h.point; what = h.object.name || h.object.userData.kind || h.object.type; break;
+            }
+        } catch (e) { console.warn('[maison] main : lancer de rayon impossible', e); }
+        if (!point) { point = _rc.ray.origin.clone().addScaledVector(_rc.ray.direction, 0.8); what = '(rien de precis : la main se tend devant)'; }   // on touche toujours QUELQUE CHOSE : meme sans surface trouvee, la main apparait
+        _rr.setFromMatrixColumn(camera.matrixWorld, 0);
+        let side = (point.x - camera.position.x) * _rr.x + (point.y - camera.position.y) * _rr.y + (point.z - camera.position.z) * _rr.z < -0.12 ? 'left' : 'right';
+        if (heldGrip()) side = 'left';                                   // la main droite tient l'arme : c'est la gauche qui touche
+        if (!fpReach.bones[side]) side = side === 'left' ? 'right' : 'left';
+        if (!fpReach.bones[side]) return;
+        fpReach.side = side; fpReach.target.copy(point); fpReach.t = 0; fpReach.active = true;
+        if (window.__fpDebug) console.log('[maison] main ->', what, side);
+    }
+    window.addEventListener('click', onReachClick, true);     // phase de CAPTURE sur la fenetre : on passe AVANT tous les autres clics du jeu (portes, cartons, objets...), meme s'ils arretent l'evenement
+    const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _d0 = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+    function aimBone(bone, child, dir) {            // tourne `bone` pour que (bone -> child) pointe dans la direction `dir` (monde), quel que soit le repere des os
+        bone.getWorldPosition(_p1); child.getWorldPosition(_p2);
+        _d0.subVectors(_p2, _p1); if (_d0.lengthSq() < 1e-10) return; _d0.normalize();
+        _qa.setFromUnitVectors(_d0, dir);
+        bone.getWorldQuaternion(_qb); _qb.premultiply(_qa);
+        if (bone.parent) { bone.parent.getWorldQuaternion(_qa); _qa.conjugate(); _qb.premultiply(_qa); }
+        bone.quaternion.copy(_qb); bone.updateMatrixWorld(true);
+    }
+    const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _Wr = new THREE.Vector3(), _M = new THREE.Vector3(), _T = new THREE.Vector3(),
+          _D = new THREE.Vector3(), _P = new THREE.Vector3(), _Wt = new THREE.Vector3(), _En = new THREE.Vector3(), _V = new THREE.Vector3();
+    const _hd = new THREE.Vector3();
+    const _fa = new THREE.Vector3(), _fb = new THREE.Vector3(), _fd = new THREE.Vector3(), _fm = new THREE.Vector3(), _fdir = new THREE.Vector3();
+    function openFinger(c, B, w) {          // redresse le doigt (phalanges alignees) : main OUVERTE, doigts legerement ecartes, fondu avec l'animation
+        const bs = c.bones; let first = 0;
+        if (c.thumb) { bs[0].getWorldPosition(_fa); bs[1].getWorldPosition(_fb); _fdir.subVectors(_fb, _fa); first = 1; }
+        else {
+            B.hand.getWorldPosition(_fa); B.mid.getWorldPosition(_fm); bs[0].getWorldPosition(_fb);
+            _fd.subVectors(_fm, _fa); const L = _fd.length(); if (L < 1e-6) return;
+            _fdir.copy(_fd).divideScalar(L).addScaledVector(_fb.sub(_fm), 0.5 / L);      // axe de la main + petit ecart selon le doigt
+        }
+        if (_fdir.lengthSq() < 1e-10) return; _fdir.normalize();
+        const dir = _fdir.clone();
+        for (let i = first; i < bs.length - 1; i++) {
+            const q0 = bs[i].quaternion.clone();
+            aimBone(bs[i], bs[i + 1], dir);
+            bs[i].quaternion.slerpQuaternions(q0, bs[i].quaternion.clone(), w);
+            bs[i].updateMatrixWorld(true);
+        }
+    }
+    function applyReach(w) {
+        const B = fpReach.bones && fpReach.bones[fpReach.side]; if (!B) return;
+        const a0 = B.arm.quaternion.clone(), f0 = B.fore.quaternion.clone(), h0 = B.hand.quaternion.clone();   // pose animee (marche), avant de l'ecraser
+        B.arm.getWorldPosition(_S); B.fore.getWorldPosition(_E); B.hand.getWorldPosition(_Wr); B.mid.getWorldPosition(_M);
+        const l1 = _S.distanceTo(_E), l2 = _E.distanceTo(_Wr), fl = _Wr.distanceTo(_M) * 1.9;   // fl = longueur de la main (poignet -> bout des doigts)
+        // La main suit la CAMERA : elle monte devant les yeux, dans la direction du clic (avant, elle partait de l'epaule et restait trop bas, hors champ).
+        _hd.subVectors(fpReach.target, camera.position); const cd = _hd.length(); if (cd < 1e-4) return; _hd.divideScalar(cd);
+        _rr.setFromMatrixColumn(camera.matrixWorld, 0); if (fpReach.side === 'left') _rr.negate();
+        if (cd <= REACH_NEAR) _T.copy(fpReach.target);                                         // objet tout pres : les doigts le touchent
+        else { _T.copy(camera.position).addScaledVector(_hd, REACH_NEAR).addScaledVector(_rr, 0.1); _T.y -= 0.04; }   // objet loin : main devant la camera, un peu sur le cote
+        _D.subVectors(_T, _S); if (_D.length() < 1e-4) return; _D.normalize();
+        _Wt.copy(_T).addScaledVector(_hd, -fl);      // le poignet s'arrete avant : ce sont les BOUTS DES DOIGTS qui touchent
+        let d = _S.distanceTo(_Wt);
+        if (window.__fpDebug) console.log('[maison] bras', l1.toFixed(2), l2.toFixed(2), '| distance a atteindre', d.toFixed(2));
+        const lean = d - (l1 + l2) * 0.97;           // bras trop court pour atteindre : le CORPS se penche vers la cible (sinon la main reste trop bas, pres du corps)
+        if (lean > 0.005) {
+            _V.subVectors(_Wt, _S).normalize();
+            fpBody.av.root.position.addScaledVector(_V, Math.min(lean, 0.4) * w);
+            fpBody.av.root.updateMatrixWorld(true);
+            B.arm.getWorldPosition(_S); B.fore.getWorldPosition(_E); B.hand.getWorldPosition(_Wr); B.mid.getWorldPosition(_M);   // l'epaule a bouge
+            d = _S.distanceTo(_Wt);
+        }
+        _D.subVectors(_Wt, _S); if (_D.length() < 1e-4) return; _D.normalize();
+        d = Math.min((l1 + l2) * 0.995, Math.max(Math.abs(l1 - l2) + 0.02, d));                 // le bras ne s'etire pas
+        _Wt.copy(_S).addScaledVector(_D, d);
+        const aa = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, l1 * l1 - aa * aa));
+        _rr.setFromMatrixColumn(camera.matrixWorld, 0); if (fpReach.side === 'left') _rr.negate();
+        _P.set(0, -1, 0).addScaledVector(_rr, 0.8); _P.addScaledVector(_D, -_P.dot(_D)).normalize();   // le coude part vers le bas et vers l'exterieur
+        _En.copy(_S).addScaledVector(_D, aa).addScaledVector(_P, hh);
+        aimBone(B.arm, B.fore, _V.subVectors(_En, _S).normalize());
+        aimBone(B.fore, B.hand, _V.subVectors(_Wt, _En).normalize());
+        aimBone(B.hand, B.mid, _hd);                                                               // les doigts pointent dans la direction du regard / du clic
+        B.arm.quaternion.slerpQuaternions(a0, B.arm.quaternion.clone(), w);                      // fondu avec l'animation : le bras part et revient en douceur
+        B.fore.quaternion.slerpQuaternions(f0, B.fore.quaternion.clone(), w);
+        B.hand.quaternion.slerpQuaternions(h0, B.hand.quaternion.clone(), w);
+        B.hand.updateMatrixWorld(true);
+        (B.fingers || []).forEach(function (c) { openFinger(c, B, w); });                          // doigts ouverts pendant que la main touche
+    }
+
+    // ── MAIN SUR L'ARME : quand on TIENT un objet a poignee (revolver d'items.js, main droite), la main droite du corps vient saisir la crosse :
+    //    poignet place pour que les articulations des doigts touchent la crosse, paume vers la crosse, doigts enroules autour (l'index reste sur la detente).
+    const GRIPS = {
+        // p : centre de la crosse dans le repere du modele tenu ; up : axe de la crosse (vers le haut) ; r : demi-epaisseur ; curl : angle (rad) des 3 phalanges ; index : part de l'enroulement de l'index
+        pistol: { p: [-0.085, -0.058, 0], up: [0.296, 0.955, 0], r: 0.022, curl: [1.0, 1.05, 0.7], index: 0.4 }
+    };
+    const fpGrip = { w: 0, pull: new THREE.Vector3(), warned: false };
+    const _gq = new THREE.Quaternion(), _gG = new THREE.Vector3(), _gUp = new THREE.Vector3(), _gF = new THREE.Vector3(), _gR = new THREE.Vector3(),
+          _gL = new THREE.Vector3(), _gH = new THREE.Vector3(), _gK = new THREE.Vector3(), _gT = new THREE.Vector3(), _gA = new THREE.Vector3(),
+          _gB = new THREE.Vector3(), _gM1 = new THREE.Vector3();
+    function heldGrip() {
+        const it = window.IllusionItems, hi = it && it.heldInfo ? it.heldInfo() : null;
+        if (!hi || !hi.model || !(hi.shown > 0.5)) return null;
+        const g = GRIPS[hi.id];
+        return g ? { g: g, model: hi.model } : null;
+    }
+    function rotBoneWorld(bone, axis, ang) {         // tourne un os de `ang` autour d'un axe MONDE (passant par l'os), les os enfants suivent
+        bone.getWorldQuaternion(_qb); _qa.setFromAxisAngle(axis, ang); _qb.premultiply(_qa);
+        if (bone.parent) { bone.parent.getWorldQuaternion(_qa); _qa.conjugate(); _qb.premultiply(_qa); }
+        bone.quaternion.copy(_qb); bone.updateMatrixWorld(true);
+    }
+    function applyGrip(hg, w) {
+        const B = fpReach.bones && fpReach.bones.right;
+        if (!B || !B.fingers || !B.fingers.length) { if (!fpGrip.warned) { fpGrip.warned = true; console.warn('[maison] main sur l\'arme : os des doigts de la main droite introuvables'); } return; }
+        const g = hg.g, m = hg.model;
+        const ix = B.fingers.filter(function (c) { return c.name === 'index'; })[0], pk = B.fingers.filter(function (c) { return c.name === 'pinky'; })[0];
+        if (!ix || !pk) return;
+        const list = [B.arm, B.fore, B.hand]; B.fingers.forEach(function (c) { c.bones.forEach(function (b) { list.push(b); }); });
+        const before = list.map(function (b) { return b.quaternion.clone(); });      // pose animee, pour le fondu
+        m.updateWorldMatrix(true, false);
+        _gG.set(g.p[0], g.p[1], g.p[2]); m.localToWorld(_gG);                        // centre de la crosse (monde)
+        m.getWorldQuaternion(_gq); _gUp.set(g.up[0], g.up[1], g.up[2]).applyQuaternion(_gq).normalize();
+        camera.getWorldDirection(_gF); _gR.setFromMatrixColumn(camera.matrixWorld, 0).normalize(); _gL.copy(_gR).negate();
+        _gH.copy(_gF).addScaledVector(_gL, 0.25).normalize();                       // la main pointe vers l'avant, un peu vers la gauche
+        // bras : meme IK a 2 segments que pour le clic, mais le poignet vise la crosse
+        B.arm.getWorldPosition(_S); B.fore.getWorldPosition(_E); B.hand.getWorldPosition(_Wr); B.mid.getWorldPosition(_M);
+        const l1 = _S.distanceTo(_E), l2 = _E.distanceTo(_Wr), hm = _Wr.distanceTo(_M);
+        _gM1.copy(_gG).addScaledVector(_gR, g.r * m.scale.x);                       // articulation du majeur : cote droit de la crosse
+        _Wt.copy(_gM1).addScaledVector(_gH, -hm);                                    // poignet = articulation - longueur du metacarpe
+        let d = _S.distanceTo(_Wt);
+        const dWant = d;
+        _D.subVectors(_Wt, _S); if (_D.length() < 1e-4) return; _D.normalize();
+        // trop loin pour le bras : on RAPPROCHE l'arme (items.js) au lieu de laisser la main s'arreter a cote de la crosse
+        const deficit = dWant - (l1 + l2) * 0.995;
+        if (deficit > 0.005) { _gA.copy(_D).multiplyScalar(-deficit * 0.5).applyQuaternion(camera.getWorldQuaternion(_gq).conjugate()); fpGrip.pull.add(_gA); }
+        else if (deficit < -0.06) fpGrip.pull.multiplyScalar(0.98);                  // beaucoup de mou : l'arme revient doucement
+        if (fpGrip.pull.length() > 0.35) fpGrip.pull.setLength(0.35);
+        const itp = window.IllusionItems; if (itp && itp.setHoldPull) itp.setHoldPull(fpGrip.pull.x, fpGrip.pull.y, fpGrip.pull.z);
+        d = Math.min((l1 + l2) * 0.995, Math.max(Math.abs(l1 - l2) + 0.02, d));
+        _Wt.copy(_S).addScaledVector(_D, d);
+        const aa = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, l1 * l1 - aa * aa));
+        _P.set(0, -1, 0).addScaledVector(_gR, 0.8); _P.addScaledVector(_D, -_P.dot(_D)).normalize();
+        _En.copy(_S).addScaledVector(_D, aa).addScaledVector(_P, hh);
+        aimBone(B.arm, B.fore, _V.subVectors(_En, _S).normalize());
+        aimBone(B.fore, B.hand, _V.subVectors(_Wt, _En).normalize());
+        aimBone(B.hand, B.mid, _gH);
+        // roulis de la main : la ligne des articulations (index -> auriculaire) suit la crosse vers le bas, la paume regarde la crosse
+        ix.bones[0].getWorldPosition(_gA); pk.bones[0].getWorldPosition(_gB);
+        _gK.subVectors(_gB, _gA); _gT.copy(_gUp).negate();
+        _gK.addScaledVector(_gH, -_gK.dot(_gH)); _gT.addScaledVector(_gH, -_gT.dot(_gH));
+        if (_gK.lengthSq() > 1e-10 && _gT.lengthSq() > 1e-10) {
+            _gK.normalize(); _gT.normalize();
+            rotBoneWorld(B.hand, _gH, Math.atan2(_gA.crossVectors(_gK, _gT).dot(_gH), _gK.dot(_gT)));
+        }
+        // doigts : on les redresse, puis chaque phalange s'enroule vers la crosse (le sens se deduit de la geometrie : vers la paume)
+        ix.bones[0].getWorldPosition(_gA); pk.bones[0].getWorldPosition(_gB);
+        _gK.subVectors(_gB, _gA).normalize();
+        B.fingers.forEach(function (c) {
+            const bs = c.bones;
+            if (c.thumb) {                                                          // pouce : couche sur le cote gauche de la crosse, vers l'avant
+                _gT.copy(_gH).addScaledVector(_gL, 0.5).addScaledVector(_gUp, 0.15).normalize();
+                for (let i = 0; i < bs.length - 1; i++) aimBone(bs[i], bs[i + 1], _gT);
+                return;
+            }
+            openFinger(c, B, 1);
+            bs[0].getWorldPosition(_gA); bs[1].getWorldPosition(_gB); _gB.sub(_gA);
+            const sg = Math.sign(_gA.crossVectors(_gK, _gB).dot(_gL)) || 1, f = c.name === 'index' ? g.index : 1;
+            for (let i = 0; i < 3 && i < bs.length; i++) rotBoneWorld(bs[i], _gK, sg * g.curl[i] * f);
+        });
+        list.forEach(function (b, i) { b.quaternion.slerpQuaternions(before[i], b.quaternion.clone(), w); b.updateMatrixWorld(true); });
+    }
+    (function () {
+        const dir = new URL('../avatars/Es/', import.meta.url).href;
+        // avatar-loader.js : import DYNAMIQUE (un chemin faux ne casse plus toute la maison, on teste plusieurs dossiers).
+        // Si aucun ne marche, ajoute le bon dossier dans cette liste (ou dis-moi ou est le fichier).
+        const LOADER_PATHS = ['../avatar-loader.js'];   // il est a la racine du jeu (Illusion/avatar-loader.js)
+        (async function () {
+            let mod = null;
+            for (let i = 0; i < LOADER_PATHS.length && !mod; i++) {
+                const url = new URL(LOADER_PATHS[i], import.meta.url).href;
+                try { mod = await import(url); } catch (e) { /* mauvais dossier : on essaie le suivant */ }
+            }
+            if (!mod || !mod.loadMixamoAvatar) throw new Error('avatar-loader.js introuvable (essaye : ' + LOADER_PATHS.join(', ') + ')');
+            let hasIdle = false;                                              // Idle.fbx (sans skin, meme squelette) : utilise s'il est dans avatars/Es/
+            try { const rr = await fetch(dir + 'Idle.fbx', { method: 'HEAD' }); hasIdle = rr.ok; } catch (e) { /* pas d'idle : on garde l'ancien arret sur la marche */ }
+            return mod.loadMixamoAvatar({
+            model: dir + 'Es.fbx',
+            textures: { map: dir + 'texture_diffuse.png' },
+            animations: hasIdle ? { walk: dir + 'Walking.fbx', idle: dir + 'Idle.fbx' } : { walk: dir + 'Walking.fbx' },
+            height: FP.height,
+            style: 'lambert'
+            });
+        })().then(function (av) {
+            if (!av || av.disabled) return;
+            av.model.traverse(function (o) {
+                if (o.isBone && o.name.replace(/^.*[:_]/, '').toLowerCase() === 'head') fpBody.head = o;
+            });
+            if (!fpBody.head) console.warn('[maison] corps du joueur : os de la tete introuvable, la tete ne sera pas cachee');
+            prepareHeadHiding(av, fpBody.head);
+            collectReachBones(av);
+            fpBody.av = av; fpBody.walk = av.actions.walk || null;
+            if (av.play) av.play('walk');
+            fpBody.idle = av.actions.idle || null;
+            if (fpBody.idle) { fpBody.idle.stopFading(); fpBody.idle.enabled = true; fpBody.idle.setEffectiveWeight(0); fpBody.idle.play(); fpBody.blend = 0; }
+            av.root.visible = false;
+            scene.add(av.root);
+        }).catch(function (e) { console.warn('[maison] corps du joueur non charge :', e); });
+    })();
+    const _fpF = new THREE.Vector3(), _fpU = new THREE.Vector3();
+    function updateBody(dt) {
+        const b = fpBody; if (!b.av) return;
+        const show = !(floor6.isSleeping() || floor6.isSitting() || floor6.isBusy() || seated || outside.isPeeping());
+        b.av.root.visible = show;
+        if (!show) { b.init = false; return; }
+        const cx = camera.position.x, cz = camera.position.z;
+        // direction du regard, a plat (si on regarde presque droit vers le bas/haut, on prend le haut de la camera : il pointe devant soi)
+        camera.getWorldDirection(_fpF);
+        let dx = _fpF.x, dz = _fpF.z;
+        if (Math.hypot(dx, dz) < 0.35) {
+            _fpU.set(0, 1, 0).applyQuaternion(camera.quaternion);
+            const sg = _fpF.y < 0 ? 1 : -1; dx = _fpU.x * sg; dz = _fpU.z * sg;
+        }
+        const camYaw = Math.atan2(dx, dz);
+        if (!b.init) { b.init = true; b.yaw = camYaw; b.px = cx; b.pz = cz; b.speed = 0; }
+        const d = Math.max(dt, 1e-4), sp = Math.hypot(cx - b.px, cz - b.pz) / d;
+        b.px = cx; b.pz = cz;
+        b.speed += ((sp > 8 ? 0 : sp) - b.speed) * Math.min(1, d * 8);       // (> 8 m/s = teleportation : ignore)
+        const moving = b.speed > 0.25;
+        let diff = camYaw - b.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        if (moving) b.yaw += diff * Math.min(1, d * 10);                      // en marchant, le corps regarde ou on va
+        else if (Math.abs(diff) > FP.turn) b.yaw = camYaw - Math.sign(diff) * FP.turn;   // sur place : seule la tete tourne, jusqu'a la limite
+        b.av.root.position.set(cx - Math.sin(b.yaw) * FP.back, camera.position.y - FP.eye, cz - Math.cos(b.yaw) * FP.back);
+        b.av.root.rotation.y = b.yaw;
+        const a = b.walk;
+        if (a) {
+            const dur = a.getClip().duration || 1;
+            if (b.idle) {                                                  // vrai idle : fondu marche <-> idle (plus d'arret fige sur la marche)
+                b.blend += ((moving ? 0 : 1) - b.blend) * Math.min(1, d * 6);
+                a.timeScale = moving ? Math.min(1.8, Math.max(0.6, b.speed / 1.4)) : 0.8;
+                a.stopFading(); b.idle.stopFading();
+                a.setEffectiveWeight(1 - b.blend); b.idle.setEffectiveWeight(b.blend);
+            }
+            else if (moving) a.timeScale = Math.min(1.8, Math.max(0.6, b.speed / 1.4));
+            else {
+                const ph = (a.time % dur) / dur;
+                const near = Math.min(Math.abs(ph - FP.idlePhase[0]), Math.abs(ph - FP.idlePhase[1]));
+                a.timeScale = near < 0.03 ? 0 : 0.8;                          // on finit le pas, puis on se fige jambes jointes
+            }
+        }
+        b.av.update(dt);
+        const hg = heldGrip();                                                // objet a poignee tenu : la main droite le saisit
+        fpGrip.w += (((hg && !(fpReach.active && fpReach.side === 'right')) ? 1 : 0) - fpGrip.w) * Math.min(1, d * 10);
+        if (hg && fpGrip.w > 0.01) { b.av.root.updateMatrixWorld(true); applyGrip(hg, fpGrip.w * fpGrip.w * (3 - 2 * fpGrip.w)); }
+        else if (fpGrip.pull.lengthSq() > 0) { fpGrip.pull.set(0, 0, 0); const itq = window.IllusionItems; if (itq && itq.setHoldPull) itq.setHoldPull(0, 0, 0); }
+        if (fpReach.active) {                                                 // la main va toucher le point clique, puis revient
+            fpReach.t += dt;
+            const RISE = 0.15, HOLD = 0.7, FALL = 0.3, t = fpReach.t;
+            if (t >= RISE + HOLD + FALL) fpReach.active = false;
+            else {
+                const k = t < RISE ? t / RISE : (t < RISE + HOLD ? 1 : 1 - (t - RISE - HOLD) / FALL);
+                b.av.root.updateMatrixWorld(true);
+                applyReach(k * k * (3 - 2 * k));
+            }
+        }
+    }
 
     function collide() {
         const p = camera.position;
@@ -9285,8 +9483,8 @@ export function buildWorld(scene, ctx) {
 
         update: function (dt, time) {
             floor6.update(dt, time);
-            outside.update(dt, time);
-            cat.update(dt, time);
+            outside.update(dt, time);
+            updateBody(dt);
             if (!floor6.isSleeping() && !floor6.isSitting() && !floor6.isBusy() && !seated && !outside.isPeeping()) collide();
         },
 
@@ -9298,8 +9496,7 @@ export function buildWorld(scene, ctx) {
                     bath: BT.getState ? BT.getState() : null,
                     four: floor6.fourooms.getSaveState(),
                     dark: floor6.bedroom.isDark(),
-                    door: outside.getDoorOpen(),
-                    cat: cat.getSaveState()
+                    door: outside.getDoorOpen()
                 };
             } catch (e) { return null; }
         },
@@ -9311,7 +9508,6 @@ export function buildWorld(scene, ctx) {
                 if (extra.four) floor6.fourooms.applySaveState(extra.four);
                 if (typeof extra.dark === 'boolean') floor6.bedroom.setDark(extra.dark);   // la vraie dernière position (avant : toujours true)
                 if (typeof extra.door === 'boolean') outside.setDoorOpen(extra.door, true);
-                if (extra.cat) cat.applySaveState(extra.cat); else cat.markLegacy();      // ancienne sauvegarde (sans chat) : le joueur est deja entre, la porte reste deverrouillee
             } catch (e) { console.warn('[maison] état non restauré :', e); }
         },
 

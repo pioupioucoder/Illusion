@@ -326,6 +326,7 @@ function setupItems(env) {
     let mags = {}, drag = null, suppressClick = false;      // mags : balles chargées dans chaque arme ; drag : glisser-déposer de l'inventaire
     const DEFAULT_SWING = [{ t: 0, p: [0, 0, 0], r: [0, 0, 0] }, { t: 0.3, p: [0, 0.05, 0], r: [0.7, 0, 0] }, { t: 0.6, p: [0, 0, -0.14], r: [-1, 0.2, 0] }, { t: 1, p: [0, 0, 0], r: [0, 0, 0] }];
     let held = null, handRoot = null, handModel = null, handShow = 0, swingT = -1, hitSent = false;
+    let holdPull = [0, 0, 0];     // décalage de l'objet tenu (repère caméra) fixé par home.js : rapproche l'arme pour que la main du corps puisse l'atteindre
 
     // ---------- définitions ----------
     function define(id, def) { defs[id] = Object.assign({ name: id, desc: '', stack: 99 }, defs[id] || {}, def || {}); render(); return defs[id]; }
@@ -654,8 +655,10 @@ function setupItems(env) {
         handShow += ((show ? 1 : 0) - handShow) * Math.min(1, dt * 9);
         handRoot.visible = !!held && handShow > 0.03;
         if (!held || !handRoot.visible) return;
-        let px = 0.27, py = -0.2 - (1 - handShow) * 0.3, pz = -0.5, rx = 0.18, ry = 0, rz = 0;
+        const hbase = (defOf(held).hold || {}).base || [0.27, -0.2, -0.5];       // position de l'objet tenu dans la vue (hold.base pour la changer)
+        let px = hbase[0], py = hbase[1] - (1 - handShow) * 0.3, pz = hbase[2], rx = 0.18, ry = 0, rz = 0;
         py += Math.sin(clock * 1.7) * 0.004; px += Math.sin(clock * 0.9) * 0.003;
+        px += holdPull[0]; py += holdPull[1]; pz += holdPull[2];
         if (swingT >= 0) {
             const hd0 = defOf(held).hold || {};
             const keys = hd0.swing || DEFAULT_SWING, T = hd0.swingTime || 0.45;
@@ -948,6 +951,7 @@ function setupItems(env) {
         use: function () { loadMag('pistol'); return false; }, useLabel: 'Load',
         hold: {
             model: revolverCore, pos: [0, 0, 0], rot: [0, Math.PI / 2 + 0.12, 0], scale: 1.3, reticle: true, silent: true,
+            base: [0.22, -0.1, -0.48],                  // plus haut et plus pres qu'avant : la main qui tient la crosse reste dans le champ
             swingTime: 0.35, hitAt: 0.1,
             swing: [                                  // recul : la main monte et revient
                 { t: 0.00, p: [0, 0, 0],          r: [0, 0, 0] },
@@ -1094,6 +1098,8 @@ function setupItems(env) {
 
     const api = { placeOnce: placeOnce, spawnAt: spawnAt, clearDrops: clearDrops, hold: toggleHold, define: define, add: add, canAdd: canAdd, remove: remove, count: count, has: has, list: list, use: use, drop: drop, update: update, toast: toast, defs: defs, CAN_LITERS: CAN_LITERS };
     api.openGrimoire = grimOpen;
+    api.setHoldPull = function (x, y, z) { holdPull[0] = x; holdPull[1] = y; holdPull[2] = z; };
+    api.heldInfo = function () { return held ? { id: held, model: handModel, shown: handShow } : null; };   // objet tenu dans la main droite (lu par home.js pour poser la main du corps dessus)
     window.IllusionItems = api;                     // utilisé par l'étagère (tv.js)
     try { window.dispatchEvent(new CustomEvent('bt-items', { detail: { id: 'grimoire' } })); } catch (e) { /* ignore */ }
     return api;
