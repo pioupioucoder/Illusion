@@ -6,6 +6,9 @@
 // ce sont les règles Firestore qui refusent les autres comptes.
 //
 // Une nouvelle donnée à sauvegarder ? Ajoute-la dans KEYS : export, import, reset et synchro la prennent en compte.
+//
+// RÈGLE : chaque monde a SES clés, avec le nom du monde devant. Pour le Dreamcore, TOUTES les clés commencent par « dreamcore. »
+// (dreamcore.save, dreamcore.last, dreamcore.cat, dreamcore.choices). Les réglages (volume, muet) sont communs à tous les mondes.
 
 (function () {
     'use strict';
@@ -33,8 +36,10 @@
         phones:    'bt_phones_v1',        // les téléphones (engine/phones.js) : contacts de chaque téléphone + journal d'appels
         messages:  'bt_society_msgs_v1',  // les SMS entre tous les personnages (engine/phones.js)
         blocks:    'bt_blocks_v1',        // qui a bloqué qui (engine/society.js)
-        dreamcore: 'dreamcore.save',       // où tu es exactement (maison ou dreamcore) : dreamcore.js
-        dreamLast: 'dreamcore.last',       // le dernier dreamcore visité (dreamcore.js)
+        dreamcore: 'dreamcore.save',       // DREAMCORE : où tu es exactement (dernier lieu + position + regard) : places/dreamcore.js
+        dreamLast: 'dreamcore.last',       // DREAMCORE : le dernier rêve visité (places/dreamcore.js)
+        dreamcoreCat: 'dreamcore.cat',     // DREAMCORE : le chat gardien (visites, phrases déjà dites) : engine/guardian-cat.js
+        dreamcoreChoices: 'dreamcore.choices', // DREAMCORE : tes choix (lieux découverts, portes ouvertes, ce que tu as fait) : places/dreamcore.js
         society:   'bt_society_v1'        // où SONT les personnages (Evelyn, Oliver...), ce qu'ils connaissent, leurs contacts : engine/world-registry.js. Evelyn reprend là où elle était.
     };
 
@@ -62,6 +67,9 @@
     // Vérifications minimales pour ne jamais écrire un contenu cassé
     const VALID = {
         player: function (o) { return !!(o && typeof o === 'object' && o.worlds); },
+        dreamcore:        function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        dreamcoreCat:     function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        dreamcoreChoices: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         book:   function (o) { return !!(o && Array.isArray(o.pages)); },
         evelynBook:  function (o) { return !!(o && Array.isArray(o.pages)); },
         houseLights: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
@@ -109,6 +117,7 @@
             return !!(v && typeof v === 'object' && Object.keys(v).length);
         };
         if (d.save || d.player) return true;
+        if (d.dreamcore || d.dreamcoreChoices) return true;     // une partie de Dreamcore compte comme une progression (cloud, export, reset)
         const ev = parse(d.evelyn);
         if (ev && ev.sessions > 0) return true;          // Evelyn a déjà reçu le joueur
         // Evelyn a déjà noté ou échangé quelque chose (avatar-mind.js)

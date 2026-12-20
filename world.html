@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="./images/logo.png">
+<title>Illusion — Worlds</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100%;background:#0d0d10;color:#ededed;font-family:'VT323',monospace}
+body{padding:32px 20px 48px;display:flex;flex-direction:column;align-items:center}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(16px,3.4vw,26px);letter-spacing:.2em;margin-bottom:32px;font-weight:normal}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;width:min(1000px,100%)}
+.card{position:relative;display:block;aspect-ratio:4/3;overflow:hidden;border:1px solid #625047;border-radius:10px;
+  background:linear-gradient(135deg,#1c1a22,#0f0e13);cursor:pointer;text-decoration:none;color:inherit;transition:.2s}
+.card:hover,.card:focus-visible{border-color:#d9c5b5;transform:translateY(-3px);outline:none}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75;transition:.25s}
+.card:hover img{opacity:1}
+.card .name{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;font-size:clamp(22px,3.4vw,28px);letter-spacing:.12em;
+  background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.card.soon{cursor:default;filter:grayscale(.8);opacity:.6}
+.card.soon:hover{transform:none;border-color:#625047}
+.card .tag{position:absolute;top:10px;right:10px;font-size:18px;letter-spacing:.2em;color:#858585}
+#back{margin-top:34px;padding:10px 26px;font:inherit;font-size:24px;letter-spacing:.25em;color:#d9c5b5;
+  background:rgba(23,23,32,.9);border:1px solid #625047;border-radius:10px;cursor:pointer;text-decoration:none}
+#back:hover{background:#39313b;color:#fff}
+</style>
+</head>
+<body>
+<h1>WORLDS</h1>
+<div id="list"></div>
+<a id="back" href="index.html">BACK</a>
+
+<script src="worlds.js"></script>
+<script>
+(function(){
+  var list = document.getElementById('list');
+  (window.WORLDS || []).forEach(function(w){
+    var card = document.createElement(w.url ? 'a' : 'div');
+    card.className = 'card' + (w.url ? '' : ' soon');
+    if (w.url) card.href = w.url;
+    if (w.image) {
+      var img = document.createElement('img');
+      img.alt = ''; img.src = w.image;
+      img.onerror = function(){ img.remove(); };   // image absente : on garde le fond sombre
+      card.appendChild(img);
+    }
+    var name = document.createElement('div');
+    name.className = 'name'; name.textContent = w.name;
+    card.appendChild(name);
+    if (!w.url) { var t = document.createElement('div'); t.className = 'tag'; t.textContent = 'BIENTÔT'; card.appendChild(t); }
+    list.appendChild(card);
+  });
+  addEventListener('keydown', function(e){ if (e.key === 'Escape') location.href = 'index.html'; });
+})();
+</script>
+</body>
+</html>

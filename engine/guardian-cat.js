@@ -1,6 +1,9 @@
 // ==========================================================================
 // engine/guardian-cat.js : LE CHAT GARDIEN (cerveau + corps dans un seul fichier)
 // ==========================================================================
+// MODE DREAMCORE : ce chat n'existe plus que dans le monde Dreamcore (places/dreamcore-world.js le crée).
+// Sans maison (ctx.outside / ctx.floor6 absents) il ne touche ni à la porte, ni à la salle de bain, ni à la chambre :
+// toutes ses animations et actions de la maison restent dans ce fichier, mais ne servent plus. Sa mémoire est rangée sous « dreamcore.cat ».
 // 100 % hors ligne : pas de Worker, pas d'IA, pas de champ de saisie.
 // Petit chat blanc debout, cravate bleue. Texte style RPG rétro, UNIQUEMENT au-dessus de sa tête :
 // s'il est hors de vue, on entend seulement ses bips.
@@ -9,7 +12,7 @@
 import * as THREE from 'three';
 import { createDreamcore } from '../places/dreamcore.js';
 
-const CAT_SCALE = 1.15, KEY = 'bt_cat_memory', LOOK_UP = 0.6;
+const CAT_SCALE = 1.15, KEY = 'dreamcore.cat', LOOK_UP = 0.6;
 const CELL = 0.2, R_CAT = 0.2;
 const GX0 = -13.6, GX1 = 13.6, GZ0 = -12.9, GZ1 = 8.4;
 const NX = Math.ceil((GX1 - GX0) / CELL), NZ = Math.ceil((GZ1 - GZ0) / CELL);
@@ -24,6 +27,8 @@ function setSRGB(t) {
   if (THREE.SRGBColorSpace !== undefined && 'colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
   else if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
 }
+// « dehors » factice : dans le Dreamcore il n'y a pas de porte d'entrée à ouvrir
+const NO_OUTSIDE = { setLocked: function () {}, setDoorOpen: function () {}, getDoorOpen: function () { return true; } };
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function IL() { return window.Illusion || {}; }
 function hasItem(id) { try { const it = IL().items; return !!(it && it.has && it.has(id)); } catch (e) { return false; } }
@@ -249,10 +254,11 @@ function makeNav(boxes) {
 
 // ─── LE CHAT ────────────────────────────────────────────────────────────
 export function createGuardianCat(ctx) {
-  const scene = ctx.scene, camera = ctx.camera, renderer = ctx.renderer, outside = ctx.outside, floor6 = ctx.floor6;
+  const scene = ctx.scene, camera = ctx.camera, renderer = ctx.renderer, outside = ctx.outside || NO_OUTSIDE, floor6 = ctx.floor6 || null;
+  const DREAM_ONLY = !ctx.outside;                 // vrai dans le monde Dreamcore : pas de maison autour de lui
   const canvasEl = renderer && renderer.domElement;
   const nav = makeNav(ctx.boxes || []);
-  const S = { met: false, rung: false, shown: false, tasks: [0, 0, 0, 0, 0], zephyr: 0 };
+  const S = { met: DREAM_ONLY, rung: false, shown: false, tasks: [0, 0, 0, 0, 0], zephyr: 0 };
 
   // mémoire du chat (visites, phrases déjà dites)
   let M = { visits: 0, last: 0, away: 0, used: {} };
@@ -412,7 +418,7 @@ export function createGuardianCat(ctx) {
     });
   }
   // ─── tâches ───
-  function markTask(i) { if (!S.tasks[i]) { S.tasks[i] = 1; chime(); } }
+  function markTask(i) { if (DREAM_ONLY) return; if (!S.tasks[i]) { S.tasks[i] = 1; chime(); } }
   function pollTasks() {
     try { if (floor6.bedroom.isDark()) markTask(0); } catch (e) {}
     if (window.IllusionDream && window.IllusionDream.active) markTask(1);
@@ -978,13 +984,13 @@ export function createGuardianCat(ctx) {
   }
 
   return {
-    mesh: cat, onBell: onBell, onKnock: onKnock, isMet: () => S.met,
+    mesh: cat, dream: dream, onBell: onBell, onKnock: onKnock, isMet: () => S.met,
     update: function (dt) {
       dt = Math.min(dt || 0.016, 0.1); tNow += dt;
       if (!initDone) { initDone = true; outside.setLocked(!S.met); if (S.met && mode === 'rest') mode = 'follow'; }
       if (!S.met && !introRunning && camera.position.z > -12.4) legacyEnter();
       scanAt -= dt; if ((scanned === 0 && tNow > 1.5) || (scanned > 0 && scanned < 4 && scanAt <= 0 && spots.length < 6)) { scanAt = 4; try { scanSpots(); } catch (e) { console.warn('[chat] scan', e); } }
-      pollT -= dt; if (pollT <= 0) { pollT = 0.5; if (S.met) pollTasks(); }
+      pollT -= dt; if (pollT <= 0) { pollT = 0.5; if (S.met && !DREAM_ONLY) pollTasks(); }
       nearT -= dt; if (nearT <= 0) { nearT = 0.4; if (S.met && !busy && mode === 'follow') checkNear(); }
       if (mode === 'follow') followStep(dt);
       liveMind(dt);

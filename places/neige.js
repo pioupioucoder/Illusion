@@ -1,14 +1,16 @@
-// places/neige.js : le dreamcore de la NEIGE, juste avant le final stage.
-// Forêt enneigée sans fin + balançoire dans la brume, et la maison d'Evelyn (la vraie, avec son intérieur) à ~23 m de la balançoire.
-// Chargé par places/dreamcore.js (import statique) : dreamcore.js appelle NEIGE.buildNeige() après le tunnel du restaurant.
-// Après les 3 tours de balançoire, tout devient blanc et dreamcore.js enchaîne sur final_stage.js (l'asile).
+// places/neige.js : le monde de la NEIGE, tout seul.
+// Forêt enneigée sans fin + balançoire dans la brume, et la maison d'Evelyn (avec son intérieur) à ~23 m de la balançoire.
+// Chargé par places/neige-world.js (lancé par world_base.html?world=neige.js). Ce fichier ne dépend de RIEN d'autre que :
+//   avatar-loader.js, objects/bookreader.js, objects/journal.js, engine/evelyn-core.js (la séance + la voix piper).
+// Plus aucun lien avec home.js, dreamcore.js, final_stage.js (l'asile) ni les autres avatars : Evelyn est le seul avatar.
+//
+// La balançoire marche toujours : on clique dessus (ou E), on s'assoit, elle se balance 3 tours, la brume s'épaissit... puis on se relève.
+// Elle ne mène NULLE PART : plus de blanc final, plus de sortie, on peut recommencer autant qu'on veut.
 //
 // Ce fichier est AUTONOME : la forêt, la balançoire ET la maison d'Evelyn (intérieur, objets, lumières, lit, livres, carnet, et Evelyn elle-même
-// avec son corps et ses animations) sont tous ici. Il n'a plus besoin de places/evelyn-house.js, ni de dehors.js, monde.js ou phone.js.
-// La maison est une COPIE : tu peux la modifier ici sans toucher à celle de la rue. Elle partage seulement les clés de sauvegarde
-// (bt_house_lights, bt_house_doors, carnet) avec la vraie maison. Ici Evelyn n'a PAS son cerveau, son téléphone ni sa séance de thérapie
-// (ils appartiennent à la vraie Evelyn de la rue : une seule Evelyn dans le jeu). Si la maison plante, la neige marche quand même (erreur dans la console).
-// dreamcore.js appelle buildNeige({ camera, canvas, view, isBusy }) : la maison en a besoin pour les clics, les murs et la hauteur des yeux.
+// avec son corps et ses animations) sont tous ici. Elle partage les clés de sauvegarde (bt_house_lights, bt_house_doors, carnet) avec l'ancienne maison.
+// Si la maison plante, la neige marche quand même (erreur dans la console).
+// neige-world.js appelle buildNeige({ camera, canvas, view, isBusy }) : la maison en a besoin pour les clics, les murs et la hauteur des yeux.
 import * as THREE from 'three';
 // ── pour la maison d'Evelyn (plus bas dans ce fichier) ──
 import { loadMixamoAvatar } from '../avatar-loader.js';
@@ -435,7 +437,7 @@ function playPitouGame(onQuit) {
 
 export const NEIGE_VIGNETTE = 'radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(6,6,8,.62) 100%)';   // la forêt dans la brume : coins sombres, tout en gris
 
-// (copies des deux petits utilitaires de dreamcore.js, pour que ce fichier reste indépendant)
+// (deux petits utilitaires intégrés, pour que ce fichier reste indépendant)
 function canvasTex(w, h, draw, rep) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -451,10 +453,10 @@ function puff(g, x, y, r, a, rgb) {
 // ═══ APRÈS LE TUNNEL : LA FORÊT ENNEIGÉE ET LA BALANÇOIRE (image « balançoire dans la brume ») ═══
 // Tout est modélisé en 3D (aucune photo). Monde PÉRIODIQUE comme le restaurant : une tuile de 64 m est rendue en 3×3 autour du joueur,
 // donc la forêt ne finit jamais, dans aucune direction.
-// Sortie : cliquer (ou E) sur la balançoire pour s'asseoir ; elle se balance toute seule, 3 tours, puis tout devient blanc : dreamcore.js passe à l'asile (final_stage.js).
+// Balançoire : cliquer (ou E) dessus pour s'asseoir ; elle se balance toute seule, 3 tours, puis on se relève. Elle ne mène nulle part : on peut recommencer.
 // Entre deux tours, la brume s'épaissit un peu : c'est le seul indice du compte.
 export function buildNeige(env) {
-  env = env || {};                                   // fourni par dreamcore.js : { camera, canvas, view: { get, set }, isBusy }
+  env = env || {};                                   // fourni par neige-world.js : { camera, canvas, view: { get, set }, isBusy }
   const PI = Math.PI, FOG = 0x464948, P = 64, FOG0 = 0.05;
   const S = new THREE.Scene(); S.background = new THREE.Color(FOG); S.fog = new THREE.FogExp2(FOG, FOG0);
   let sd = 23; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -685,12 +687,13 @@ export function buildNeige(env) {
     scene: S, fog: FOG, isOut: true,
     reset() { ride.ph = 0; ride.t = 0; rides = 0; fogBase = FOG0; WX.dawn(); try { if (houseApi && houseApi.storm) houseApi.storm.cancel(); } catch (e) { /* rien */ } wxStop(); },
     getSave() { return { rides: rides, ph: ride.ph, t: ride.t, n: ride.n || 0, cx: ride.cx, cz: ride.cz, x0: ride.x0, z0: ride.z0, dn: { t: Math.round(WX.dayT), n: WX.wantNight ? 1 : 0 } }; },   // la balançoire : assis ou non, à quel moment, combien de tours
-    setSave(d) { if (!d) return; rides = d.rides || 0; if (rides >= 3) { try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } } ride.ph = d.ph || 0; ride.t = d.t || 0; ride.n = d.n || 0; ride.cx = d.cx || 0; ride.cz = d.cz || 0; ride.x0 = d.x0 || 0; ride.z0 = d.z0 || 0; fogBase = FOG0 + 0.008 * Math.max(rides, ride.n); if (d.dn) { WX.dayT = +d.dn.t || 0; if (d.dn.n) { WX.wantNight = true; WX.night = 1; WX.rate = 1 / 6; } } },
+    setSave(d) { if (!d) return; rides = d.rides || 0; if (rides >= 3) { try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } } ride.ph = (d.ph === 4 ? 0 : d.ph) || 0; ride.t = d.t || 0; ride.n = d.n || 0; ride.cx = d.cx || 0; ride.cz = d.cz || 0; ride.x0 = d.x0 || 0; ride.z0 = d.z0 || 0; fogBase = FOG0 + 0.008 * Math.max(rides, ride.n); if (d.dn) { WX.dayT = +d.dn.t || 0; if (d.dn.n) { WX.wantNight = true; WX.night = 1; WX.rate = 1 / 6; } } },
     leave() { try { if (houseApi && houseApi.leave) houseApi.leave(); } catch (e) { /* rien */ } wxStop(); },   // on quitte la neige : se lever, se réveiller, cacher « Stand up »
     get rides() { return rides; },
+    get controlsLocked() { return ride.ph === 1 || ride.ph === 2 || !!(houseApi && houseApi.bed && houseApi.bed.isSleeping()); },   // assis sur la balançoire ou endormi : le jeu ne déplace plus la caméra
     setRides(n) { rides = n; fogBase = FOG0 + 0.008 * n; },
     click(ray) {
-      if (ride.ph !== 0 || rides >= 3 || WX.wantNight) return false;
+      if (ride.ph !== 0 || WX.wantNight) return false;
       try { if (houseApi && houseApi.evelyn && houseApi.evelyn.onSwing && houseApi.evelyn.onSwing()) return false; } catch (e) { /* rien */ }   // Evelyn est sur la balançoire : on ne la lui prend pas
       S.updateMatrixWorld(true); rc.ray.copy(ray); rc.far = 9;
       const h = rc.intersectObjects(seatHits, false); if (!h.length) return false;
@@ -733,7 +736,7 @@ export function buildNeige(env) {
       }
       fl.attributes.position.needsUpdate = true;
 
-      let th = 0.03 * Math.sin(t * 0.9), white = 0, exit = false;                   // au repos elle bouge à peine
+      let th = 0.03 * Math.sin(t * 0.9);                   // au repos elle bouge à peine
       if (ride.ph === 1) {                                                          // on s'avance vers la planche et on s'assoit
         ride.t += dt; const kk = sm(ride.t / 1.1);
         p.x = mix(ride.x0, ride.cx + PX, kk); p.z = mix(ride.z0, ride.cz + PZ, kk); p.y = 0; p.vy = 0;
@@ -744,25 +747,24 @@ export function buildNeige(env) {
         ride.t += dt; th = 0.95 * sm(ride.t / 3.5) * Math.sin(2.1 * ride.t);
         p.x = ride.cx + PX; p.z = ride.cz + PZ - LR * Math.sin(th); p.y = 0; p.vy = 0;
         cp.set(p.x, eyeY(th), p.z);
-        white = sm((ride.t - (RIDE - 1.4)) / 1.4);
-        const tour = Math.min(3, Math.floor(ride.t / PER));                       // un tour = un aller-retour complet de la balançoire
-        if (tour > ride.n) { ride.n = tour; fogBase = FOG0 + 0.008 * tour; }
-        if (ride.t >= RIDE) { rides = 3; white = 1; ride.ph = 4; exit = true; try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } }     // il a quitté ce monde : plus de quête, Evelyn peut faire autant de séances qu'elle veut
-      } else if (ride.ph === 3) {                                                   // le blanc se dissipe, on peut bouger
-        ride.t += dt; white = 1 - sm(ride.t / 1.5); if (ride.t >= 1.5) ride.ph = 0;
-      } else if (ride.ph === 4) { white = 1; exit = true; }
+                const tour = Math.min(3, Math.floor(ride.t / PER));                       // un tour = un aller-retour complet de la balançoire
+        if (tour > ride.n) { ride.n = tour; fogBase = FOG0 + 0.008 * Math.max(rides, tour); }
+        if (ride.t >= RIDE) { rides = 3; ride.thEnd = th; ride.ph = 3; ride.t = 0; try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } }     // fin des 3 tours : on se relève, rien d'autre ne se passe (Evelyn peut faire autant de séances qu'elle veut)
+      } else if (ride.ph === 3) {                                                   // la balançoire ralentit, on peut bouger de nouveau
+        ride.t += dt; th = (ride.thEnd || 0) * (1 - sm(ride.t / 1.5)); if (ride.t >= 1.5) ride.ph = 0;
+      }
       const evE = houseApi && houseApi.evelyn;
       if (evE && evE.onSwing && evE.onSwing() && ride.ph === 0) th = evE.swingTheta ? evE.swingTheta() : 0.5 * Math.sin(1.7 * t);      // Evelyn joue sur la balançoire : elle se balance vraiment
       pivots.forEach(g => { g.rotation.x = th; });
       last.x = p.x; last.z = p.z;
-      return { exit, white: 0 };
+      return { exit: false, white: 0 };
     }
   };
 }
 
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
-// ═══ LA MAISON D'EVELYN (copie de places/evelyn-house.js, version dreamcore) ═══
+// ═══ LA MAISON D'EVELYN (copie de places/evelyn-house.js, version neige) ═══
 // ═══════════════════════════════════════════════════════════════════════════════════════
 // Mode « dream » (maison du dreamcore de la neige, places/neige.js) : pas de séance de thérapie, et surtout on ne branche rien sur EvelynTherapy
 function createDreamTalk(o) {
@@ -828,7 +830,7 @@ const SLEEP_POSE = { x: 0, y: 0, z: 0, yaw: 0 };
 const BUTTONS = false;
 const AVATAR_HEIGHT = 1.7;
 
-// ── PRÉCHARGEMENT D'EVELYN : dès que le jeu démarre (ce fichier est importé par dreamcore.js, donc PENDANT l'écran de chargement),
+// ── PRÉCHARGEMENT D'EVELYN : dès que le jeu démarre (ce fichier est importé par neige-world.js, donc PENDANT l'écran de chargement),
 // on télécharge son modèle, ses textures et ses animations, comme pour les autres avatars. Quand on arrive dans la neige, le navigateur les a
 // déjà en cache : elle apparaît tout de suite au lieu de se charger après coup. L'écran de chargement attend ce téléchargement.
 (function preloadEvelyn() {
@@ -1048,7 +1050,7 @@ function buildHouse(parent, opts) {
   // DREAM = la MÊME maison, mais dans le dreamcore de la neige (places/neige.js) : toutes les pièces, portes, lumières, lit, livres, carnet marchent
   // et se sauvegardent avec les mêmes clés que la vraie maison (bt_house_lights, bt_house_doors, carnet...). Evelyn est là (son corps, assise dans son fauteuil, ses animations),
   // mais SANS son cerveau, son téléphone, ses ponts ni les variables globales window.BadTherapist* ni sa position sauvegardée : ça reste à la vraie Evelyn de la rue.
-  // La position du joueur est sauvegardée par dreamcore.js (dreamcore.save), pas par bt_house_pos.
+  // La position du joueur est sauvegardée par world_base.html (position du monde), pas par bt_house_pos.
   const DREAM = true;      // dans neige.js c'est TOUJOURS le mode dream (les « if (!DREAM) » plus bas sont donc inertes : on ne touche pas à la vraie Evelyn)
   const camera = opts.camera;
   const origin = opts.origin || { x: 0, y: 0, z: 0 };
@@ -2570,7 +2572,7 @@ function buildHouse(parent, opts) {
         onSleep: function () {                                          // comme le lit de la chambre (home.js) : le mini-jeu de Pitou
           pitouQuit = playPitouGame(function () { pitouQuit = null; if (bedSleep) bedSleep.wakeUp(); });
         },
-        onWake: function () {                                           // réveillé autrement (ex. on quitte le dreamcore) : on ferme le jeu
+        onWake: function () {                                           // réveillé autrement (ex. on quitte la neige) : on ferme le jeu
           if (pitouQuit) { const q = pitouQuit; pitouQuit = null; q(); }
           try { if (opts.weather && opts.weather.isNight() && stormDawnFn) stormDawnFn(); } catch (e) { console.error('[tempête] réveil :', e); }     // la nuit finit quand on dort : il fait jour
         }
@@ -3534,7 +3536,7 @@ function buildHouse(parent, opts) {
     // Sauvegardé dans « bt_evelyn_neige » (déclaré dans save-data.js : export, import, Firebase).
     const SWING_SIT_DY = 0.42;           // à régler : de combien le bassin est au-dessus des pieds assis (plus grand = elle s'enfonce dans la planche)
     const TEXT_LANG = 'en';      // 'en' = toujours anglais (le jeu est en anglais) ; 'fr' = toujours français ; 'auto' = selon la langue du navigateur
-    const ADMIN_FR = (function () { try { return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { return false; } })();
+    const ADMIN_FR = (function () { try { const L = localStorage.getItem('bt_lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { return false; } })();
     const FR = ADMIN_FR || TEXT_LANG === 'fr' || (TEXT_LANG === 'auto' && /^fr/i.test((typeof navigator !== 'undefined' && navigator.language) || 'en'));
     const TXT = FR ? {
       call: 'Oh… quelqu\'un d\'autre.',
@@ -3961,7 +3963,7 @@ function buildHouse(parent, opts) {
       let daily = false; if (!date && performance.now() > 180000) { try { daily = (localStorage.getItem('bt_evelyn_journal') || '').indexOf(new Date().toLocaleDateString()) < 0; } catch (e) { /* rien */ } }      // au moins une page par jour, avec ou sans séance
       if ((!date && !daily) || !(window.EvelynTherapy && window.EvelynTherapy.life)) return;
       PAGE.busy = true; PAGE.next = performance.now() + 180000;     // prochain essai dans 3 min si celui-ci rate
-      let fr = FR; try { fr = fr || localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { /* rien */ }
+      let fr = FR;
       try {
         const dl = dayText();
         const perception = 'This is your private notebook. Nobody reads it unless they open it, and you owe it nothing: it is not a report. You are completely free: write whatever you want, about anything (the session, something that happened, a song, a memory, a thought that intrigues you, something you would never say aloud), as long or as short as you like, or write nothing at all if you do not feel like it. ' +
@@ -4820,7 +4822,7 @@ function buildHouse(parent, opts) {
       // zone du joueur
       const inside = Math.abs(l.x) < W / 2 && l.z > -D / 2 && l.z < D / 2;
       insideNow = inside;
-      if (inside !== insideLast) {                                          // entrer / sortir : dreamcore.js coupe / remet sa musique
+      if (inside !== insideLast) {                                          // entrer / sortir : neige-world.js est prévenu (musique éventuelle)
         if (insideLast !== null || inside) { try { if (opts.onInside) opts.onInside(inside); } catch (e) { } }
         insideLast = inside;
       }
@@ -4892,7 +4894,7 @@ function buildHouse(parent, opts) {
         op.apply(op.t * op.t * (3 - 2 * op.t));
       }
 
-      if (!DREAM) keepPosition(dt, l, dH);            // dreamcore : la position est sauvegardée par dreamcore.js
+      if (!DREAM) keepPosition(dt, l, dH);            // dreamcore : la position est sauvegardée par world_base.html
 
       // Evelyn, livres, téléphone
       if (dH < (evSwOn || DREAM ? 90 : 40)) {      // neige : la balançoire est loin de la maison, elle doit rester animée en chemin
@@ -4992,7 +4994,7 @@ function buildHouse(parent, opts) {
         switches: { waiting: pos(1.3, IZ1 - 0.5), corridor: pos(0.95, Z_P1 - 0.5), session: pos(-1.9, Z_P2 - 0.6), bedroom: pos(4.2, Z_P2 - 0.6) },
         doors: { front: pos(0, ZF), p1: pos(0, Z_P1), session: pos(-2.8, Z_P2), bedroom: pos(3.2, Z_P2) }
       },
-      // quitter le dreamcore : on se lève, on se réveille, le bouton « Stand up » disparaît
+      // quitter la neige : on se lève, on se réveille, le bouton « Stand up » disparaît
       leave: function () { try { if (bedSleep && bedSleep.isSleeping()) bedSleep.wakeUp(); } catch (e) { } if (seated) standUp(true); pill.hide(); }
     };
     houseApi.storm = {

@@ -1,10 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<script src="loader.js"></script>
+<!-- Monde Dreamcore (?world=dreamcore.js) : son propre loader + les réglages du jeu (volume, muet). Les autres mondes gardent loader.js. -->
+<script>document.write('<script src="' + (/[?&]world=dreamcore\.js(&|$)/.test(location.search) ? 'loader-dreamcore.js' : 'loader.js') + '"><\/script>');</script>
 <script src="save-data.js"></script>
+<script>if (/[?&]world=dreamcore\.js(&|$)/.test(location.search)) document.write('<script src="audio-manager.js"><\/script>');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" type="image/png" href="./images/logo.png">
 <title>Illusion</title>
@@ -831,6 +832,7 @@ const worldFile = params.get('world') || 'bedroom.js';
 // Les lieux sont maintenant dans le dossier places/. 'bedroom.js' (monde par défaut) = l'immeuble habité
 // (chambre + couloir + ascenseur + hall + rue) = places/immeuble/apartment.js. Les anciens liens ?world=xxx.js continuent de marcher.
 const WORLD_FILES = {
+  'dreamcore.js': 'places/dreamcore-world.js',   // le Dreamcore tout seul (menu WORLD)
   'home.js': 'places/home.js',
   'bedroom.js':   'places/home.js',
   'apartment.js': 'places/home.js',
@@ -1902,4 +1904,3 @@ animate();
 </script>
 </body>
 </html>
-

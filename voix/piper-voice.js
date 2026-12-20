@@ -1,11 +1,10 @@
 // piper-voice.js : voix naturelle d'Evelyn (Piper), 100 % dans le navigateur, SANS serveur, hors ligne une fois les fichiers du dossier voix/.
-// Fournit window.PiperVoice.speak(texte, 'en'|'fr', siEchec). evelyn-core.js l'appelle ; si Piper n'est pas prêt, la voix du navigateur prend le relais.
+// Fournit window.PiperVoice.speak(texte, 'fr', siEchec). Français seulement : en anglais Evelyn n'a que le bip rétro. evelyn-core.js l'appelle ; si Piper n'est pas prêt, la voix du navigateur prend le relais.
 (function () {
     'use strict';
     var SRC = (document.currentScript && document.currentScript.src) || '';
     var BASE = SRC ? SRC.replace(/[^\/]*$/, '') : 'voix/';
     var VOICES = {
-        en: { model: 'piper-en.onnx', cfg: 'piper-en.onnx.json', reglage: { length_scale: 0.96, noise_scale: 0.42, noise_w: 0.43 } },
         fr: { model: 'piper-fr-upmc.onnx', cfg: 'piper-fr-upmc.onnx.json', sid: 0, reglage: { length_scale: 1.35, noise_scale: 0.58, noise_w: 0.73 } }   // upmc-medium : locuteur 0 = Jessica (femme), 1 = Pierre (homme)
     };
     var CACHE = 'bt-piper-v1';
@@ -79,7 +78,6 @@
     }
     async function synth(lang, text) {
         var L = await load(lang), cfg = L.cfg, sid = VOICES[lang].sid || 0;
-        var t0 = Date.now();
         var ids = await phonemize(text, cfg.espeak.voice);
         var inf = Object.assign({}, cfg.inference, VOICES[lang].reglage);   // réglages écrits en dur ci-dessus (length_scale plus grand = plus lent)
         Object.assign(inf, PV.essai);   // réglage en cours d'essai (page de test seulement)
@@ -90,7 +88,6 @@
         };
         if (cfg.speaker_id_map && Object.keys(cfg.speaker_id_map).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(sid)]), [1]);
         var out = await L.session.run(feeds);
-        console.info('[temps] voix ' + lang + ' : calcul ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s pour ' + (out.output.data.length / cfg.audio.sample_rate).toFixed(1) + ' s de son, lenteur ' + inf.length_scale);
         return { pcm: out.output.data, rate: cfg.audio.sample_rate };
     }
     var calcul = Promise.resolve();
@@ -114,7 +111,7 @@
 
     // speak : coupe ce qui se disait avant, dit le texte phrase par phrase. onFail() est appelée si Piper ne peut pas parler (voix du navigateur à la place).
     PV.speak = function (text, lang, onFail) {
-        lang = VOICES[lang] ? lang : 'en';
+        if (!VOICES[lang]) return;      // seule la voix française existe : l'anglais = bip rétro (evelyn-core.js), Piper ne calcule rien
         var my = ++token; stop(); token = my;
         var list = chunks(text); if (!list.length) return;
         var failed = false;
@@ -141,10 +138,12 @@
     PV.stop = stop;
     PV.preload = function (lang) { return load(lang).then(function () { var p = calcul.then(function () { return synth(lang, 'ok.'); }); calcul = p.catch(function () { }); return p.then(function () { return true; }); }, function (e) { PV.error = String(e && e.message || e); console.warn('[voix] préchargement impossible :', PV.error); return false; }); };
     window.PiperVoice = PV;
-    // préchargement en arrière-plan : l'anglais pour tout le monde, le français seulement si ce navigateur est autorisé (localStorage bt_fr = 1)
+    // préchargement en arrière-plan : SEULEMENT la voix française, et seulement si le français est choisi (bt_lang = fr) ou autorisé (bt_fr / compte admin)
     var idle = window.requestIdleCallback || function (f) { setTimeout(f, 1500); };
     idle(function () {
-        PV.preload('en');
-        try { if (localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true) PV.preload('fr'); } catch (e) { /* rien */ }
+        try {
+            var L = localStorage.getItem('bt_lang');
+            if (L === 'fr' || (L !== 'en' && (localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true))) PV.preload('fr');
+        } catch (e) { /* rien */ }
     });
 })();

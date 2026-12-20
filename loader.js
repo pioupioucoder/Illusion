@@ -33,6 +33,26 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
 (function () {
     'use strict';
 
+    // ─── Mondes du menu WORLD : world_base.html?launch=1&realm=dreamcore ───
+    // Un monde listé ici ne télécharge QUE ses fichiers (vraie barre de progression) et coupe les avatars et la voix.
+    // Un monde absent d'ici (ou pas de ?realm) = jeu normal, comme avant.
+    // files   : motifs sur le chemin des fichiers à charger (la liste vient de assets.php / assets-manifest.json)
+    // avatars : dossiers de avatars/ autorisés ([] = aucun)
+    // blocked : requêtes refusées (404 local) dans ce monde
+    const REALMS = {
+        dreamcore: {
+            files: [
+                /(^|\/)places\/dreamcore\.js$/i,
+                /(^|\/)images\/dreamcore\//i,
+                /(^|\/)audio\/.*(violet ?diamond|army ?dreamers|metal ?remix|rosa ?pastel|cigarette ?duet)/i
+            ],
+            avatars: [],
+            blocked: /(^|\/)voix\/|piper/i
+        }
+    };
+    const REALM = (/[?&]realm=([\w-]+)/.exec(location.search) || [])[1] || '';
+    const REALM_CFG = REALMS[REALM] || null;
+
     const LIST_PHP = 'assets.php';
     const MANIFEST = 'assets-manifest.json';
     const CONCURRENCY = 6;
@@ -59,7 +79,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         const m = /(?:^|\/)avatars?\/([^\/]+)/i.exec(p);
         if (!m) return false;                       // le dossier avatars/ lui-même : on le parcourt
         const name = m[1].toLowerCase();
-        return name !== '_shared' && AVATARS_ON.indexOf(name) < 0;
+        return name !== '_shared' && (REALM_CFG ? REALM_CFG.avatars : AVATARS_ON).indexOf(name) < 0;
     };
     const skipped = function (p) {
         p = String(p);
@@ -102,6 +122,21 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         XMLHttpRequest.prototype.open = function (method, url) {
             if (isAvatar(url)) { arguments[1] = 'data:text/plain,'; }
             return realOpen.apply(this, arguments);
+        };
+    }
+
+    if (REALM_CFG && REALM_CFG.blocked) {
+        const isBlocked = function (u) { try { return REALM_CFG.blocked.test(decodeURIComponent(String(u)).split('?')[0]); } catch (e) { return false; } };
+        const realFetch2 = window.fetch;
+        window.fetch = function (input) {
+            const u = typeof input === 'string' ? input : (input && input.url) || '';
+            if (isBlocked(u)) return Promise.resolve(new Response('', { status: 404, statusText: 'blocked in this world' }));
+            return realFetch2.apply(this, arguments);
+        };
+        const realOpen2 = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            if (isBlocked(url)) { arguments[1] = 'data:text/plain,'; }
+            return realOpen2.apply(this, arguments);
         };
     }
 
@@ -525,7 +560,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
     async function runPreload(onDone) {
         try {
-            if (!PRELOAD_GAME || /[?&]nopreload\b/.test(location.search)) { pre.finished = true; onDone(); return; }
+            if (!(PRELOAD_GAME || REALM_CFG) || /[?&]nopreload\b/.test(location.search)) { pre.finished = true; onDone(); return; }
             let files = await fromList(LIST_PHP);
             for (let k = 0; !files && k < 5; k++) { files = await fromList(MANIFEST); if (!files) await wait(2000); }
             if (!files) files = (await scan(function () { })).map(function (f) { return { p: f.p, s: 0 }; });   // dernier recours : lire le code
@@ -534,7 +569,11 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             let ready = false;
             try { ready = sessionStorage.getItem('bt-preloaded') === '1'; } catch (e) { /* tant pis */ }
             // Sur téléphone : PAS de préchargement de tout le site (des heures). Le jeu charge seulement ce qu'il lui faut, comme avant.
-            if (ready) { pre.frac = 1; pre.finished = true; onDone(); return; }
+            if (ready && !REALM_CFG) { pre.frac = 1; pre.finished = true; onDone(); return; }
+            if (REALM_CFG) {                                   // mode monde : seulement les fichiers de ce monde
+                files = files.filter(function (f) { return REALM_CFG.files.some(function (re) { return re.test(f.p); }); });
+                console.log('[ILLUSION] monde « ' + REALM + ' » : ' + files.length + ' fichier(s) à charger');
+            } else
             if (BT.light) files = files.filter(function (f) { return /\.fbx$/i.test(f.p); });   // mode léger : seulement les FBX, mais toujours eux
 
             files = files.filter(function (f) {
@@ -600,7 +639,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             const ws = [];
             for (let k = 0; k < Math.min(PRELOAD_CONCURRENCY, files.length); k++) ws.push(worker());
             // Mode léger : les FBX continuent de se télécharger EN ARRIÈRE-PLAN, l'écran de chargement ne les attend pas
-            if (BT.light) { pre.frac = 1; pre.finished = true; onDone(); onDone = function () { }; }
+            if (BT.light && !REALM_CFG) { pre.frac = 1; pre.finished = true; onDone(); onDone = function () { }; }
             await Promise.all(ws);
         } catch (e) { console.warn('[ILLUSION] préchargement interrompu :', e); }
         pre.frac = 1; pre.finished = true;
@@ -685,7 +724,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             const hf = relCount + cur === 0 ? (loaded ? 1 : 0) : relCount / (relCount + cur);
             const calm = Math.min(1, (now - lastEvent) / settle);
             const fluid = Math.min(1, smooth / SMOOTH_FRAMES);
-            const pf = PRELOAD_GAME ? pre.frac : 1;
+            const pf = (PRELOAD_GAME || REALM_CFG) ? pre.frac : 1;
             return Math.min(0.99, 0.08 * page + 0.62 * pf + 0.15 * hf + 0.075 * calm + 0.075 * fluid);
         };
         // Texte seulement si c'est utile : son bloqué par le navigateur, ou attente longue
@@ -713,7 +752,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             stopMusic = EMBED ? function () { } : startLoaderMusic();
             addEventListener('load', function () { loaded = true; lastEvent = performance.now(); });
             if (LAZY_OVERLAY) lazyInstall();
-            if (PRELOAD_GAME) {
+            if (PRELOAD_GAME || REALM_CFG) {
                 holds.preload = 1;
                 runPreload(function () { delete holds.preload; relCount++; lastEvent = performance.now(); });
             }

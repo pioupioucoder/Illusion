@@ -1005,7 +1005,7 @@ function setupItems(env) {
     const GRIM_PAGES = [
         ['room', 'The Watching Attic', '1.jpg'], ['hill', 'The Black Door', '2.jpg'], ['park', 'The Endless Stairs', '3.jpg'],
         ['arc', 'The Shuttered Arcade', '4.jpg'], ['hall', 'The Green Corridor', '5.jpg'], ['metro', 'The Leaf Train', '6.jpg'],
-        ['tree', 'The Weeping Willow', '7.PNG'], ['restaurant', 'The Drowned Restaurant', '8.jpg'], ['snow', 'The Endless Snow', '9.jpg'],
+        ['chambre', 'The Empty Room', '7.PNG'], ['restaurant', 'The Drowned Restaurant', '8.jpg'], ['snow', 'The Endless Snow', '9.jpg'],
         ['asile', 'Final Stage', '10.PNG'], ['home', 'Home', '11.PNG']
     ];
     let grimEl = null, grimPage = 0;
