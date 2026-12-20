@@ -1328,7 +1328,7 @@ export function buildTV(scene, o) {
                 const fromManifest = () => getJson(ROOT_DIR + 'assets-manifest.json').then(m => ((m && m.files) || [])
                     .map(f => underHome((f && f.path) || ''))
                     .filter(pth => pth.toLowerCase().indexOf(base.toLowerCase()) === 0 && isImg.test(pth) && pth.slice(base.length).indexOf('/') < 0));
-                return getJson(HOME_DIR + 'album.php')
+                return getJson(HOME_DIR + 'world-looser-girl/home/album.php')
                     .then(d => (d && Array.isArray(d.images)) ? d.images : [])
                     .catch(fromManifest)
                     .catch(() => [])

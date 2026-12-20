@@ -1,29 +1,66 @@
 // world-looser-girl/finally-mine/loader-finally-mine.js : écran de chargement de FINALLY MINE (?world=finally-mine.js).
-// Chargé par world_base.html (ligne 6) à la place de loader.js. Il ne télécharge QUE ce dont Finally mine a besoin :
-// le modèle d'Es et ses animations, ses voix et la musique yandere. (three.js et les scripts du jeu viennent de world_base.html.)
-// Contrat avec world_base.html : window.BTLoad.active() = vrai tant que l'écran est affiché ; finish() le ferme (appelé par le monde quand Es est prête).
+// Chargé par world_base.html à la place de loader.js. NE PRÉCHARGE RIEN : il affiche l'écran tout de suite, puis le jeu charge
+// Es, ses animations, les voix et la musique petit à petit. L'écran part quand le monde appelle BTLoad.finish() (Es prête),
+// ou de force au bout de MAX_MS si ça traîne : le reste arrive ensuite en arrière-plan.
+// Contrat avec world_base.html : window.BTLoad.active() = vrai tant que l'écran est affiché ; finish() le ferme.
 (function () {
   'use strict';
-  var BASE = 'world-looser-girl/finally-mine/';
-  var ES = ['Es.fbx', 'texture_diffuse.png', 'Walking.fbx', 'Running.fbx', 'Falling Down.fbx', 'Getting Up.fbx', 'Laughing.fbx'];
-  var VOICES = [   // [noms possibles] : le premier trouvé suffit (mêmes noms que dans engine/yandere-core.js)
-    ["sleep1-Zephyr… don’t wake up yet. Just wait for me, quietly, until I come back with a knife to cut off your legs—so you won’t run away from me again. And then, finally, we’ll be together foreve.mp3"],
-    ["sleep2- I love you so much Zephyr.... I can't live without me, even if you hate me right now.mp3"],
-    ["sleep3- i love you.mp3"],
-    ["haha where are you going running away from me again hahaha i won't let you go this time.mp3"],
-    ["-Why-can’t-you-love-me-Why don't you chose me, am i not enough for you.mp3"],
-    ["Are you afraid of me Everything I’m doing is for us! We’ll live in a happy house together, and no one—neither Robin, Burned Toast, nor anyone else in your life—will keep us apart!.mp3"],
-    ["Don’t let your guard down, my dear….mp3"], ["I'm here.mp3"], ["I'm right behing you.mp3"],
-    ["I love you Zephyr,every inch of you ilove you Zephyr [angry voice].mp3"], ["I-love-you—I-love-you-to death.mp3"],
-    ["I I  do eanything for you, i love you more than anything Zephyr.mp3"], ["Zephyr.mp3", "whipsering name.mp3"],
-    ["shortlaugh.mp3"], ["longlaugh.mp3"]
-  ];
-  var MUSIC = 'audio/Jazmin Bean - Yandere (Almost Official Instrumental) REQUEST.mp3';   // pareil dans places/finally-mine-world.js
+    // ── RETRY : un fichier (image, modèle 3D, son, json) qui n'arrive pas est redemandé 3 fois au lieu d'être abandonné ──
+    (function () {
+        var TRIES = 3;
+        function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+        function bust(u, n) { return /^(data|blob):/i.test(u) ? u : u + (u.indexOf('?') < 0 ? '?' : '&') + 'retry=' + n; }
+        try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }); } catch (e) { /* tant pis */ }   // sw.js est mort : on retire l'ancien s'il traîne
+        try {   // fetch : FBX, JSON, sons...
+            var f0 = window.fetch;
+            window.fetch = function (input, init) {
+                var self = this, args = arguments, n = 0;
+                var m = (init && init.method) || (input && input.method) || 'GET';
+                var u = typeof input === 'string' ? input : (input && input.url) || '';
+                if (String(m).toUpperCase() !== 'GET' || /^(data|blob):/i.test(u)) return f0.apply(self, args);
+                return (function go() {
+                    return f0.apply(self, args).then(function (r) {
+                        if (r.status >= 500 && n < TRIES) { n++; return wait(500 * n).then(go); }
+                        return r;
+                    }, function (e) {
+                        if (n < TRIES && !(e && e.name === 'AbortError')) { n++; return wait(500 * n).then(go); }
+                        throw e;
+                    });
+                })();
+            };
+        } catch (e) { /* tant pis */ }
+        var tries = 0, iv = setInterval(function () {   // textures de three.js
+            var T = window.THREE;
+            if (T && T.ImageLoader && T.ImageLoader.prototype) {
+                clearInterval(iv);
+                var P = T.ImageLoader.prototype;
+                if (P.__retry) return; P.__retry = true;
+                var l0 = P.load;
+                P.load = function (url, onLoad, onProgress, onError) {
+                    var self = this, n = 0;
+                    return (function go() {
+                        return l0.call(self, n ? bust(url, n) : url, onLoad, onProgress, function (err) {
+                            if (n < TRIES) { n++; setTimeout(go, 500 * n); } else if (onError) onError(err);
+                        });
+                    })();
+                };
+            } else if (++tries > 300) clearInterval(iv);
+        }, 100);
+        document.addEventListener('error', function (e) {   // <img> de la page
+            var im = e.target;
+            if (!im || im.tagName !== 'IMG' || !im.src || /^(data|blob):/i.test(im.src)) return;
+            var n = (im.__retry || 0) + 1; if (n > TRIES) return; im.__retry = n;
+            var base = im.src.replace(/([?&])retry=\d+/, '').replace(/[?&]$/, '');
+            setTimeout(function () { im.src = bust(base, n); }, 600 * n);
+        }, true);
+    })();
 
-  var active = true, done = 0, total = 0, shown = 6, missing = [], bar, msg, root;
-  function url(rel) { return BASE + rel.split('/').map(encodeURIComponent).join('/'); }
+  var MIN_MS = 1200;     // l'écran reste au moins ça (pas de flash)
+  var MAX_MS = 7000;     // au plus ça : après, on lâche l'écran et le jeu finit de charger derrière
+  var t0 = Date.now(), active = true, closing = false, root, bar, msg, queue = [];
 
   function build() {
+    if (root) return;
     root = document.createElement('div');
     root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at center,#1a0309 0%,#050001 75%);color:#ffe3e8;font-family:Georgia,"Times New Roman",serif;transition:opacity .9s ease';
     root.innerHTML = '<div style="font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a">Looser Girl</div>' +
@@ -33,40 +70,35 @@
     document.documentElement.appendChild(root);
     bar = root.querySelector('#fmBar'); msg = root.querySelector('#fmMsg');
   }
-  function setBar(p) { shown = Math.max(shown, p); if (bar) bar.style.width = Math.min(100, shown) + '%'; }
-  function ok(rel) { return fetch(url(rel), { cache: 'force-cache' }).then(function (r) { return r.ok ? r.blob().then(function () { return true; }) : false; }).catch(function () { return false; }); }
-  function one(names, label) {
-    var i = 0;
-    return (function next() { return ok(names[i]).then(function (g) { if (g) return; if (++i < names.length) return next(); missing.push(label); }); })()
-      .then(function () { done++; setBar(6 + (done / total) * 74); });
+  function tick() {   // barre qui avance doucement (rien n'est téléchargé ici : c'est juste le temps qui passe)
+    if (!active) return;
+    var k = (Date.now() - t0) / MAX_MS;
+    if (bar) bar.style.width = (6 + 88 * (1 - Math.exp(-k * 3))) + '%';
+    if (msg && k > 0.6) msg.textContent = 'Waking up…';
   }
-  function preload() {
-    var jobs = [];
-    ES.forEach(function (f) { jobs.push(function () { return one(['avatars/Es/' + f], 'avatars/Es/' + f); }); });
-    VOICES.forEach(function (n) { jobs.push(function () { return one(n.map(function (x) { return 'audio/YandereText/' + x; }), 'voix ' + n[0].slice(0, 24)); }); });
-    jobs.push(function () { return one([MUSIC], MUSIC); });
-    total = jobs.length;
-    var i = 0;
-    function worker() { if (i >= jobs.length) return Promise.resolve(); return jobs[i++]().then(worker); }
-    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
-      if (missing.length) { console.warn('[Finally mine] fichiers introuvables :', missing); if (msg) msg.textContent = 'Missing files: ' + missing.length + ' (see the console, F12)'; }
-      else if (msg) msg.textContent = 'Waking up…';
-      setBar(85);
-      var t = setInterval(function () { if (!active) clearInterval(t); else setBar(shown + (99 - shown) * 0.04); }, 400);   // la barre avance doucement pendant qu'Es se prépare
-    });
+  function close() {
+    if (!active) return; active = false;
+    if (bar) bar.style.width = '100%';
+    if (root) { root.style.opacity = '0'; root.style.pointerEvents = 'none'; setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); }, 1000); }
+    queue.splice(0).forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });
   }
   function finish() {
-    if (!active) return; active = false; setBar(100);
-    if (root) { root.style.opacity = '0'; root.style.pointerEvents = 'none'; setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); }, 1000); }
+    if (!active || closing) return; closing = true;
+    setTimeout(close, Math.max(0, MIN_MS - (Date.now() - t0)));
   }
-  window.BTLoad = { active: function () { return active; }, finish: finish };
+  window.BTLoad = {
+    active: function () { return active; }, finish: finish,
+    hold: function () { }, release: function () { }, begin: function () { return function () { }; },
+    whenReady: function (fn) { if (!active) fn(); else queue.push(fn); }
+  };
 
   if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
-  preload();
-  // sécurité : erreur de chargement du décor (panneau d'erreur de world_base) ou attente trop longue -> on ferme l'écran
-  var guard = setInterval(function () {
+  build();
+  var iv = setInterval(function () {
+    tick();
     var p = document.getElementById('errorPanel');
-    if ((p && p.style.display === 'flex') || !active) { clearInterval(guard); finish(); }
-  }, 1000);
-  setTimeout(finish, 180000);
+    if (!active) clearInterval(iv);
+    else if (p && p.style.display === 'flex') { closing = true; close(); }   // erreur de construction : on montre le panneau d'erreur
+    else if (Date.now() - t0 >= MAX_MS) finish();
+  }, 250);
 })();

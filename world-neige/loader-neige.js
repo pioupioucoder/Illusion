@@ -48,6 +48,55 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
 
 (function () {
     'use strict';
+    // ── RETRY : un fichier (image, modèle 3D, son, json) qui n'arrive pas est redemandé 3 fois au lieu d'être abandonné ──
+    (function () {
+        var TRIES = 3;
+        function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+        function bust(u, n) { return /^(data|blob):/i.test(u) ? u : u + (u.indexOf('?') < 0 ? '?' : '&') + 'retry=' + n; }
+        try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }); } catch (e) { /* tant pis */ }   // sw.js est mort : on retire l'ancien s'il traîne
+        try {   // fetch : FBX, JSON, sons...
+            var f0 = window.fetch;
+            window.fetch = function (input, init) {
+                var self = this, args = arguments, n = 0;
+                var m = (init && init.method) || (input && input.method) || 'GET';
+                var u = typeof input === 'string' ? input : (input && input.url) || '';
+                if (String(m).toUpperCase() !== 'GET' || /^(data|blob):/i.test(u)) return f0.apply(self, args);
+                return (function go() {
+                    return f0.apply(self, args).then(function (r) {
+                        if (r.status >= 500 && n < TRIES) { n++; return wait(500 * n).then(go); }
+                        return r;
+                    }, function (e) {
+                        if (n < TRIES && !(e && e.name === 'AbortError')) { n++; return wait(500 * n).then(go); }
+                        throw e;
+                    });
+                })();
+            };
+        } catch (e) { /* tant pis */ }
+        var tries = 0, iv = setInterval(function () {   // textures de three.js
+            var T = window.THREE;
+            if (T && T.ImageLoader && T.ImageLoader.prototype) {
+                clearInterval(iv);
+                var P = T.ImageLoader.prototype;
+                if (P.__retry) return; P.__retry = true;
+                var l0 = P.load;
+                P.load = function (url, onLoad, onProgress, onError) {
+                    var self = this, n = 0;
+                    return (function go() {
+                        return l0.call(self, n ? bust(url, n) : url, onLoad, onProgress, function (err) {
+                            if (n < TRIES) { n++; setTimeout(go, 500 * n); } else if (onError) onError(err);
+                        });
+                    })();
+                };
+            } else if (++tries > 300) clearInterval(iv);
+        }, 100);
+        document.addEventListener('error', function (e) {   // <img> de la page
+            var im = e.target;
+            if (!im || im.tagName !== 'IMG' || !im.src || /^(data|blob):/i.test(im.src)) return;
+            var n = (im.__retry || 0) + 1; if (n > TRIES) return; im.__retry = n;
+            var base = im.src.replace(/([?&])retry=\d+/, '').replace(/[?&]$/, '');
+            setTimeout(function () { im.src = bust(base, n); }, 600 * n);
+        }, true);
+    })();
 
     // ─── LE MONDE DE LA NEIGE (fixe) ───
     // files   : motifs sur le chemin des fichiers à charger (la liste vient de assets.php / assets-manifest.json)
@@ -76,9 +125,10 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     const MIN_SECONDS = 1.6;          // durée minimale de l'animation du menu
     const HANDOFF_KEY = 'bt-handoff';
     const HANDOFF_MAX_AGE = 120000;
-    const HANDOFF_MIN = 1.0;
-    const HANDOFF_SETTLE = 2500;        // calme (aucun fichier, aucun hold) avant de retirer l'écran
-    const FLUID_GIVEUP = 4000;        // si le jeu reste lent, on retire l'écran quand même après ce calme (ms)
+    const HANDOFF_MIN = 0.8;
+    const HANDOFF_SETTLE = 700;         // calme (aucun fichier, aucun hold) avant de retirer l'écran
+    const FLUID_GIVEUP = 2500;        // si le jeu reste lent, on retire l'écran quand même après ce calme (ms)
+    const MAX_SCREEN_MS = 7000;      // l'écran part de force après ce délai (compté après le choix de la langue) : la neige, Evelyn et sa voix finissent de charger derrière, petit à petit
     const HANDOFF_TIMEOUT = 150000;   // sécurité : l'écran part de force après 150 s (connexion très lente)
     const SMOOTH_FRAMES = 20, SMOOTH_MS = 50;   // 20 images d'affilée à plus de 20 images/s
     const FALLBACK = ['index.html', 'world_base.html', 'bedroom.js'];
@@ -620,6 +670,13 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
     async function runPreload(onDone) {
         try {
+            if (REALM_CFG) {   // monde Neige : on NE télécharge PLUS les fichiers d'avance (le jeu les charge à la demande). On lit seulement la liste des noms (3 s max).
+                try {
+                    const l = await Promise.race([fromList(LIST_PHP).then(function (a) { return a || fromList(MANIFEST); }), wait(3000).then(function () { return null; })]);
+                    if (l) BT.knownFiles = new Map(l.map(function (f) { return [f.p.toLowerCase(), f.p]; }));
+                } catch (e) { /* tant pis */ }
+                pre.frac = 1; pre.finished = true; onDone(); return;
+            }
             if (!(PRELOAD_GAME || REALM_CFG) || /[?&]nopreload\b/.test(location.search)) { pre.finished = true; onDone(); return; }
             let files = await fromList(LIST_PHP);
             for (let k = 0; !files && k < 5; k++) { files = await fromList(MANIFEST); if (!files) await wait(2000); }
@@ -816,7 +873,10 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             if (PRELOAD_GAME || REALM_CFG) {
 
                 holds.preload = 1;
-                chooseLang(function () { runPreload(function () { delete holds.preload; relCount++; lastEvent = performance.now(); }); });
+                chooseLang(function () {
+                    runPreload(function () { delete holds.preload; relCount++; lastEvent = performance.now(); });
+                    setTimeout(function () { finish(true, 'écran trop long : le jeu continue de charger derrière'); }, MAX_SCREEN_MS);
+                });
             }
         }
         let po = null;

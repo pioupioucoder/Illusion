@@ -9055,6 +9055,8 @@ export function buildOutside(scene, physics, opts) {
 // ─── Petit loader de Home : un voile noir avec le nom du monde. Il ne precharge RIEN et ne bloque rien :
 //     il disparait des que la maison tourne (quelques images). Les images, le livre, Es et les videos arrivent ensuite, a la demande.
 function homeLoader() {
+    return { tick: function () {} };   // plus de voile ici : l'écran « Memory » est loader-home.js (chargé par world_base.html)
+    /* ancien voile (désactivé) :
     if (typeof document === 'undefined' || document.getElementById('homeLoad')) return { tick: function () {} };
     const st = document.createElement('style');
     st.textContent = '#homeLoad{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1.2s ease;font-family:Georgia,"Times New Roman",serif;color:#ffd6de}' +
@@ -9072,6 +9074,7 @@ function homeLoader() {
     function hide() { if (done) return; done = true; el.classList.add('off'); setTimeout(function () { el.remove(); st.remove(); }, 1400); }
     setTimeout(hide, 8000);                                      // filet de securite : jamais coince
     return { tick: function () { if (done) return; if (++frames >= 4 && performance.now() - t0 > 900) hide(); } };
+    */
 }
 
 export function buildWorld(scene, ctx) {
