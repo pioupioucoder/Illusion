@@ -91,6 +91,7 @@ export function buildAsile(env) {
     sting() { noise(1.0, 0.85, 3200); tone(520, 80, 0.9, 'sawtooth', 0.32); },
     scare() { noise(1.6, 1.0, 7000); tone(1300, 260, 0.7, 'sawtooth', 0.45); tone(2600, 1900, 0.35, 'square', 0.18); tone(55, 22, 1.1, 'sine', 1.0); setTimeout(function() { noise(0.5, 0.8, 1500); tone(70, 25, 0.8, 'sine', 0.9); tone(900, 200, 0.4, 'sawtooth', 0.3); }, 170); },   // jumpscare : bruit blanc, cri, grosse basse, puis un 2e choc
     beat(v) { tone(68, 38, 0.13, 'sine', 0.6 * v); },
+    glitch() { noise(0.09, 0.55, 7000); tone(2400, 200, 0.09, 'square', 0.22); tone(90, 40, 0.12, 'sine', 0.6); },   // elle saute d'un coup : parasite
     wet() { noise(0.25, 0.7, 900); tone(140, 45, 0.25, 'sine', 0.8); noise(0.12, 0.5, 3500); },   // impact mouillé d'une balle sur elle
     breath(v) { noise(1.1, 0.16 * v, 700); tone(95, 70, 1.0, 'sine', 0.1 * v); },                 // souffle lent juste derrière ton oreille
     drag() { noise(0.55, 0.22, 2800); tone(2300, 1500, 0.5, 'sawtooth', 0.05); },               // une lame qui racle un mur, quelque part dans le noir
@@ -141,7 +142,7 @@ export function buildAsile(env) {
   const clawC = document.createElement('canvas'); clawC.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;display:none'; ui.appendChild(clawC);      // trace de la lame
   const blurEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;display:none;-webkit-mask-image:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 14%,rgba(0,0,0,1) 64%);mask-image:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 14%,rgba(0,0,0,1) 64%)');   // flou sur les bords (le centre reste net)
   const fullEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;display:none');                                                                                       // flou sur tout l'écran (au réveil)
-  const glitchEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;mix-blend-mode:screen;background:repeating-linear-gradient(0deg,rgba(255,0,40,.22) 0 2px,rgba(0,0,0,0) 2px 5px)');   // parasites rouges quand elle est près
+  const glitchEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,0,40,.22) 0 2px,rgba(0,0,0,0) 2px 5px)');   // parasites rouges quand elle est près
   const tintEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(90,60,130,.55) 100%)');   // teinte violette du rêve
   const gateEl = mk('position:absolute;inset:0;background:#000;color:#f3d6de;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font:600 clamp(15px,2.2vw,22px)/1.6 Georgia,serif;letter-spacing:.04em;z-index:30;pointer-events:none;white-space:pre-line');
   const blackEl = mk('position:absolute;inset:0;background:#000;opacity:1;pointer-events:none;z-index:7');
@@ -801,7 +802,7 @@ export function buildAsile(env) {
   // Où la balle touche Es décide de tout : TÊTE = chute lourde et longue ; TORSE = repoussée, chute moyenne ; JAMBES = chute rapide puis elle BOITE (6 s).
   // Elle crie, du sang reste collé sur la partie touchée. Le bruit d'un tir raté l'attire. Tirer PENDANT son attaque (avant que la lame arrive) l'annule.
   const GUN_WINS = false;                                                             // false : Es ne meurt JAMAIS, elle tombe et se relève toujours. true : 3 balles qui comptent = Es vaincue (fin « gagnée »)
-  const ZONES = { head: { lie: 1.4, limp: 0 }, body: { lie: 0.6, limp: 0 }, leg: { lie: 0.1, limp: 6 } };   // lie = secondes passées au sol en plus de l'animation ; limp = durée où elle boite
+  const ZONES = { head: { lie: 0.4, limp: 0, hurt: 1.5 }, body: { lie: 0.1, limp: 0, hurt: 1.0 }, leg: { lie: 0, limp: 6, hurt: 0.8 } };   // hurt = durée max au sol : elle se relève VITE   // lie = secondes passées au sol en plus de l'animation ; limp = durée où elle boite
   function revolverCore() {                                                           // canon vers +x, crosse vers le bas (-y) ; origine = centre du barillet (modèle d'items.js, sans lumière)
     const g = new THREE.Group(), M = hex => new THREE.MeshBasicMaterial({ color: hex, fog: false });
     const steel = M(0x808790), dark = M(0x3a3e45), black = M(0x0a0a0b), wood = M(0x8a5a33), brass = M(0xd9a53a), lead = M(0xc3c7cd), sightDot = M(0xff6a3c);
@@ -836,9 +837,9 @@ export function buildAsile(env) {
     const core1 = revolverCore(); core1.rotation.x = PI / 2; core1.position.x = -0.03; core1.scale.setScalar(1.7);
     core1.userData.bullets.forEach(function(b) { b.visible = true; }); floorGun.add(core1); floorGun.position.set(-2.5, 0.06, 4.3); floorGun.rotation.y = 0.7;
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, function(g) { puff(g, 32, 32, 30, 0.9, '255,70,90'); }), transparent: true, depthWrite: false, fog: false, opacity: 0.4 }));
-    glow.position.set(-2.5, 0.12, 4.3); glow.scale.set(0.6, 0.6, 1); room.add(glow); floorGun.userData.glow = glow;
+    glow.position.set(-2.5, 0.12, 4.3); glow.scale.set(1.1, 1.1, 1); room.add(glow); floorGun.userData.glow = glow;
   })();
-  const gunBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.7), new THREE.MeshBasicMaterial({ visible: false })); gunBox.position.set(-2.5, 0.15, 4.3); room.add(gunBox);   // zone cliquable (invisible)
+  const gunBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 2.4), new THREE.MeshBasicMaterial({ visible: false })); gunBox.position.set(-2.5, 0.5, 4.3); room.add(gunBox);   // zone cliquable (invisible)
   const handGun = new THREE.Group(), gunH = revolverCore(); handGun.add(gunH); handGun.visible = false; S.add(handGun);
   gunH.traverse(function(m) { if (m.material) { m.material.depthTest = false; m.material.depthWrite = false; m.material.transparent = true; m.renderOrder = 40; } });
   function drawGun(dt, p, cp) {
@@ -855,6 +856,7 @@ export function buildAsile(env) {
   function gunTick(dt, p) {
     if (st.kick > 0) st.kick = Math.max(0, st.kick - dt); if (st.shotCd > 0) st.shotCd -= dt;
     const gk0 = !(st.gun || st.gunTaken); floorGun.visible = gk0; floorGun.userData.glow.visible = gk0; if (gk0) floorGun.userData.glow.material.opacity = 0.3 + 0.25 * Math.sin(st.t * 3);
+    if (gk0 && st.mode === 'cell' && !(st.intro > 0) && st.down <= 0 && core.ready && Math.hypot(p.x + 2.5, p.z - 4.3) < 1.15) { takeGun(); return; }   // il suffit de marcher dessus
     const on = !!st.gun && !!st.held && (st.mode === 'maze' || st.mode === 'cell') && st.down <= 0 && !(st.intro > 0); if (on !== reticleOn) { reticleOn = on; reticleEl.style.display = on ? 'block' : 'none'; }
   }
   // Le revolver est l'objet « pistol » de engine/items.js : il va dans TON INVENTAIRE (bouton Hold pour le tenir, glisser les balles dessus pour recharger).
@@ -884,7 +886,7 @@ export function buildAsile(env) {
       if (slot) slot.style.visibility = 'hidden';
       flyItem(IT.defs.pistol.icon, slot, function() {
         if (slot) slot.style.visibility = ''; sfx.click();
-        try { IT.add('pistol_ammo', 12); IT.use('pistol'); IT.toast('Revolver added to your inventory.'); } catch (e) { FM_LOG('items.js : balles', e); }   // 12 balles : 6 chargées + 6 de rechange
+        try { IT.add('pistol_ammo', 12); IT.use('pistol'); } catch (e) { FM_LOG('items.js : balles', e); }   // 12 balles : 6 chargées + 6 de rechange
       });
       return;
     }
@@ -918,6 +920,7 @@ export function buildAsile(env) {
     if (zone === 'body') { es.x += dir.x * 0.45; es.z += dir.z * 0.45; if (st.mode === 'maze') wallPush(es); es.pt = 0; }   // le torse la repousse
     es.limp = ZONES[zone].limp;
     FM_LOG('balle : touchée', zone, '| touches comptées :', es.hits + (free ? 0 : 1), free ? '(ne compte pas)' : '');
+    es.frenzy = 8 + es.hits * 2; es.dashT = 0.3; es.dashN = 0;   // FRÉNÉSIE : elle se relève en hurlant et fonce par à-coups
     playerHits(zone, free);
   }
   function fire(ray) {                                                                 // secours (sans items.js)
@@ -925,10 +928,20 @@ export function buildAsile(env) {
     if (st.ammo <= 0) { ud.onDry(); sfx.empty(); st.shotCd = 0.35; return; }          // plus de balle : clic dans le vide, le barillet tourne quand même
     st.ammo--; ud.onFire(); shootAt(ray.origin, ray.direction, true);
   }
+  function glitchSide(dir) {                                                          // elle se téléporte de côté (esquive) avec un fantôme rouge
+    const sd = Math.random() < 0.5 ? 1 : -1, hl = Math.hypot(dir.x, dir.z) || 1, px = -dir.z / hl * sd, pz = dir.x / hl * sd;
+    for (let r = 0; r < 2; r++) for (const d of [2.0, 1.3]) {
+      const x = es.x + px * d * (r ? -1 : 1), z = es.z + pz * d * (r ? -1 : 1), c = cellOf(x, z);
+      if (solid(c[0], c[1]) || !los(es.x, es.z, x, z)) continue;
+      try { core.afterimage(0.6); } catch (e) { /* rien */ }
+      es.x = x; es.z = z; es.pt = 0; st.dashFlick = 2; sfx.glitch(); scare(1); return;
+    }
+  }
   function shootAt(o, dirIn, sound) {                                                  // une balle part de o dans la direction dirIn
     if (sound) { try { sfx.shot(); } catch (e) { FM_LOG('son du tir impossible', e); } }   // (avec items.js, c'est le moteur qui joue le son du coup)
     st.kick = 0.35; st.shotCd = 0.5; st.flash = Math.max(st.flash, 0.3); st.shake = Math.max(st.shake, 0.5);
-    const dir = dirIn.clone().normalize(), zone = shotZone(o, dir);
+    const dir = dirIn.clone().normalize(); let zone = shotZone(o, dir);
+    if (zone && (es.state === 'chase' || es.state === 'taunt') && Math.random() < 0.3 + 0.12 * es.hits + (es.frenzy > 0 ? 0.15 : 0)) { glitchSide(dir); zone = null; FM_LOG('esquive : elle a disparu de la trajectoire'); }   // elle saute de côté : balle ratée
     if (zone) gunHit(zone, dir);
     else if (st.mode === 'maze' && st.doorShut && es.state === 'search') { es.calm = 0; es.pause = 0; st.huntT = Math.min(st.huntT || 0, 1.2); FM_LOG('tir raté : elle a entendu, elle arrive'); }   // le bruit l'attire
   }
@@ -1009,7 +1022,7 @@ export function buildAsile(env) {
     Object.assign(st, { v: 2, mode: 'cell', t: 0, doorOpen: false, doorShut: false, doorA: 0, doorTarget: 0, rattleT: 0, lift: 0, endT: 0, flash: 0, shake: 0, musicOn: false, mf: false, idleSay: 20, nr: -1, beat: 0, flk: 6, dip: 0, placed: false, intro: 1, it: 0, wk: 0, skip: false, caught: 0,
       knife: false, gun: false, gunTaken: false, held: false, ammo: 0, kick: 0, shotCd: 0, stepT: 0, hinted: false, swing: 0, swingS: 1, down: 0, cut: 0, cutS: 1, l1: false, l2: false, l3: false, tW: 0, asy: 0, idleN: 0, ghost: null, said: {}, huntT: 5, ambushes: 0, endPose: false, endArgs: null, endA: null, stCd: 0 });
     doorPivot.rotation.y = 0; applyLift(); setRoomLit(1); floorM.visible = ceilM.visible = false; room.visible = true;
-    Object.assign(es, { limp: 0, zone: null, state: 'watch', vis: 0, route: null, goal: null, near: 0, happy: 0, hits: 0, last: null, unseen: 0, pathT: 0, pause: 0, calm: 0, t: 0, done: false, spd: 0, pt: 0, hx: 0, hz: 1, fadeT: 0, stare: 0, spotted: false });
+    Object.assign(es, { frenzy: 0, dashT: 0.9, dashN: 0, limp: 0, zone: null, state: 'watch', vis: 0, route: null, goal: null, near: 0, happy: 0, hits: 0, last: null, unseen: 0, pathT: 0, pause: 0, calm: 0, t: 0, done: false, spd: 0, pt: 0, hx: 0, hz: 1, fadeT: 0, stare: 0, spotted: false });
     esPlace(0, RZN - 0.85, 1.56); showKnife(); handKnife.visible = false; handGun.visible = false; floorGun.visible = true;
     (function() { const IT = itemsAPI(); if (!IT) return; try { const hi = IT.heldInfo && IT.heldInfo(); if (hi && hi.id === 'pistol') IT.hold('pistol'); IT.remove('pistol', IT.count('pistol')); IT.remove('pistol_ammo', IT.count('pistol_ammo')); } catch (e) { /* tant pis */ } })(); core.effacerSang(); ammoHud(); slotStyle(); slotEl.style.opacity = '1'; pads(false);
     redEl.style.transition = 'none'; redEl.style.opacity = '0'; flashEl.style.opacity = '0'; clawC.style.display = 'none'; subEl.style.opacity = '0'; sub = null; hintEl.style.opacity = '0'; hudEl.style.opacity = '0';
@@ -1087,7 +1100,7 @@ export function buildAsile(env) {
     es.stunS = Z ? zone : (es.hits === 2 ? 1 : -1);      // balle : chute selon la zone ; couteau : 1re Falling Down, 2e Knocked Down
     es.t = 0; es.route = null; es.near = 0; es.fadeT = 0; core.rejouer();
     if (es.hits >= 3 && !free) { es.state = 'dead'; st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
-    else { es.state = 'hurt'; es.dur = (core.duree(core.animPour('touchee', es.stunS)) || 1.6) + (Z ? Z.lie : 0); const h = HURT[es.hits - 1]; if (!free && h && !(st.said && st.said[h])) sayLater(h); }
+    else { es.state = 'hurt'; es.dur = Math.min((core.duree(core.animPour('touchee', es.stunS)) || 1.6) + (Z ? Z.lie : 0), Z ? Z.hurt : 99); const h = HURT[es.hits - 1]; if (!free && h && !(st.said && st.said[h])) sayLater(h); }
     hud();
   }
   function startStrike() {
@@ -1104,10 +1117,17 @@ export function buildAsile(env) {
     if (side === -bladeSide()) { es.done = true; playerHits(); }
     else { es.done = true; es.hitAt = es.t + 0.1; es.failed = true; pads(false); core.accelerer(); }
   }
+  function dropGun() {                                                               // elle t'a vaincu : tu tombes, le pistolet n'est plus dans ta main (ni dans ton inventaire)
+    st.gun = false; st.held = false; st.gunTaken = true; st.ammo = 0; handGun.visible = false; floorGun.visible = false;
+    try { const IT = itemsAPI(); if (IT) { const hi = IT.heldInfo && IT.heldInfo(); if (hi && hi.id === 'pistol') IT.hold('pistol'); IT.remove('pistol', IT.count('pistol')); IT.remove('pistol_ammo', IT.count('pistol_ammo')); } } catch (e) { /* tant pis */ }
+    try { pads(false); ammoHud(); slotStyle(); } catch (e) { /* rien */ }
+  }
+  // ── point de reprise : l'état de la partie juste avant le coup final (position, répliques d'Es déjà dites, etc.) ──
+  let checkpoint = null, cpT = 0, lastPos = null;
   const CATCH_END = 3;   // nombre de fois qu'elle doit t'attraper pour que l'asile se termine (plus de combat : c'est la nouvelle fin)
   function getCut() {
     st.caught = (st.caught || 0) + 1; FM_LOG('elle te touche : coup', st.caught, '/', CATCH_END);
-    if (st.caught >= CATCH_END) { st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
+    if (st.caught >= CATCH_END) { dropGun(); st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
     st.down = 1.5; st.cut = 1.4; st.cutS = bladeSide(); st.shake = 0.45; sfx.thud(); noise(0.25, 0.7, 6000); tone(900, 200, 0.18, 'sawtooth', 0.25); pads(false);
     clawC.width = innerWidth; clawC.height = innerHeight; clawC.style.display = 'block';
     if (st.mode !== 'end') { sayLater('*laugh'); const h = HURT[st.caught - 1]; if (h && !(st.said && st.said[h])) sayLater(h); }   // elle rit, puis « Don't let your guard down » (1re) / « Why can't you love me? » (2e)
@@ -1153,7 +1173,7 @@ export function buildAsile(env) {
   function vanishNow(p) {                                                            // tu l'as vue : elle disparaît et réapparaît cachée ailleurs
     try { core.afterimage(0.7); } catch (e) { /* rien */ }                          // elle se dissout : son fantôme reste un instant, puis s'efface
     const c = pickHidden(p); if (c) esPlace(cxOf(c[0]), czOf(c[1]), 1.56);
-    es.route = null; es.pause = 1 + Math.random() * 1.5; es.vis = 1; es.stare = 0; es.fadeT = 0; es.spd = 0; es.pt = 0; es.lurkX = p.x; es.lurkZ = p.z;
+    es.route = null; es.pause = 0.5 + Math.random() * 1.0; es.vis = 1; es.stare = 0; es.fadeT = 0; es.spd = 0; es.pt = 0; es.lurkX = p.x; es.lurkZ = p.z;
     tone(70, 40, 0.5, 'sine', 0.22);
   }
   function blinkInFront(p) {                                                         // surgit d'un coup devant toi, puis fonce
@@ -1178,13 +1198,13 @@ export function buildAsile(env) {
     return false;
   }
   function startAmbush(p) {                                                          // embuscade : elle sort de sa cachette et fonce à pleine vitesse
-    es.spotted = false; st.ambushes = (st.ambushes || 0) + 1; es.stare = 0;
+    es.spotted = false; st.ambushes = (st.ambushes || 0) + 1; es.stare = 0; st.tease = 0;
     if (st.ambushes > 0 && Math.random() < 0.65 && blinkInFront(p)) return;   // 2 fois sur 3 : elle surgit d'un coup DEVANT toi
     es.route = null; es.state = 'chase'; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z);
   }
 
   function esUpdate(dt, p, t) {
-    if (es.happy > 0) es.happy -= dt; if (es.limp > 0) es.limp -= dt;
+    if (es.happy > 0) es.happy -= dt; if (es.limp > 0) es.limp -= dt; if (es.frenzy > 0) es.frenzy -= dt;
     es.bt -= dt; if (es.bt <= 0) { es.blink = 0.16; es.bt = 2.5 + Math.random() * 4; } if (es.blink > 0) es.blink -= dt;
     es.y = 1.56; if (!(es.fadeT > 0)) es.vis = 1;
     const dist = Math.hypot(p.x - es.x, p.z - es.z), active = st.mode === 'maze' && st.doorShut;
@@ -1204,14 +1224,14 @@ export function buildAsile(env) {
         }
         if (es.fadeT > 0) { es.fadeT -= dt; es.vis = clampv(es.fadeT / 0.3, 0, 1); if (es.fadeT <= 0) vanishNow(p); break; }   // elle s'efface sous tes yeux
         if (st.huntT > 0) st.huntT -= dt;
-        if (st.peekAt === undefined) st.peekAt = 6 + Math.random() * 3;
-        if (es.unseen > st.peekAt && st.down <= 0 && !st.ghost && !playerSees(p, 16) && peekAhead(p)) { es.unseen = 0; st.peekAt = 6 + Math.random() * 4; break; }   // trop longtemps sans la voir : elle surgit au loin, droite, immobile
-        if (!blockedNow() && st.down <= 0 && es.calm <= 0 && st.huntT <= 0) { startAmbush(p); break; }
+        if (st.peekAt === undefined) st.peekAt = 4 + Math.random() * 2.5;
+        if (es.unseen > st.peekAt && st.down <= 0 && !st.ghost && !playerSees(p, 16) && peekAhead(p)) { es.unseen = 0; st.peekAt = 4 + Math.random() * 3; st.tease = (st.tease || 0) + 1; break; }   // trop longtemps sans la voir : elle surgit au loin, droite, immobile
+        if (!blockedNow() && st.down <= 0 && es.calm <= 0 && (st.huntT <= 0 || (st.tease || 0) >= 2)) { startAmbush(p); break; }   // chasse normale, OU trop de taquineries (apparue/disparue) sans poursuite : elle fonce
         if (playerSees(p, 16)) {
-          if (!blockedNow() && st.down <= 0 && es.calm <= 0 && dist < 6) { startAmbush(p); break; }   // tu la vois de près : elle fonce
+          if (!blockedNow() && st.down <= 0 && es.calm <= 0 && dist < 9) { startAmbush(p); break; }   // tu la vois de près : elle fonce
           es.route = null; es.spd = 0; es.stare += dt; es.unseen = 0;                // loin : elle reste figée à te fixer, puis disparaît
           es.hx = (p.x - es.x) / (dist || 1); es.hz = (p.z - es.z) / (dist || 1);
-          if (es.stare > 1.4) es.fadeT = 0.3;
+          if (es.stare > 1.0) { if (!blockedNow() && st.down <= 0 && es.calm <= 0 && dist < 15 && Math.random() < 0.5) { startAmbush(p); break; } es.fadeT = 0.3; st.tease = (st.tease || 0) + 1; }   // elle te fixe, puis : soit elle FONCE, soit elle s'efface
           break;
         }
         es.stare = 0;
@@ -1222,7 +1242,7 @@ export function buildAsile(env) {
           if (!(c && routeTo(c))) es.pause = 1.5;
           break;
         }
-        if (follow(dt, dist > 9 ? 4.5 : 2.6)) es.pause = 0.8 + Math.random() * 1.4;
+        if (follow(dt, dist > 9 ? 5.2 : 3.4)) es.pause = 0.4 + Math.random() * 0.9;
         break;
       case 'turn':
         es.t += dt;
@@ -1230,32 +1250,43 @@ export function buildAsile(env) {
         break;
       case 'chase': {
         es.near = clampv(1 - dist / 11, 0, 1); es.pathT -= dt;
-        if (seen) es.last = cellOf(p.x, p.z);
+        const hunt = es.frenzy > 0 && active && st.down <= 0, seenC = seen || hunt;   // en frénésie elle te traque même s'il manque une réplique
+        if (hunt && !seen && dist < 1.8) { es.frenzy = 0; vanishNow(p); es.state = 'search'; es.calm = 1; scare(2); break; }   // elle se jette sur toi... et disparaît juste avant de te toucher
+        if (seenC) es.last = cellOf(p.x, p.z);
         else if (!es.route || !es.route.length) { es.state = 'search'; es.pause = 1.2; break; }   // perdu de vue : elle va au dernier endroit puis cherche
         if (!es.spotted && seen && dist < 14 && los(es.x, es.z, p.x, p.z)) { es.spotted = true; if (!(st.stCd > 0)) { scare(2); st.stCd = 6; } }   // elle sort de l'ombre : cri strident
         if (seen && dist < 1.6 && es.calm <= 0) { startStrike(); break; }
-        const sp0 = clampv(Math.max(4.6 + 0.5 * (st.caught || 0) + 0.6 * es.hits, (st.pv || 0) * 1.2), 4.6, 9.5), sp = es.limp > 0 ? sp0 * 0.62 : sp0;   // elle court toujours plus vite que toi ; plus elle est touchée, plus elle est enragée ; touchée aux jambes elle boite
-        if (seen && voieLibre(p)) { es.route = null; if (dist > 0.9) { es.hx = (p.x - es.x) / dist; es.hz = (p.z - es.z) / dist; es.x += es.hx * sp * dt; es.z += es.hz * sp * dt; wallPush(es); } }
+        const sp0 = clampv(Math.max(5.4 + 0.5 * (st.caught || 0) + 0.6 * es.hits, (st.pv || 0) * 1.25), 5.4, 10.5) * (es.frenzy > 0 ? 1.4 : 1), sp = es.limp > 0 ? sp0 * 0.62 : sp0;   // elle court toujours plus vite que toi ; plus elle est touchée, plus elle est enragée ; touchée aux jambes elle boite
+        if (seenC && dist > 3.4 && voieLibre(p)) {                                   // elle SAUTE vers toi par à-coups (comme une vidéo qui saute), par séries de 2-3
+          es.dashT = (es.dashT === undefined ? 0.8 : es.dashT) - dt;
+          if (es.dashT <= 0) {
+            const fr = es.frenzy > 0, jump = Math.min(2.2 + Math.random() * 2.2 + (fr ? 1 : 0), dist - 1.7);
+            if (jump > 1) { try { core.afterimage(0.55); } catch (e) { /* rien */ } es.hx = (p.x - es.x) / dist; es.hz = (p.z - es.z) / dist; es.x += es.hx * jump; es.z += es.hz * jump; wallPush(es); es.pt = 0; st.dashFlick = 2; sfx.glitch(); st.flash = Math.max(st.flash, 0.2); st.shake = Math.max(st.shake, 0.4); }
+            es.dashN = (es.dashN || 0) + 1;
+            if (es.dashN >= 2 + ((Math.random() * 2) | 0)) { es.dashN = 0; es.dashT = (fr ? 0.4 : 0.7) + Math.random() * (fr ? 0.5 : 0.8); } else es.dashT = 0.1 + Math.random() * 0.08;
+          }
+        }
+        if (seenC && voieLibre(p)) { es.route = null; if (dist > 0.9) { es.hx = (p.x - es.x) / dist; es.hz = (p.z - es.z) / dist; es.x += es.hx * sp * dt; es.z += es.hz * sp * dt; wallPush(es); } }
         else { if (es.pathT <= 0 && es.last) { es.pathT = 0.4; routeTo(es.last); } follow(dt, sp); }
         break; }
       case 'windup':
         es.near = 1; es.t += dt;
         if (es.t >= es.hitAt && (!es.done || es.failed)) { es.done = true; es.failed = false; getCut(); }
-        if (es.t >= es.dur + 3.4) { es.state = 'search'; es.route = null; es.pause = 0.6; es.calm = 1.2; es.last = null; es.unseen = 0; es.happy = 0; es.stare = 0; st.huntT = 4 + Math.random() * 4; }   // après un coup elle se recache, puis revient VITE
+        if (es.t >= es.dur + 3.4) { es.state = 'search'; es.route = null; es.pause = 0.4; es.calm = 0.6; es.last = null; es.unseen = 0; es.happy = 0; es.stare = 0; st.huntT = 2 + Math.random() * 2.5; }   // après un coup elle se recache, puis revient VITE
         break;
       case 'hurt':
         es.t += dt;
-        if (es.t >= es.dur) { es.state = 'getup'; es.t = 0; es.dur = core.duree(core.animPour('releve', es.zone || es.hits >= 2)) || 1.8; core.rejouer(); }
+        if (es.t >= es.dur) { es.state = 'getup'; es.t = 0; es.dur = Math.min(core.duree(core.animPour('releve', es.zone || es.hits >= 2)) || 1.8, es.zone ? 0.9 : 99); core.rejouer(); }
         break;
       case 'getup':
         es.t += dt;
-        if (es.t >= es.dur) { es.state = 'taunt'; es.t = 0; es.dur = 0.9 + Math.random() * 0.5; es.route = null; if (!voiceBusy()) laugh(); }   // debout : elle rit en te regardant...
+        if (es.t >= es.dur) { es.state = 'taunt'; es.t = 0; es.dur = es.zone ? 0.2 + Math.random() * 0.15 : 0.9 + Math.random() * 0.5; es.route = null; if (es.zone) { try { core.cry(true); } catch (e) { /* rien */ } scare(1); } if (!voiceBusy()) laugh(); }   // debout : elle rit en te regardant...
         break;
       case 'taunt': {                                                                // ...puis elle FONCE (plus vite qu'avant)
         es.near = 1; es.t += dt; const l = dist || 1; es.hx = (p.x - es.x) / l; es.hz = (p.z - es.z) / l;
         if (es.t >= es.dur) {
           if (dist < 2.8 && st.down <= 0 && !finalBlocked() && los(es.x, es.z, p.x, p.z)) startStrike();   // tu es resté collé à elle : elle riposte tout de suite
-          else if (active && !blockedNow() && st.down <= 0) { es.state = 'chase'; es.route = null; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z); es.spotted = true; scare(1); }
+          else if (active && st.down <= 0 && (es.zone || !blockedNow())) { es.state = 'chase'; es.route = null; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z); es.spotted = true; scare(1); }
           else { es.state = 'search'; es.route = null; es.pause = 1; es.last = null; es.unseen = 0; }   // sinon elle ne sait plus où tu es
         }
         break; }
@@ -1388,104 +1419,171 @@ export function buildAsile(env) {
   // ───────────────────────── PAGE DE FIN : seulement deux boutons, Retry et Home ─────────────────────────
   // Home : env.onHome() si la page le fournit, sinon on va à env.homeUrl (par défaut ../index.html = le menu de world-looser-girl).
   // Retry : le monde repart de zéro (env.onRetry() est appelé en plus s'il existe, par exemple pour effacer la sauvegarde).
-  let endEl = null, endRaf = 0, endBeat = 0;
+  let endEl = null, endRaf = 0, endBeat = 0, endKeyH = null;
   function hideEnd() {
     cancelAnimationFrame(endRaf); clearInterval(endBeat); endRaf = 0; endBeat = 0;
+    if (endKeyH) { removeEventListener('keydown', endKeyH, true); endKeyH = null; }
     if (endEl && endEl.parentNode) endEl.parentNode.removeChild(endEl);
     endEl = null; st.endShown = false;
   }
-  function endRetry() {
+  function endRetry() {                                                                // Retry : tout recommence au début de la scène (pistolet au mur, scène d'Es...)
     hideEnd(); resetAll(); st.endPose = false; st.endArgs = null; st.endA = null; st.fmEndLog = 0; st.l1 = st.l2 = st.l3 = false; st.tW = 0; st.endT = 0;
     try { if (env.onRetry) env.onRetry(); } catch (e) { FM_LOG('onRetry', e); }
   }
   function endHome() {
     try { if (env.onHome) { env.onHome(); return; } } catch (e) { FM_LOG('onHome', e); }
-    location.href = env.homeUrl || '../index.html';
+    try { sessionStorage.setItem('bt_intro_accepted', '1'); } catch (e) { /* rien */ }   // même drapeau que Illusion/index.html : il passe directement au menu, sans redemander le mot de passe
+    location.href = env.homeUrl || new URL('../../../index.html', import.meta.url).href;   // final_stage.js est dans Illusion/world-looser-girl/finally-mine/places/ : trois dossiers au-dessus = Illusion/index.html
   }
   function showEnd() {
     if (st.endShown) return; st.endShown = true;
     try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) { /* rien */ }
     pads(false); stopVoice(); vq.length = 0;
-    if (!document.getElementById('fm-end-css')) {
-      const cs = document.createElement('style'); cs.id = 'fm-end-css';
-      cs.textContent =
-        '.fm-end{position:absolute;inset:0;z-index:60;pointer-events:auto;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,5vh,46px);background:radial-gradient(ellipse at 50% 38%,#4a0716 0%,#1c0209 46%,#050001 100%)}' +
-        '.fm-end canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
-        '.fm-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(0,0,0,.85) 100%);animation:fmVig 1.3s ease-in-out infinite}' +
-        '.fm-flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:fmFlash 2.4s ease-out forwards}' +
-        '.fm-heart{position:relative;width:min(44vw,300px,34vh);height:auto;overflow:visible;filter:drop-shadow(0 0 22px rgba(255,40,90,.75)) drop-shadow(0 0 70px rgba(200,0,50,.55));animation:fmBeat 1.3s ease-in-out infinite;opacity:0;animation-delay:.9s,.9s;animation-fill-mode:forwards,forwards}' +
-        '.fm-heart .dr{animation:fmDrip 3.2s ease-in infinite}.fm-heart .dr2{animation-delay:1.3s}' +
-        '.fm-btns{position:relative;display:flex;flex-wrap:wrap;gap:clamp(14px,3vw,30px);justify-content:center;opacity:0;animation:fmUp 1.2s ease-out 1.8s forwards}' +
-        '.fm-b{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer;font:600 clamp(15px,2.4vw,21px) Georgia,serif;letter-spacing:.38em;text-transform:uppercase;color:#ffdce5;padding:16px 38px 16px 44px;border-radius:999px;border:1.5px solid rgba(255,140,175,.75);background:linear-gradient(180deg,rgba(60,4,18,.7),rgba(20,0,6,.8));box-shadow:0 0 18px rgba(255,50,100,.35),inset 0 0 14px rgba(255,60,110,.2);transition:transform .18s ease,box-shadow .18s ease,background .18s ease,color .18s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
-        '.fm-b svg{width:1.15em;height:1.15em;flex:none}' +
-        '.fm-b:hover,.fm-b:focus-visible{outline:none;transform:scale(1.07);color:#fff;background:linear-gradient(180deg,#f0284f,#8d0a2a);box-shadow:0 0 34px rgba(255,40,90,.85),0 0 90px rgba(255,0,60,.4),inset 0 0 18px rgba(255,200,215,.35)}' +
-        '.fm-b:active{transform:scale(.97)}' +
-        '@keyframes fmFlash{0%{opacity:1}100%{opacity:0}}' +
-        '@keyframes fmVig{0%,100%{opacity:.75}12%{opacity:1}24%{opacity:.75}36%{opacity:.95}}' +
-        '@keyframes fmBeat{0%{transform:scale(1);opacity:1}12%{transform:scale(1.1);opacity:1}24%{transform:scale(1);opacity:1}36%{transform:scale(1.065);opacity:1}50%,100%{transform:scale(1);opacity:1}}' +
-        '@keyframes fmUp{0%{opacity:0;transform:translateY(18px)}100%{opacity:1;transform:none}}' +
-        '@keyframes fmDrip{0%{transform:translateY(-6px);opacity:0}15%{opacity:1}100%{transform:translateY(74px);opacity:0}}';
+    if (!document.getElementById('fm-end-css4')) {
+      const cs = document.createElement('style'); cs.id = 'fm-end-css4';
+      cs.textContent = '.fm-end{position:fixed;inset:0;z-index:2147483000;pointer-events:auto;overflow:hidden;background:#060203;cursor:default}' +
+        '.fm-end canvas{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation}' +
+        '.fm-end::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.7) 3px,rgba(0,0,0,.7) 4px)}';   // lignes de balayage de vieil écran, comme le menu
       document.head.appendChild(cs);
     }
-    endEl = document.createElement('div'); endEl.className = 'fm-end'; ui.appendChild(endEl);
-    endEl.innerHTML =
-      '<canvas></canvas><div class="fm-vig"></div>' +
-      '<svg class="fm-heart" viewBox="0 0 100 92"><defs><radialGradient id="fmHg" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#ff5b7f"/><stop offset=".55" stop-color="#c2102f"/><stop offset="1" stop-color="#5a0414"/></radialGradient>' +
-      '<linearGradient id="fmBl" x1="0" x2="1"><stop offset="0" stop-color="#8b929c"/><stop offset=".5" stop-color="#f4f6f9"/><stop offset="1" stop-color="#7d848e"/></linearGradient></defs>' +
-      '<path d="M50 88 C8 58 -4 30 12 14 C26 1 44 8 50 24 C56 8 74 1 88 14 C104 30 92 58 50 88Z" fill="url(#fmHg)" stroke="#2a0008" stroke-width="1.2"/>' +
-      '<path d="M26 18 C20 22 17 29 19 35" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<path d="M50 24 L45 38 L55 47 L46 58 L53 70" fill="none" stroke="#2a0008" stroke-width="1.3" stroke-linejoin="round" opacity=".7"/>' +
-      '<g transform="rotate(32 50 44)"><path d="M46.5 -14 L53.5 -14 L54.5 46 L50 58 L45.5 46Z" fill="url(#fmBl)" stroke="#2a2f36" stroke-width=".8"/><rect x="40" y="-20" width="20" height="6" rx="2" fill="#2a0a12"/><rect x="47" y="-34" width="6" height="15" rx="2" fill="#3a0f1a"/></g>' +
-      '<path class="dr" d="M60 66 Q61.5 70 60 73 Q58.5 70 60 66Z" fill="#a80d26"/><path class="dr dr2" d="M44 70 Q45.5 74 44 77 Q42.5 74 44 70Z" fill="#a80d26"/></svg>' +
-      '<div class="fm-btns">' +
-      '<button class="fm-b" data-a="retry" aria-label="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></svg>Retry</button>' +
-      '<button class="fm-b" data-a="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 3.8 20.5 11"/><path d="M5.8 9.6V20h12.4V9.6"/><path d="M10 20v-5.5h4V20"/></svg>Home</button></div>' +
-      '<div class="fm-flash"></div>';
-    endEl.addEventListener('click', function(e) { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b) return; sfx.click(); if (b.getAttribute('data-a') === 'retry') endRetry(); else endHome(); });
-    ['pointerdown', 'touchstart', 'mousedown'].forEach(function(n) { endEl.addEventListener(n, function(e) { e.stopPropagation(); }); });   // la page de jeu derrière ne reçoit rien
-    // fond animé : cœurs qui montent, gouttes de sang qui tombent, coulures qui s'allongent depuis le haut
-    const cv = endEl.querySelector('canvas'), g = cv.getContext('2d'); let W = 0, H = 0, last = performance.now(), age = 0;
-    const fit = function() { W = cv.width = Math.max(1, endEl.clientWidth); H = cv.height = Math.max(1, endEl.clientHeight); }; fit();
-    const P = [], D = [];
-    for (let i = 0; i < 46; i++) P.push({ x: Math.random() * W, y: Math.random() * H, s: 5 + Math.random() * 17, v: 10 + Math.random() * 34, ph: Math.random() * 6.28, drop: Math.random() < 0.3, a: 0.12 + Math.random() * 0.5 });
-    for (let i = 0; i < 9; i++) D.push({ x: (i + 0.3 + Math.random() * 0.4) * W / 9, len: 0, max: 40 + Math.random() * H * 0.28, v: 14 + Math.random() * 26, w: 2 + Math.random() * 4, t0: 1 + Math.random() * 2.5 });
-    const heart = function(s) { g.beginPath(); g.moveTo(0, s * 0.35); g.bezierCurveTo(-s, -s * 0.3, -s * 0.55, -s * 0.95, 0, -s * 0.4); g.bezierCurveTo(s * 0.55, -s * 0.95, s, -s * 0.3, 0, s * 0.35); g.fill(); };
+    endEl = document.createElement('div'); endEl.className = 'fm-end'; document.body.appendChild(endEl);   // sur toute la page : plus aucun bouton du monde (joystick, objets...) ne reste visible
+    const cv = document.createElement('canvas'); endEl.appendChild(cv);
+    ['pointerdown', 'pointerup', 'touchstart', 'mousedown', 'mouseup', 'wheel', 'contextmenu'].forEach(function(n) { endEl.addEventListener(n, function(e) { e.stopPropagation(); }); });   // la page de jeu derrière ne reçoit rien
+
+    // ════ TOUT est dessiné en très basse résolution (≈108 pixels de haut), puis agrandi sans lissage : vrais gros pixels, palette réduite, mouvements « par images » ════
+    const g = cv.getContext('2d'); let s = 3, LW = 192, LH = 108, bgC = null, hover = -1, sel = 0, press = -1;
+    const PAL = ['#060203', '#0f0507', '#190709', '#240b10', '#2f0f16'], BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const OUT = '#14040a', K = { hair: '#f0f0f8', hairS: '#b4b8d6', skin: '#f8d8c8', skinS: '#d49a8e', red: '#e0202c', redD: '#50060e', lash: '#2a0c14', blush: '#e8808a', mouth: '#70101c', tongue: '#c8445a', white: '#fbfbff', whiteS: '#c4c8e0', blue: '#4468c0', blueD: '#2c4088', tie: '#7aa0f0', choker: '#101014', table: '#3a0c12', tableL: '#6a1822', plate: '#dcd4d8', plateS: '#9c9298', meat: '#8a2a1a', meatL: '#c04c30', fork: '#d0d4e0' };
+    const GL = { R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'], E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'], T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'], Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'], H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'], O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'], M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'] };
+    const BT = [{ id: 'retry', label: 'RETRY' }, { id: 'home', label: 'HOME' }], BW = 58, BH = 15;
+    let tableY = 60;
+    function layout() {
+      const W = Math.max(1, endEl.clientWidth), H = Math.max(1, endEl.clientHeight);
+      s = Math.max(2, Math.floor(Math.min(W, H) / 96)); LW = Math.ceil(W / s); LH = Math.ceil(H / s);
+      cv.width = LW; cv.height = LH; cv.style.width = (LW * s) + 'px'; cv.style.height = (LH * s) + 'px'; g.imageSmoothingEnabled = false;
+      tableY = Math.round(LH * (LH > LW ? 0.46 : 0.55));
+      const row = LW >= 2 * BW + 24, y0 = tableY + 21;
+      BT.forEach(function(b, i) { b.w = BW; b.h = BH; b.x = row ? Math.round(LW / 2 - BW - 4 + i * (BW + 8)) : Math.round((LW - BW) / 2); b.y = row ? y0 : y0 + i * (BH + 6); });
+      bgC = document.createElement('canvas'); bgC.width = LW; bgC.height = LH; const bc = bgC.getContext('2d'), cx = LW / 2, cy = LH * 0.5;   // fond : dégradé rouge sombre en BANDES avec trame (dithering), pas de dégradé lisse
+      for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+        const d = Math.min(1, Math.hypot((x - cx) / (LW * 0.62), (y - cy) / (LH * 0.78))), lv = (1 - d) * 4.4 + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.9;
+        bc.fillStyle = PAL[Math.max(0, Math.min(4, Math.floor(lv)))]; bc.fillRect(x, y, 1, 1);
+      }
+    }
+    layout();
+    const P = []; for (let i = 0; i < 34; i++) P.push({ x: Math.random() * 400 | 0, y: Math.random() * 400 | 0, v: 3 + Math.random() * 9, big: Math.random() < 0.25, c: Math.random() < 0.6 ? '#5a0e16' : '#8f1422', acc: 0 });
+
+    const SW = 40, SH = 46, OX = 4, OY = 2, ofs = document.createElement('canvas'); ofs.width = SW; ofs.height = SH; const sg = ofs.getContext('2d', { willReadFrequently: true });
+    const R = function(c, x, y, w, h) { sg.fillStyle = c; sg.fillRect(x + OX, y + OY, w, h); };
+    const Q = [0, 0.35, 0.7, 1, 1, 0.7, 0.35, 0, 0, 0, 0, 0], MO = [0, 0, 2, 2, 0, 1, 0, 1, 0, 1, 0, 0], PF = [0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0], LD = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1];   // 12 images de 0,2 s : la fourchette monte, elle ouvre la bouche, elle mâche, elle redescend
+    function drawEs(i, blink) {
+      sg.clearRect(0, 0, SW, SH); const q = Q[i], mo = MO[i], pf = PF[i], ld = LD[i], dy = pf ? 1 : 0;
+      // cheveux de derrière : longs, blancs, lâchés
+      R(K.hairS, 8, 3 + dy, 16, 1); R(K.hairS, 6, 4 + dy, 20, 1); R(K.hairS, 4, 5 + dy, 24, 16); R(K.hairS, 5, 21 + dy, 22, 1); R(K.hairS, 6, 22, 4, 1); R(K.hairS, 22, 22, 4, 1); R(K.hairS, 6, 23, 2, 1); R(K.hairS, 24, 23, 2, 1);
+      // buste : chemisier blanc, robe bleue, cravate bleue
+      R(K.white, 9, 20, 14, 10); R(K.whiteS, 12, 20, 2, 1); R(K.whiteS, 18, 20, 2, 1);
+      R(K.blue, 10, 23, 12, 7); R(K.blue, 10, 20, 2, 3); R(K.blue, 20, 20, 2, 3); R(K.blueD, 10, 29, 12, 1);
+      R(K.white, 13, 24, 1, 1); R(K.white, 18, 24, 1, 1); R(K.white, 13, 26, 1, 1); R(K.white, 18, 26, 1, 1);
+      R(K.tie, 15, 20, 2, 7); R(K.blueD, 15, 20, 2, 1); R(K.tie, 15, 27, 1, 1);
+      // bras gauche posé sur la table
+      R(K.white, 5, 20, 5, 4); R(K.whiteS, 5, 23, 5, 1); R(K.skin, 7, 24, 2, 4); R(K.white, 6, 27, 4, 2); R(K.skin, 7, 29, 4, 2);
+      // tête (elle descend d'un pixel quand elle mâche)
+      R(K.skin, 8, 6 + dy, 16, 12); R(K.skin, 10, 18 + dy, 12, 1); R(K.skinS, 14, 18, 4, 1); R(K.choker, 12, 19, 8, 1);
+      R(K.hair, 8, 4 + dy, 16, 1); R(K.hair, 7, 5 + dy, 18, 3); R(K.hair, 15, 2 + dy, 2, 2);
+      R(K.hair, 7, 8 + dy, 4, 1); R(K.hair, 13, 8 + dy, 2, 1); R(K.hair, 17, 8 + dy, 2, 1); R(K.hair, 21, 8 + dy, 4, 1); R(K.hair, 7, 9 + dy, 2, 1); R(K.hair, 23, 9 + dy, 2, 1);
+      R(K.hair, 6, 7 + dy, 2, 14); R(K.hair, 24, 7 + dy, 2, 14); R(K.hairS, 6, 13 + dy, 1, 8); R(K.hairS, 25, 13 + dy, 1, 8);
+      if (blink) { R(K.lash, 9, 12 + dy, 4, 1); R(K.lash, 19, 12 + dy, 4, 1); }
+      else { R(K.lash, 9, 9 + dy, 4, 1); R(K.lash, 19, 9 + dy, 4, 1); R(K.red, 10, 10 + dy, 3, 3); R(K.red, 19, 10 + dy, 3, 3); R(K.redD, 11, 11 + dy, 1, 1); R(K.redD, 20, 11 + dy, 1, 1); R(K.white, 10, 10 + dy, 1, 1); R(K.white, 19, 10 + dy, 1, 1); }
+      if (pf) { R(K.blush, 8, 14 + dy, 3, 2); R(K.blush, 21, 14 + dy, 3, 2); } else { R(K.blush, 9, 14 + dy, 2, 1); R(K.blush, 21, 14 + dy, 2, 1); }
+      if (mo === 2) { R(K.mouth, 14, 15 + dy, 4, 2); R(K.tongue, 15, 17 + dy, 2, 1); } else if (mo === 1) R(K.mouth, 15, 15 + dy, 2, 2); else R(K.mouth, 15, 15 + dy, 2, 1);
+      // table : assiette de viande
+      R(K.plate, 10, 30, 12, 1); R(K.plate, 8, 31, 16, 3); R(K.plate, 10, 34, 12, 1); R(K.plateS, 9, 33, 14, 1); R(K.plateS, 11, 34, 10, 1);
+      R(K.meat, 11, 31, 10, 2); R(K.meatL, 12, 31, 4, 1); R(K.meatL, 17, 32, 2, 1);
+      // bras droit + fourchette : la pointe va de l'assiette à la bouche
+      const tx = Math.round(18 - q * 1 + Math.sin(q * Math.PI) * 2), ty = Math.round(31 - q * 15), hx = tx + 3, hy = ty + 3, ax = 23, ay = 22;
+      R(K.white, 22, 20, 5, 4); R(K.whiteS, 22, 23, 5, 1);
+      const n = Math.max(Math.abs(hx - ax), Math.abs(hy - ay), 1);
+      for (let k = 0; k <= n; k++) R(K.skin, Math.round(ax + (hx - ax) * k / n), Math.round(ay + (hy - ay) * k / n), 2, 2);
+      R(K.white, Math.round(ax + (hx - ax) * 0.7) - 1, Math.round(ay + (hy - ay) * 0.7) - 1, 3, 3); R(K.skin, hx - 1, hy - 1, 3, 3);
+      for (let k = 1; k <= 3; k++) R(K.fork, hx - k, hy - k, 1, 1);
+      R(K.fork, tx - 1, ty, 3, 1); R(K.fork, tx - 1, ty - 1, 1, 1); R(K.fork, tx + 1, ty - 1, 1, 1);
+      if (ld) { R(K.meat, tx - 1, ty - 2, 3, 2); R(K.meatL, tx - 1, ty - 2, 2, 1); }
+      // contour noir d'un pixel autour de tout (comme les vieux jeux)
+      const im = sg.getImageData(0, 0, SW, SH), d = im.data, o = new Uint8ClampedArray(d.length); o.set(d);
+      const oc = [0x14, 0x04, 0x0a];
+      for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const k = (y * SW + x) * 4; if (d[k + 3]) continue; if ((x > 0 && d[k - 1]) || (x < SW - 1 && d[k + 7]) || (y > 0 && d[k - SW * 4 + 3]) || (y < SH - 1 && d[k + SW * 4 + 3])) { o[k] = oc[0]; o[k + 1] = oc[1]; o[k + 2] = oc[2]; o[k + 3] = 255; } }
+      im.data.set(o); sg.putImageData(im, 0, 0);
+    }
+    // lettres 5x7 faites main, et un petit triangle ▶
+    function text(str, x, y, col) { g.fillStyle = col; for (let c = 0; c < str.length; c++) { const gl = GL[str[c]]; if (!gl) continue; for (let r = 0; r < 7; r++) for (let k = 0; k < 5; k++) if (gl[r][k] === '#') g.fillRect(x + c * 6 + k, y + r, 1, 1); } }
+    function button(b, i) {
+      const on = hover === i || sel === i, dn = press === i, off = dn ? 1 : on ? -1 : 0, sh = dn ? 1 : on ? 3 : 2, x = b.x + off, y = b.y + off;
+      g.fillStyle = '#050102'; g.fillRect(b.x + sh, b.y + sh, b.w, b.h);
+      g.fillStyle = on ? '#ff4a5a' : '#7a1c26'; g.fillRect(x, y, b.w, b.h); g.fillStyle = on ? '#3a1015' : '#1a0a0d'; g.fillRect(x + 1, y + 1, b.w - 2, b.h - 2);
+      const tw = b.label.length * 6 - 1; text(b.label, x + Math.round((b.w - tw) / 2), y + 4, on ? '#ffffff' : '#c9878d');
+      if (on) { g.fillStyle = '#ff4a5a'; for (let r = 0; r < 5; r++) { const w = r < 3 ? r + 1 : 5 - r; g.fillRect(x + 5, y + 5 + r, w, 1); } }
+    }
+    function pos(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s }; }
+    function hit(e) { const p = pos(e); for (let i = 0; i < BT.length; i++) { const b = BT[i]; if (p.x >= b.x && p.x < b.x + b.w + 2 && p.y >= b.y && p.y < b.y + b.h + 2) return i; } return -1; }
+    function go(i) { sfx.click(); if (BT[i].id === 'retry') endRetry(); else endHome(); }
+    cv.addEventListener('pointermove', function(e) { hover = hit(e); if (hover >= 0) sel = hover; cv.style.cursor = hover >= 0 ? 'pointer' : 'default'; });
+    cv.addEventListener('pointerdown', function(e) { press = hit(e); if (press >= 0) { sel = press; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } } });
+    cv.addEventListener('pointerup', function(e) { const h = hit(e), pr = press; press = -1; if (h >= 0 && h === pr) go(h); });
+    cv.addEventListener('pointerleave', function() { hover = -1; });
+    endKeyH = function(e) {                                                          // clavier : flèches / Tab pour choisir, Entrée pour valider
+      const k = e.key; if (!endEl) return;
+      if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'Tab') { sel = (sel + 1) % BT.length; hover = -1; e.preventDefault(); e.stopPropagation(); }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); go(sel); }
+    };
+    addEventListener('keydown', endKeyH, true);
+
+    const t0 = performance.now(); let last = t0, W0 = endEl.clientWidth, H0 = endEl.clientHeight;
     const loop = function(now) {
-      if (!endEl) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; age += dt;
-      if (endEl.clientWidth !== W || endEl.clientHeight !== H) fit();
-      g.clearRect(0, 0, W, H);
-      D.forEach(function(d) {
-        if (age < d.t0) return; d.len = Math.min(d.max, d.len + d.v * dt);
-        const gr = g.createLinearGradient(0, 0, 0, d.len); gr.addColorStop(0, 'rgba(120,0,16,.95)'); gr.addColorStop(1, 'rgba(190,10,40,.85)');
-        g.fillStyle = gr; g.fillRect(d.x - d.w / 2, 0, d.w, d.len); g.beginPath(); g.arc(d.x, d.len, d.w * 0.95, 0, 7); g.fill();
-      });
-      P.forEach(function(q) {
-        q.ph += dt * 1.4;
-        if (q.drop) { q.y += q.v * 2.6 * dt; if (q.y > H + 20) { q.y = -20; q.x = Math.random() * W; } g.fillStyle = 'rgba(190,10,40,' + q.a + ')'; g.beginPath(); g.ellipse(q.x, q.y, q.s * 0.22, q.s * 0.42, 0, 0, 7); g.fill(); }
-        else { q.y -= q.v * dt; if (q.y < -30) { q.y = H + 30; q.x = Math.random() * W; } g.save(); g.translate(q.x + Math.sin(q.ph) * 16, q.y); g.rotate(Math.sin(q.ph * 0.7) * 0.4); g.shadowColor = 'rgba(255,40,100,.8)'; g.shadowBlur = 14; g.fillStyle = 'rgba(255,' + (70 + ((q.s * 7) | 0) % 70) + ',' + (110 + ((q.s * 5) | 0) % 60) + ',' + q.a + ')'; heart(q.s); g.restore(); }
-      });
+      if (!endEl) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (endEl.clientWidth !== W0 || endEl.clientHeight !== H0) { W0 = endEl.clientWidth; H0 = endEl.clientHeight; layout(); }
+      g.drawImage(bgC, 0, 0);
+      P.forEach(function(q) { q.acc += q.v * dt; if (q.acc >= 1) { q.y -= q.acc | 0; q.acc -= q.acc | 0; } if (q.y < -2) { q.y = LH + 2; q.x = (Math.random() * LW) | 0; } g.fillStyle = q.c; g.fillRect(q.x % LW, q.y | 0, q.big ? 2 : 1, q.big ? 2 : 1); });   // braises : petits carrés qui montent d'un pixel à la fois
+      g.fillStyle = PAL[1]; g.fillRect(0, tableY, LW, LH - tableY); g.fillStyle = K.table; g.fillRect(0, tableY, LW, 20); g.fillStyle = K.tableL; g.fillRect(0, tableY, LW, 1); g.fillStyle = '#2a0910'; g.fillRect(0, tableY + 20, LW, 1);
+      const ti = (((now - t0) / 1000) % 2.4), step = Math.floor(ti / 0.2) % 12;
+      drawEs(step, (now % 3600) < 200);
+      g.drawImage(ofs, Math.round(LW / 2) - 20 - 0, tableY - 32);
+      BT.forEach(button);
+      g.fillStyle = '#4a1219'; g.fillRect(4, 4, LW - 8, 1); g.fillRect(4, LH - 5, LW - 8, 1); g.fillRect(4, 4, 1, LH - 8); g.fillRect(LW - 5, 4, 1, LH - 8);   // cadre, avec les coins comme le menu
+      g.fillStyle = '#7a1c26'; g.fillRect(4, 4, 8, 2); g.fillRect(4, 4, 2, 8); g.fillRect(LW - 12, LH - 6, 8, 2); g.fillRect(LW - 6, LH - 12, 2, 8);
+      const f = Math.min(1, (now - t0) / 900), a = 1 - Math.floor(f * 5) / 5; if (a > 0) { g.fillStyle = 'rgba(6,2,3,' + a + ')'; g.fillRect(0, 0, LW, LH); }   // apparition par paliers, pas en fondu lisse
       endRaf = requestAnimationFrame(loop);
     };
     endRaf = requestAnimationFrame(loop);
-    endBeat = setInterval(function() { sfx.beat(1); setTimeout(function() { sfx.beat(0.7); }, 260); }, 1300);   // son cœur bat avec l'écran
+    endBeat = setInterval(function() {                                                 // petits bruits de mastication, calés sur les images (cycle de 2,4 s)
+      setTimeout(function() { tone(520, 320, 0.05, 'sine', 0.1); }, 800);
+      [1000, 1200, 1400, 1600].forEach(function(d) { setTimeout(function() { noise(0.05, 0.08, 1400); tone(240, 160, 0.05, 'sine', 0.08); }, d); });
+    }, 2400);
   }
 
   function openDoor() {
     st.doorOpen = true; st.doorTarget = 1.95; sfx.unlock(); ensureChunks(0, czOf(0), true); startMusic(); hint('', 0.01);
   }
 
-  return {
+  const WORLD = {
     scene: S, fog: 0x000000, isAsile: true, get ready() { return core.ready && !core.failed; },   // dreamcore.js peut attendre world.ready avant d'ouvrir l'asile
      speed: 0.55, noJump: true,
     get frozen() { return es.state === 'windup' && es.t < es.hitAt || st.down > 0 || st.mode === 'end' || st.intro > 0 || !core.ready || core.failed; },
     reset() { resetAll(); },
     // ── sauvegarde : tout ce que tu as fait dans l'asile ──
     getSave() {
-      return { st: Object.assign({}, st, { said: Object.assign({}, st.said) }), es: Object.assign({}, es, { pt: 0 }), song: st.musicOn ? music.currentTime : 0 };
+      const lostEnd = (st.mode === 'end' || st.endShown) && (st.caught || 0) >= CATCH_END;
+      if (lostEnd && checkpoint) {                                                   // vaincue : on sauvegarde l'avant-coup final, sans pistolet
+        let c; try { c = JSON.parse(JSON.stringify(checkpoint)); } catch (e) { c = { st: Object.assign({}, checkpoint.st), es: Object.assign({}, checkpoint.es), song: checkpoint.song, pos: checkpoint.pos }; } Object.assign(c.st, { gun: false, held: false, gunTaken: true, ammo: 0, caught: Math.min(c.st.caught || 0, CATCH_END - 1) }); return c;
+      }
+      const d = { st: Object.assign({}, st, { said: Object.assign({}, st.said) }), es: Object.assign({}, es, { pt: 0 }), song: st.musicOn ? music.currentTime : 0 };
+      if ((st.mode === 'maze' || lostEnd) && lastPos) d.pos = { x: lastPos.x, z: lastPos.z, yaw: lastPos.yaw };
+      if (lostEnd) Object.assign(d.st, { mode: 'maze', gun: false, held: false, gunTaken: true, ammo: 0, caught: CATCH_END - 1, endPose: false, endArgs: null, down: 0, cut: 0 });
+      return d;
     },
     setSave(d) {                                                  // à appeler juste après reset()
       if (!d || !d.st || d.st.v !== 2) return;                    // ancienne sauvegarde (interrupteurs) : on recommence proprement
       Object.assign(st, d.st, { flash: 0, shake: 0, rattleT: 0, nr: -1, musicOn: false, mf: false, placed: true, dip: 0, endArgs: null, endPose: false, endShown: false, ghost: null });
+      if (d.pos) st.restorePos = { x: d.pos.x, z: d.pos.z, yaw: d.pos.yaw };      // on te remet là où tu étais
       st.said = st.said || {}; SLEEP.forEach(function(id) { st.said[id] = true; }); if (st.doorShut) st.said.asylum = true;
       if (d.es) Object.assign(es, d.es, { pt: 0, spd: 0 });
       st.doorA = st.doorTarget; doorPivot.rotation.y = st.doorA;
@@ -1508,7 +1606,7 @@ export function buildAsile(env) {
     click(ray) {
       if (st.intro > 0 || !core.ready || core.failed) return false;
       S.updateMatrixWorld(true); rc.ray.copy(ray);
-      if (st.mode === 'cell' && !st.gun && !st.gunTaken) { rc.far = 3.4; if (rc.intersectObject(gunBox, false).length) { takeGun(); return true; } }   // le revolver au mur
+      if (st.mode === 'cell' && !st.gun && !st.gunTaken) { rc.far = 6; if (rc.intersectObject(gunBox, false).length) { takeGun(); return true; } }   // le revolver au mur
       if (st.mode === 'cell' && !st.doorOpen) {
         rc.far = 3.2;
         
@@ -1536,6 +1634,11 @@ export function buildAsile(env) {
     },
     update(dt, p, cp) {
       lastFrame = performance.now(); dripTime.value += dt;
+      if (st.restorePos) { p.x = st.restorePos.x; p.z = st.restorePos.z; if (st.restorePos.yaw !== undefined) p.yaw = st.restorePos.yaw; p.pitch = 0.02; st.restorePos = null; }
+      if (st.mode === 'maze' && st.down <= 0 && (st.caught || 0) < CATCH_END && st.intro <= 0) {      // point de reprise : toutes les 1,2 s, tant qu'elle ne t'a pas vaincu
+        lastPos = { x: p.x, z: p.z, yaw: p.yaw };
+        cpT -= dt; if (cpT <= 0) { cpT = 1.2; try { checkpoint = WORLD.getSave(); checkpoint.pos = { x: p.x, z: p.z, yaw: p.yaw }; } catch (e) { /* tant pis */ } }
+      }
       core.update(dt);
       if (core.failed || !core.ready) {                                              // pas d'Es, pas de jeu : rien ne démarre tant que son modèle n'est pas là
         gateEl.style.display = 'flex';                                              // écran noir, AUCUN texte ; si le chargement échoue, voir la console
@@ -1603,7 +1706,9 @@ export function buildAsile(env) {
         if (vis && gk > 0.25 && Math.random() < 0.05 + gk * 0.12) core.group.position.x += (Math.random() - 0.5) * 0.35 * gk;   // elle saccade comme une vidéo corrompue (une image)
         if (vis && gk > 0.35 && Math.random() < 0.012 * gk) { core.group.visible = false; if (!(st.glCd > 0)) { noise(0.06, 0.4, 6000); st.glCd = 1.5; } }   // elle clignote : absente une image, puis de nouveau là, plus près
         if (st.glCd > 0) st.glCd -= dt;
-        if (act && es.state === 'chase' && es.vis > 0.5 && dd < 20) { st.aiT = (st.aiT || 0) - dt; if (st.aiT <= 0) { st.aiT = 0.07; try { core.afterimage(0.45); } catch (e) { /* rien */ } } }   // sa course laisse des fantômes rouges derrière elle
+        if (st.dashFlick > 0) { core.group.visible = false; st.dashFlick--; }                                   // elle disparaît 2 images quand elle saute
+        if (act && es.frenzy > 0 && es.vis > 0.5 && (es.state === 'chase' || es.state === 'taunt')) { core.group.position.x += (Math.random() - 0.5) * 0.2; core.group.position.z += (Math.random() - 0.5) * 0.2; if (Math.random() < 0.08) core.group.visible = false; }   // frénésie : elle tremble, convulse, clignote
+        if (act && es.state === 'chase' && es.vis > 0.5 && dd < 20) { st.aiT = (st.aiT || 0) - dt; if (st.aiT <= 0) { st.aiT = es.frenzy > 0 ? 0.035 : 0.07; try { core.afterimage(0.45); } catch (e) { /* rien */ } } }   // sa course laisse des fantômes rouges derrière elle
         if (act && es.near > 0.4) { st.brT = (st.brT || 0) - dt; if (st.brT <= 0) { st.brT = 2.4 + Math.random() * 2; sfx.breath(es.near); } }   // sa respiration, juste derrière toi
         if (act && !vis && es.state === 'search') { st.dgT = (st.dgT === undefined ? 5 : st.dgT) - dt; if (st.dgT <= 0) { st.dgT = 6 + Math.random() * 6; sfx.drag(); } }   // une lame racle un mur dans le noir
       })();
@@ -1630,4 +1735,5 @@ export function buildAsile(env) {
       return { exit: exit, white: white };
     }
   };
+  return WORLD;
 }

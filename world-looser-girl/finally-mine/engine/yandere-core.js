@@ -32,14 +32,14 @@ const ANIMS = {
   getUpFast: ['Getting Up.fbx'],            // même fichier, joué vite
   getUpSlow: ['Getting Up.fbx'],            // même fichier, joué lentement
   // ── Es est TOUCHÉE (revolver) : la réaction dépend d'où la balle l'atteint. Le 1er fichier trouvé est utilisé : mets par ex. 'Head Hit.fbx' dans avatars/Es/ pour avoir une vraie animation de coup à la tête ──
-  hitHead: ['Head Hit.fbx', 'Falling Down.fbx'],     // tête : chute lourde, lente, elle reste au sol longtemps
-  hitBody: ['Stagger.fbx', 'Falling Down.fbx'],      // torse : elle est repoussée et tombe d'un coup sec
-  hitLeg: ['Leg Hit.fbx', 'Falling Down.fbx'],       // jambes : ses genoux lâchent, chute rapide (puis elle boite)
+  hitHead: ['Falling Down.fbx'],     // tête : chute lourde, lente, elle reste au sol longtemps
+  hitBody: ['Falling Down.fbx'],      // torse : elle est repoussée et tombe d'un coup sec
+  hitLeg: ['Falling Down.fbx'],       // jambes : ses genoux lâchent, chute rapide (puis elle boite)
   getUpMid: ['Getting Up.fbx'],             // se relever à vitesse moyenne (torse)
   laugh: ['Laughing.fbx']                   // elle rit (en boucle tant que le jeu la demande)
 };
 // Vitesse de lecture fixe de certaines animations (1 = normale). Permet de tirer 2 variantes d'un seul FBX.
-const VITESSE_FIXE = { knocked: 0.8, getUpFast: 1.5, getUpSlow: 0.8, hitHead: 0.65, hitBody: 1.05, hitLeg: 1.6, getUpMid: 1.1 };
+const VITESSE_FIXE = { knocked: 1.2, getUpFast: 2.4, getUpSlow: 1.8, hitHead: 1.1, hitBody: 1.5, hitLeg: 1.9, getUpMid: 2.1 };   // elle tombe et se relève VITE : plus de cible facile
 const IDLE_PROC = true;                    // true = l'attente (idle) est fabriquée par le code. false = utilise l'animation contenue dans Es.fbx (si elle existe)
 const ONCE = ['stabLeft', 'stabRight', 'fall', 'knocked', 'turnLeft', 'turnRight', 'getUpFast', 'getUpSlow', 'hitHead', 'hitBody', 'hitLeg', 'getUpMid'];   // jouées une seule fois (puis figées sur la dernière image)
 // Couteau : tenu dans la main qui attaque. Si c'est la mauvaise main, inverse 'lefthand' et 'righthand' ici.
@@ -143,7 +143,7 @@ export function createYandere(scene, opts) {
     });
   }
   const sonsCri = [];
-  if (VOIX_MP3 && typeof Audio !== 'undefined') CRIS.forEach(function(id) { const a = new Audio(); a.preload = 'auto'; a.addEventListener('error', function() { a.__bad = true; }); a.src = base + encodeURIComponent(id + EXT); sonsCri.push(a); });   // pas d'avertissement s'ils manquent
+  // cris : uniquement synthétisés par le navigateur (aucun scream*.mp3 demandé)
   const fichier = id => { const a = sons[id]; return (a && !a.__bad) ? a : null; };   // (même si le fichier charge encore : play() démarre dès qu'il est prêt)
   const isPlaying = () => !!(courant && !courant.paused && !courant.ended);   // vrai tant qu'une réplique (ou un rire) est en cours
   function voiceLen(id) { const a = fichier(id); if (a && isFinite(a.duration) && a.duration > 0) return a.duration; return 1.3 + (LINES[id] || '').length * 0.075; }
@@ -486,18 +486,42 @@ export function createYandere(scene, opts) {
     const n = new THREE.Vector3(x - C.x, zone === 'head' ? y - C.y : 0, z - C.z); if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();   // direction « vers le tireur » = là où la balle est entrée
     const up = Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), t1 = new THREE.Vector3().crossVectors(n, up).normalize(), t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
     const nb = zone === 'head' ? 6 : 4;
-    for (let k = 0; k < nb; k++) {                // une grosse tache au point d'impact + des taches autour, toutes à plat SUR la peau
-      const j = k === 0 ? 0 : 0.45 + Math.random() * 0.5, a = Math.random() * 6.28;
-      const nn = n.clone().addScaledVector(t1, Math.cos(a) * j * 0.55).addScaledVector(t2, Math.sin(a) * j * 0.55).normalize();
-      const P = C.clone().addScaledVector(nn, R * 1.04);
+    // ── les taches sont posées sur la VRAIE surface du maillage (lancer de rayon), courbées comme elle, et collées à l'os le plus proche ──
+    const meshes = []; group.traverse(function(o) { if (o.isSkinnedMesh && o.visible) meshes.push(o); });
+    const RC = new THREE.Raycaster(), hitP = new THREE.Vector3(x, y, z), dirB = dir ? dir.clone().normalize() : n.clone().negate();
+    function surf(from, d, maxD) {
+      if (!meshes.length) return null;
+      let h = null;
+      try { RC.set(from, d); RC.near = 0; RC.far = maxD; const r = RC.intersectObjects(meshes, false); h = r.length ? r[0] : null; } catch (e) { h = null; }
+      if (!h) return null;
+      const nm = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize() : d.clone().negate();
+      if (nm.dot(d) > 0) nm.negate();
+      return { p: h.point.clone(), n: nm };
+    }
+    let base = surf(hitP.clone().addScaledVector(dirB, -0.35), dirB, 0.9);
+    if (base && base.p.distanceTo(hitP) > 0.3) base = null;                                   // (trop loin d'où la balle a touché : on ne s'y fie pas)
+    if (!base) { base = surf(C.clone().addScaledVector(n, 0.5), n.clone().negate(), 0.9); if (base && base.p.distanceTo(hitP) > 0.4) base = null; }   // la balle est passée à côté du corps : on vise le centre de la partie touchée
+    const P = base ? base.p : C.clone().addScaledVector(n, R * 1.04), N = base ? base.n : n.clone();
+    let best = os, bd = 1e9; const tmpB = new THREE.Vector3();
+    for (let i = 0; i < liste.length; i++) { const ob = osModele.get(liste[i]); if (!ob) continue; ob.getWorldPosition(tmpB); const dd = tmpB.distanceTo(P); if (dd < bd) { bd = dd; best = ob; } }
+    const T1 = new THREE.Vector3().crossVectors(N, Math.abs(N.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), T2 = new THREE.Vector3().crossVectors(N, T1).normalize();
+    for (let k = 0; k < nb; k++) {                // une tache au point d'impact + des petites autour, toutes plaquées SUR la peau
+      const j = k === 0 ? 0 : 0.35 + Math.random() * 0.6, a = Math.random() * 6.28;
+      let Pk = P.clone().addScaledVector(T1, Math.cos(a) * j * R * 0.9).addScaledVector(T2, Math.sin(a) * j * R * 0.9), Nk = N.clone();
+      const s2 = surf(Pk.clone().addScaledVector(N, 0.25), N.clone().negate(), 0.5);
+      if (s2 && s2.p.distanceTo(Pk) < 0.2) { Pk = s2.p; Nk = s2.n; }
+      Pk.addScaledVector(Nk, 0.004);
       const m = new THREE.MeshBasicMaterial({ map: TEX_SANG[(Math.random() * TEX_SANG.length) | 0], transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       m.color.setScalar(0.85);
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m), r = k === 0 ? (zone === 'head' ? 0.26 : 0.3) : 0.1 + Math.random() * 0.11;
-      pl.scale.set(r, r, 1); pl.renderOrder = 6; pl.position.copy(P); scene.add(pl); pl.lookAt(P.clone().add(nn)); pl.rotateZ((Math.random() - 0.5) * 1.2);
-      pl.updateMatrixWorld(true); os.attach(pl); sang.push(pl);   // attach : garde la position dans le monde, puis suit l'os (elle tombe, la tache la suit)
+      const r = k === 0 ? (zone === 'head' ? 0.15 : 0.2) : 0.06 + Math.random() * 0.07, geo = new THREE.PlaneGeometry(1, 1, 6, 6), pa = geo.attributes.position;
+      for (let v = 0; v < pa.count; v++) { const d = Math.min(Math.hypot(pa.getX(v), pa.getY(v)) * r, R * 0.92); pa.setZ(v, -(R - Math.sqrt(R * R - d * d)) / r); }   // les bords s'incurvent comme la peau : rien ne dépasse dans le vide
+      pa.needsUpdate = true;
+      const pl = new THREE.Mesh(geo, m);
+      pl.scale.set(r, r, 1); pl.renderOrder = 6; pl.position.copy(Pk); scene.add(pl); pl.lookAt(Pk.clone().add(Nk)); pl.rotateZ((Math.random() - 0.5) * 1.2);
+      pl.updateMatrixWorld(true); best.attach(pl); sang.push(pl);   // attach : garde la position dans le monde, puis suit l'os (elle tombe, la tache la suit)
     }
     const d = dir ? dir.clone().normalize() : n.clone().negate();   // éclaboussures : un jet part derrière elle, quelques gouttes reviennent vers toi
-    const P0 = C.clone().addScaledVector(n, R);
+    const P0 = P.clone().addScaledVector(N, 0.02);
     for (let k = 0; k < 16; k++) {
       const m = new THREE.SpriteMaterial({ map: TEX_SANG[(Math.random() * TEX_SANG.length) | 0], transparent: true, depthWrite: false, fog: false }); m.color.setScalar(0.9);
       const sp = new THREE.Sprite(m), r = 0.04 + Math.random() * 0.07; sp.scale.set(r, r, 1); sp.renderOrder = 7; sp.position.copy(P0);
@@ -505,7 +529,7 @@ export function createYandere(scene, opts) {
       scene.add(sp); GOUTTES.push({ sp: sp, life: 0.5 + Math.random() * 0.6, v: new THREE.Vector3(d.x * back * sp1 + (Math.random() - 0.5) * 2, d.y * back * sp1 + Math.random() * 2, d.z * back * sp1 + (Math.random() - 0.5) * 2) });
     }
     if (!sangRaf) { sangT0 = performance.now(); sangRaf = requestAnimationFrame(tickGouttes); }
-    while (sang.length > 60) { const o = sang.shift(); if (o.parent) o.parent.remove(o); o.material.dispose(); }
+    while (sang.length > 60) { const o = sang.shift(); if (o.parent) o.parent.remove(o); o.material.dispose(); if (o.geometry) o.geometry.dispose(); }
   }
   function effacerSang() { while (sang.length) { const o = sang.pop(); if (o.parent) o.parent.remove(o); o.material.dispose(); } while (GOUTTES.length) { const q = GOUTTES.pop(); if (q.sp.parent) q.sp.parent.remove(q.sp); q.sp.material.dispose(); } }
 
