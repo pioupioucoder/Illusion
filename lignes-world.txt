@@ -1,0 +1,15 @@
+5:<!-- Monde Dreamcore (?world=dreamcore.js) : son propre loader + les réglages du jeu (volume, muet). Les autres mondes gardent loader.js. -->
+6:<script>document.write('<script src="' + (/[?&]world=dreamcore\.js(&|$)/.test(location.search) ? 'world-dreamcore/loader-dreamcore.js' : 'loader.js') + '"><\/script>');</script>
+8:<script>if (/[?&]world=dreamcore\.js(&|$)/.test(location.search)) document.write('<script src="audio-manager.js"><\/script>');</script>
+479:      // Lueur de la ville reflechie par les nuages de neige
+598:      // Zones sans neige (interieur d'une piece)
+693:    // Pas de neige a l'interieur de cette boite (ex. une chambre)
+705:    // Altitude du sol sous le joueur : la neige tombe toujours au-dessus du sol
+711:    // Dessine la neige autour d'une autre caméra (fenêtre, porte vitrée...).
+834:const WORLD_FILES = {
+835:  'dreamcore.js': 'world-dreamcore/places/dreamcore-world.js',   // le Dreamcore tout seul (menu WORLD)
+847:const worldPath = WORLD_FILES[worldFile] || worldFile;
+979: window.IllusionSnow = snow;   // les lieux (store.js...) s'en servent pour couper la neige à l'intérieur
+1328:    if (home && window.IllusionDreamcore) window.IllusionDreamcore.leave();
+1330:    // maison : devant la porte, dehors, face à elle (même depuis le Dreamcore)
+1781:  // pendant un dreamcore, le joueur resté dessous ne bouge pas

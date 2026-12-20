@@ -1,10 +1,10 @@
-// loader-dreamcore.js – ILLUSION : le loader du DREAMCORE, à lui tout seul.
+// world-dreamcore/loader-dreamcore.js – ILLUSION : le loader du DREAMCORE, à lui tout seul.
 //
-// Même écran de chargement que loader.js (gris, pixel, disquette), mais il ne charge QUE ce dont places/dreamcore.js a besoin :
-//   - places/dreamcore.js
-//   - places/dreamcore-world.js       (le monde : branche le rêve sur la scène, fait parler le guide)
+// Même écran de chargement que loader.js (gris, pixel, disquette), mais il ne charge QUE ce dont world-dreamcore/places/dreamcore.js a besoin :
+//   - world-dreamcore/places/dreamcore.js
+//   - world-dreamcore/places/dreamcore-world.js       (le monde : branche le rêve sur la scène, fait parler le guide)
 //   - les 5 musiques du Dreamcore     (audio/)
-// AUCUN avatar (ni Es, ni Robin, ni Evelyn, ni BurnedToast), aucune vidéo, aucune voix (voix/, piper), aucune image du grimoire.
+// AUCUN avatar (ni Es, ni Robin, ni Evelyn, ni BurnedToast), aucune vidéo, aucune voix (world-neige/voix/, piper), aucune image du grimoire.
 // Pas besoin de ?realm=dreamcore dans l'adresse : ce loader est TOUJOURS en mode Dreamcore.
 // world_base.html le choisit tout seul quand l'adresse contient ?world=dreamcore.js (à la place de loader.js, jamais les deux).
 //
@@ -57,7 +57,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             /(^|\/)audio\/.*(violet ?diamond|army ?dreamers|metal ?remix|rosa ?pastel|cigarette ?duet)/i
         ],
         avatars: [],
-        blocked: /(^|\/)voix\/|piper|(^|\/)avatars?\//i
+        blocked: /(^|\/)world-neige\/voix\/|piper|(^|\/)avatars?\//i
     };
 
     const LIST_PHP = 'assets.php';
@@ -93,7 +93,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         return SKIP.test(p) || avatarOff(p) || (SKIP_VIDEOS && VIDEOS.test(p));
     };
 
-    const ROOT = new URL('./', (document.currentScript && document.currentScript.src) || location.href).href;
+    const ROOT = new URL((document.currentScript && document.currentScript.src) ? '../' : './', (document.currentScript && document.currentScript.src) || location.href).href;   // le loader est dans world-dreamcore/ : ROOT = racine du site (dossier parent)
     const ROOT_PATH = new URL(ROOT).pathname;
 
     // ─── API pour le jeu : window.BTLoad ────────────────────────────

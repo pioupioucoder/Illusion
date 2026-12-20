@@ -8,7 +8,7 @@ export const HOUSE_WINDOWS = [
 ];
 const HW = function (id) { return HOUSE_WINDOWS.filter(function (w) { return w.id === id; })[0]; };
 const zToRowV = function (z) { return -z - 9.75; };   // rangees cuisine / dreamcore : coordonnee v = -z - 9,75 (cuisine z -9,75 -> v 0 ; dreamcore z -3,17 -> v -6,58)
-import './dreamcore.js';   // le dreamcore (ex dreambedroom.js, fusionné dans dreamcore.js)
+import '../world-dreamcore/places/dreamcore.js';   // le dreamcore (ex dreambedroom.js, fusionné dans dreamcore.js)
 import { createJournal } from '../objects/journal.js';
 import * as THREE from 'three';
 import { buildPhone } from '../objects/phone.js';
@@ -8516,7 +8516,7 @@ export function buildOutside(scene, physics, opts) {
     const interactive = !!(cam && cvs);
     let doorOpen = !interactive;                 // sans camera : porte ouverte, comme avant
     let doorAnimating = false;
-    let doorLocked = !!opts.locked;              // verrouillee : un clic dessus ne fait rien (juste un bruit sourd) ; le chat la deverrouille (voir engine/guardian-cat.js)
+    let doorLocked = !!opts.locked;              // verrouillee : un clic dessus ne fait rien (juste un bruit sourd) ; le chat la deverrouille (voir world-dreamcore/engine/guardian-cat.js)
     let knockCb = null;                          // rappel : coup sur la porte verrouillee
     hinge.rotation.y = doorOpen ? OPEN_ANG : 0;
     if (physics) {

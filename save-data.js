@@ -7,6 +7,7 @@
 //
 // Une nouvelle donnée à sauvegarder ? Ajoute-la dans KEYS : export, import, reset et synchro la prennent en compte.
 //
+// NEIGE (Snow house) : pareil avec le préfixe « neige. » (neige.save, neige.accueil, neige.evelyn, neige.choices, neige.evelynpos, neige.lights, neige.doors...).
 // RÈGLE : chaque monde a SES clés, avec le nom du monde devant. Pour le Dreamcore, TOUTES les clés commencent par « dreamcore. »
 // (dreamcore.save, dreamcore.last, dreamcore.cat, dreamcore.choices). Les réglages (volume, muet) sont communs à tous les mondes.
 
@@ -17,6 +18,7 @@
     const KEYS = {
         save:      'lmtd_save_v3',
         catMind:   'bt_cat_memory',      // mémoire et personnalité du chat (engine/cat-mind.js)
+        lang:      'neige.lang',         // langue choisie au tout début (fr / en) : RESET DATA l'efface, le loader redemande alors EN ou FR (voix Piper seulement en français)
         volume:    'lmtd_volume',
         muted:     'lmtd_muted',
         chapters:  'lmtd_chapters_v1',
@@ -29,17 +31,31 @@
         housePos:  'bt_house_pos',        // où tu étais dans la maison d'Evelyn quand tu as quitté le jeu (therapist-house.js)
         houseDoors: 'bt_house_doors',     // portes, placard et tiroir de la maison d'Evelyn : { id: 1 = ouvert, 0 = fermé } (evelyn-house.js)
         evelynPos:  'bt_evelyn_pos',      // où Evelyn s'est arrêtée dans sa maison (elle reprend là, aucun point de départ imposé) (evelyn-house.js)
-        evelynNeige: 'bt_evelyn_neige',   // où en est l'accueil d'Evelyn dans la neige : swing (balançoire) / accepted / done (places/neige.js)
+        // ── SNOW HOUSE (la neige) : TOUTES les clés commencent par « neige. » (code : world-neige/) ──
+        neigeSave:    'neige.save',       // NEIGE : où tu es (lieu + position + regard) quand tu quittes le jeu
+        neigeAccueil: 'neige.accueil',    // NEIGE : où en est l'accueil d'Evelyn : swing (balançoire) / accepted / done (remplace bt_evelyn_neige)
+        neigeEvelyn:  'neige.evelyn',     // NEIGE : Evelyn (ce qu'elle sait de toi, ses humeurs, ses phrases déjà dites)
+        neigeChoices: 'neige.choices',    // NEIGE : tes choix (portes ouvertes, réponses données, ce que tu as fait)
+        neigeEvelynPos: 'neige.evelynpos', // NEIGE : où Evelyn s'est arrêtée dans sa maison (neige.js)
+        neigeFree:    'neige.free',       // NEIGE : tu as déjà pris la balançoire (plus de quête ni de limite)
+        neigeGun:     'neige.gun',        // NEIGE : le pistolet a été pris
+        neigeLights:  'neige.lights',     // NEIGE : interrupteurs de la maison { pièce: allumée ? }
+        neigeDoors:   'neige.doors',      // NEIGE : portes, placard et tiroir { id: 1 = ouvert, 0 = fermé }
+        neigeDaylog:  'neige.daylog',     // NEIGE : le journal de la journée d'Evelyn
+        neigePageDue: 'neige.pagedue',    // NEIGE : page du carnet à écrire
+        neigeLastPage:'neige.lastpage',   // NEIGE : dernière page écrite
+        neigePageRepair: 'neige.pagerepair', // NEIGE : réparation du carnet déjà faite
+        neigeLastLines: 'neige.lastlines',// NEIGE : dernières répliques d'Evelyn (pour ne pas les répéter)
         evelyn:    'bt_evelyn_memory',    // mémoire d'Evelyn (séances : therapist-memory.js + « mind » : avatar-mind.js)
         tv:        'bt_tv_state',         // la télé de la chambre (tv.js) : { isOn, volume, disk } = allumée ? + dernière disquette
         computer:  'bt_computer_state',   // l'ordinateur (computer.js) : compte YouTube, chaînes, dernière vidéo vue, activités récentes
         phones:    'bt_phones_v1',        // les téléphones (engine/phones.js) : contacts de chaque téléphone + journal d'appels
         messages:  'bt_society_msgs_v1',  // les SMS entre tous les personnages (engine/phones.js)
         blocks:    'bt_blocks_v1',        // qui a bloqué qui (engine/society.js)
-        dreamcore: 'dreamcore.save',       // DREAMCORE : où tu es exactement (dernier lieu + position + regard) : places/dreamcore.js
-        dreamLast: 'dreamcore.last',       // DREAMCORE : le dernier rêve visité (places/dreamcore.js)
-        dreamcoreCat: 'dreamcore.cat',     // DREAMCORE : le chat gardien (visites, phrases déjà dites) : engine/guardian-cat.js
-        dreamcoreChoices: 'dreamcore.choices', // DREAMCORE : tes choix (lieux découverts, portes ouvertes, ce que tu as fait) : places/dreamcore.js
+        dreamcore: 'dreamcore.save',       // DREAMCORE : où tu es exactement (dernier lieu + position + regard) : world-dreamcore/places/dreamcore.js
+        dreamLast: 'dreamcore.last',       // DREAMCORE : le dernier rêve visité (world-dreamcore/places/dreamcore.js)
+        dreamcoreCat: 'dreamcore.cat',     // DREAMCORE : le chat gardien (visites, phrases déjà dites) : world-dreamcore/engine/guardian-cat.js
+        dreamcoreChoices: 'dreamcore.choices', // DREAMCORE : tes choix (lieux découverts, portes ouvertes, ce que tu as fait) : world-dreamcore/places/dreamcore.js
         society:   'bt_society_v1'        // où SONT les personnages (Evelyn, Oliver...), ce qu'ils connaissent, leurs contacts : engine/world-registry.js. Evelyn reprend là où elle était.
     };
 
@@ -67,6 +83,12 @@
     // Vérifications minimales pour ne jamais écrire un contenu cassé
     const VALID = {
         player: function (o) { return !!(o && typeof o === 'object' && o.worlds); },
+        neigeSave:    function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        neigeEvelyn:  function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        neigeChoices: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        neigeEvelynPos: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        neigeLights:  function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        neigeDoors:   function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcore:        function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcoreCat:     function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcoreChoices: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
@@ -89,7 +111,7 @@
     proto.setItem = function (k, v) {
         const result = origSet.call(this, k, v);
         const field = this === localStorage ? FIELD_OF[k] : undefined;
-        if (field && field !== 'player' && field !== 'dreamcore' && field !== 'dreamLast') scheduleSync();
+        if (field && field !== 'player' && field !== 'dreamcore' && field !== 'dreamLast' && field !== 'neigeSave' && field !== 'neigeEvelynPos') scheduleSync();
         return result;
     };
 
@@ -117,6 +139,7 @@
             return !!(v && typeof v === 'object' && Object.keys(v).length);
         };
         if (d.save || d.player) return true;
+        if (d.neigeSave || d.neigeChoices || d.neigeAccueil || d.neigeEvelyn) return true;      // une partie de la neige compte aussi comme une progression
         if (d.dreamcore || d.dreamcoreChoices) return true;     // une partie de Dreamcore compte comme une progression (cloud, export, reset)
         const ev = parse(d.evelyn);
         if (ev && ev.sessions > 0) return true;          // Evelyn a déjà reçu le joueur
@@ -151,6 +174,19 @@
             rawRemove('bt_active_profile');
             rawSet('bt_single_save', '1');
         } catch (e) { console.warn('save-data: reprise de l\'ancienne sauvegarde impossible', e); }
+    })();
+
+    // ─── Neige : les anciennes clés bt_* deviennent neige.* (une seule fois ; les anciennes restent, rien n'est perdu) ───
+    (function migrateNeige() {
+        const OLD = { neigeSave: 'bt_house_pos', neigeAccueil: 'bt_evelyn_neige', neigeEvelynPos: 'bt_evelyn_pos', neigeFree: 'bt_evelyn_free', neigeGun: 'bt_evelyn_gun',
+            neigeLights: 'bt_house_lights', neigeDoors: 'bt_house_doors', neigeDaylog: 'bt_evelyn_daylog', neigePageDue: 'bt_evelyn_page_due',
+            neigeLastPage: 'bt_evelyn_lastpage', neigePageRepair: 'bt_evelyn_page_repair', neigeLastLines: 'bt_evelyn_lastlines' };
+        try {
+            Object.keys(OLD).forEach(function (f) {
+                const old = rawGet(OLD[f]);
+                if (old && !rawGet(KEYS[f])) rawSet(KEYS[f], old);
+            });
+        } catch (e) { console.warn('save-data: reprise des anciennes clés de la neige impossible', e); }
     })();
 
     // ─── Export / import ────────────────────────────────────────────

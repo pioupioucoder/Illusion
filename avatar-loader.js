@@ -4,19 +4,19 @@
 // on replaque simplement tes PNG dessus.
 //
 // Dossier conseillé (à copier dans ton jeu) :
-//   avatars/evelyn/evelyn.fbx            <- Mixamo « With Skin » (le personnage)
-//   avatars/evelyn/texture_diffuse.png   <- les textures de Hyper3D
-//   avatars/evelyn/texture_normal.png
-//   avatars/evelyn/texture_roughness.png
-//   avatars/evelyn/texture_metallic.png
-//   avatars/evelyn/idle.fbx, walk.fbx, run.fbx   <- Mixamo « Without Skin » (légers). Pour walk et run : coche « In Place »
+//   world-neige/avatars/evelyn/evelyn.fbx            <- Mixamo « With Skin » (le personnage)
+//   world-neige/avatars/evelyn/texture_diffuse.png   <- les textures de Hyper3D
+//   world-neige/avatars/evelyn/texture_normal.png
+//   world-neige/avatars/evelyn/texture_roughness.png
+//   world-neige/avatars/evelyn/texture_metallic.png
+//   world-neige/avatars/evelyn/idle.fbx, walk.fbx, run.fbx   <- Mixamo « Without Skin » (légers). Pour walk et run : coche « In Place »
 //
 // Utilisation :
 //   const ev = await loadMixamoAvatar({
-//       model: 'avatars/evelyn/evelyn.fbx',
-//       textures: { map: 'avatars/evelyn/texture_diffuse.png', normalMap: '...texture_normal.png',
+//       model: 'world-neige/avatars/evelyn/evelyn.fbx',
+//       textures: { map: 'world-neige/avatars/evelyn/texture_diffuse.png', normalMap: '...texture_normal.png',
 //                   roughnessMap: '...texture_roughness.png', metalnessMap: '...texture_metallic.png' },
-//       animations: { idle: 'avatars/evelyn/idle.fbx', walk: 'avatars/evelyn/walk.fbx', run: 'avatars/evelyn/run.fbx' }
+//       animations: { idle: 'world-neige/avatars/evelyn/idle.fbx', walk: 'world-neige/avatars/evelyn/walk.fbx', run: 'world-neige/avatars/evelyn/run.fbx' }
 //   });
 //   // (si le FBX du personnage contient déjà l'animation « sitting » : ajoute  modelAnimation: 'sit'  et fais ev.play('sit'))
 //   scene.add(ev.root);          // ev.root = le groupe à positionner (ev.root.position.set(x, y, z))

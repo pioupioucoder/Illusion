@@ -43,11 +43,11 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         dreamcore: {
             files: [
                 /(^|\/)places\/dreamcore\.js$/i,
-                /(^|\/)images\/dreamcore\//i,
+                /(^|\/)world-dreamcore\/images\/dreamcore\//i,
                 /(^|\/)audio\/.*(violet ?diamond|army ?dreamers|metal ?remix|rosa ?pastel|cigarette ?duet)/i
             ],
             avatars: [],
-            blocked: /(^|\/)voix\/|piper/i
+            blocked: /(^|\/)world-neige\/voix\/|piper/i
         }
     };
     const REALM = (/[?&]realm=([\w-]+)/.exec(location.search) || [])[1] || '';

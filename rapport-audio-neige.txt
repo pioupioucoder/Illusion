@@ -1,0 +1,51 @@
+=== AUDIO DE LA NEIGE ===
+  0 son(s) deplace(s).
+
+=== CHEMINS CORRIGES ===
+  rien a corriger.
+
+=== CLES DE SAUVEGARDE ===
+  world-neige/places/neige.js : bt_evelyn_neige -> neige.accueil
+  bt_evelyn_journal NON renomme : aussi utilise par computer.js, journal.js (autre monde).
+  Cles encore SANS prefixe neige. dans les scripts de la neige (envoie-moi ce rapport) :
+    bt_brainlog_v1   [evelyn-core.js]
+    bt_cloud_id   [evelyn-core.js]
+    bt_cloud_mark   [evelyn-core.js]
+    bt_cloud_seen   [evelyn-core.js]
+    bt_evelyn_clean2   [evelyn-core.js]
+    bt_evelyn_daylog   [neige.js]
+    bt_evelyn_done   [evelyn-core.js]
+    bt_evelyn_free   [neige.js]
+    bt_evelyn_gun   [neige.js]
+    bt_evelyn_hist   [evelyn-core.js]
+    bt_evelyn_journal   [neige.js]
+    bt_evelyn_lastlines   [neige.js]
+    bt_evelyn_lastpage   [neige.js]
+    bt_evelyn_lifereview   [evelyn-core.js]
+    bt_evelyn_memory   [neige.js]
+    bt_evelyn_memory_avant   [evelyn-core.js]
+    bt_evelyn_memory_avant2   [evelyn-core.js]
+    bt_evelyn_mreflect   [evelyn-core.js]
+    bt_evelyn_nettoyee   [evelyn-core.js]
+    bt_evelyn_page_due   [neige.js]
+    bt_evelyn_page_repair   [neige.js]
+    bt_evelyn_pos   [neige.js]
+    bt_evelyn_purged_v2_   [evelyn-core.js]
+    bt_evelyn_todo   [evelyn-core.js]
+    bt_fr   [piper-voice.js]
+    bt_house_doors   [neige.js]
+    bt_house_lights   [neige.js]
+    bt_house_pos   [neige.js]
+    bt_lang   [piper-voice.js]
+    bt_mind_v1   [evelyn-core.js]
+    bt_monavatar_memory   [evelyn-core.js]
+    bt_sync_on   [piper-voice.js]
+    lmtd_muted   [neige.js]
+    lmtd_volume   [neige.js]
+
+=== REGLAGES (volume, muet) ===
+  world_base.html : audio-manager.js est maintenant charge aussi dans la neige.
+  Le loader de la neige applique aussi lui-meme le volume / muet (lmtd_volume, lmtd_muted) a chaque son.
+
+=== CHEMINS AUDIO CONSTRUITS PAR MORCEAUX (a verifier) ===
+  aucune.

@@ -1,7 +1,7 @@
 // ==========================================================================
-// engine/guardian-cat.js : LE CHAT GARDIEN (cerveau + corps dans un seul fichier)
+// world-dreamcore/engine/guardian-cat.js : LE CHAT GARDIEN (cerveau + corps dans un seul fichier)
 // ==========================================================================
-// MODE DREAMCORE : ce chat n'existe plus que dans le monde Dreamcore (places/dreamcore-world.js le crée).
+// MODE DREAMCORE : ce chat n'existe plus que dans le monde Dreamcore (world-dreamcore/places/dreamcore-world.js le crée).
 // Sans maison (ctx.outside / ctx.floor6 absents) il ne touche ni à la porte, ni à la salle de bain, ni à la chambre :
 // toutes ses animations et actions de la maison restent dans ce fichier, mais ne servent plus. Sa mémoire est rangée sous « dreamcore.cat ».
 // 100 % hors ligne : pas de Worker, pas d'IA, pas de champ de saisie.

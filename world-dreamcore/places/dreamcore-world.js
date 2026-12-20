@@ -1,5 +1,5 @@
-// places/dreamcore-world.js : le monde « Dreamcore » tout seul, lancé par world_base.html?world=dreamcore.js
-// Plus de maison : ce fichier crée le CHAT GARDIEN (engine/guardian-cat.js, en mode Dreamcore) et lui donne le Dreamcore.
+// world-dreamcore/places/dreamcore-world.js : le monde « Dreamcore » tout seul, lancé par world_base.html?world=dreamcore.js
+// Plus de maison : ce fichier crée le CHAT GARDIEN (world-dreamcore/engine/guardian-cat.js, en mode Dreamcore) et lui donne le Dreamcore.
 // Le chat parle au-dessus de sa tête, guide le joueur, et range sa mémoire sous « dreamcore.cat ».
 // (home.js n'est PAS chargé dans ce monde)
 import { createGuardianCat } from '../engine/guardian-cat.js';

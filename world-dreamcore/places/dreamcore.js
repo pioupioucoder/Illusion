@@ -1,4 +1,4 @@
-// places/dreamcore.js : trappe -> courte chute -> la pièce aux yeux et aux nuages -> fenêtre de ciel -> la colline -> porte noire -> parc -> galerie -> couloir vert -> métro envahi de feuilles -> chambre du rêve (dreambedroom.js, un dreamcore de plus : plus de « Wake up »).
+// world-dreamcore/places/dreamcore.js : trappe -> courte chute -> la pièce aux yeux et aux nuages -> fenêtre de ciel -> la colline -> porte noire -> parc -> galerie -> couloir vert -> métro envahi de feuilles -> chambre du rêve (dreambedroom.js, un dreamcore de plus : plus de « Wake up »).
 // Le chat gardien tombe avec le joueur, puis le GUIDE dans chaque lieu (phrases variées dans GUIDE, plus de script fixe).
 // Aucun écran noir, aucun retour au lit.
 // Fin du rêve : la porte du métro s'ouvre VRAIMENT sur du blanc -> le tunnel (le restaurant englouti : salle sans fin devant et derrière ; cliquer la porte de droite, elle s'ouvre sur du blanc)
@@ -29,12 +29,12 @@ const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 // La chambre vide a son propre instrument : l'omnichord (il compose lui-même), synthétisé, sans fichier audio. chambreVide : musique en plus (null = aucune).
 const MUSIC = {
   room: null,
-  hill: "audio/violetdiamond.mp3",   // la pelouse avec la porte noire
-  park: "audio/Kate Bush - Army Dreamers (Karaoke Version).mp3",   // le pont
-  arc: "audio/Level ! But it's a Metal Remix [VIDEO].mp3",
-  hall: "audio/Belanova - Rosa Pastel (Instrumental Karaoke Original) NUEVO.mp3",
-  metro: "audio/Belanova - Rosa Pastel (Instrumental Karaoke Original) NUEVO.mp3",
-  rest: "audio/Princess Chelsea - The Cigarette Duet Instrumental.mp3",   // le restaurant englouti (le tunnel)
+  hill: "world-dreamcore/audio/violetdiamond.mp3",   // la pelouse avec la porte noire
+  park: "world-dreamcore/audio/Kate Bush - Army Dreamers (Karaoke Version).mp3",   // le pont
+  arc: "world-dreamcore/audio/Level ! But it's a Metal Remix [VIDEO].mp3",
+  hall: "world-dreamcore/audio/Belanova - Rosa Pastel (Instrumental Karaoke Original) NUEVO.mp3",
+  metro: "world-dreamcore/audio/Belanova - Rosa Pastel (Instrumental Karaoke Original) NUEVO.mp3",
+  rest: "world-dreamcore/audio/Princess Chelsea - The Cigarette Duet Instrumental.mp3",   // le restaurant englouti (le tunnel)
   chambreVide: null,   // la chambre vide (fin du dreamcore) : mets ici le chemin d'un morceau, ou laisse null pour le silence
 };
 // ── Tes choix, rangés sous « dreamcore.choices » (déclaré dans save-data.js) : les lieux découverts + le dernier lieu ──

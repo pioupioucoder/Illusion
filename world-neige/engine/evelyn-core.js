@@ -1980,7 +1980,7 @@ return { createBrainLog: createBrainLog };
 // 11. createEvelynBody – son CORPS 3D dans la rue  (ex- engine/avatar-body.js)
 // ═══════════════════════════════════════════════════════════════════════════
 const { createEvelynBody } = (function () {
-// Modèle Mixamo FBX (avatars/evelyn/), animations, bulle de parole, clic pour lui parler, marche entre deux lieux, regard vers le joueur,
+// Modèle Mixamo FBX (world-neige/avatars/evelyn/), animations, bulle de parole, clic pour lui parler, marche entre deux lieux, regard vers le joueur,
 // entrée / sortie de l'immeuble (hall, ascenseur, couloir). Chez elle on ne la voit pas dehors (son corps assis est dans therapist-house.js) ;
 // dès qu'elle sort, son corps de rue apparaît à la porte et marche. Elle n'a RIEN en commun avec les corps des PNJ (npcs/driver.js).
 //
@@ -1990,7 +1990,7 @@ const { createEvelynBody } = (function () {
 // Réglage : si son modèle flotte / s'enfonce, changer height dans DEF.
 
 const DEF = {
-    dir: 'avatars/evelyn/', model: 'evelyn.fbx', height: 1.7, interior: true,
+    dir: 'world-neige/avatars/evelyn/', model: 'evelyn.fbx', height: 1.7, interior: true,
     // noms EXACTS (majuscules comprises : GitHub Pages les distingue). Une animation dont le fichier n'existe pas (encore) est ignorée sans 404.
     anims: { walk: 'Walking.fbx', run: 'Running.fbx', sit: 'Sitting.fbx', talk: 'Standing Talking.fbx',
              open: 'OpeningDoor.fbx', close: 'ClosingDoor.fbx', touch: 'touchbutton,takebook,touchelevator.fbx' }
@@ -4300,7 +4300,7 @@ export { EvelynTherapy, THERAPIST_CONFIG, EVELYN_CORE, Mind, parsePlan, createBr
 if (typeof window !== "undefined") { window.EvelynLLM = defaultLLM; window.EvelynProxy = THERAPIST_CONFIG.proxyUrl; }   // pour boite-aux-lettres.js
 
 // Voix gratuite du navigateur (aucun téléchargement, aucune clé).
-// ── voix d'Evelyn : Piper (voix naturelle, dans le navigateur, sans serveur : voir voix/piper-voice.js), sinon la voix du navigateur ──
+// ── voix d'Evelyn : Piper (voix naturelle, dans le navigateur, sans serveur : voir world-neige/voix/piper-voice.js), sinon la voix du navigateur ──
 function evBrowserSpeak(text, lang) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(String(text).replace(/[♪…]/g, ' '));
@@ -4313,7 +4313,7 @@ function evBrowserSpeak(text, lang) {
 }
 // Le français n'est autorisé que sur TON navigateur : dans la console (F12) tape une fois  localStorage.setItem('bt_fr','1')  puis recharge.
 // Tous les autres joueurs : Evelyn parle et écrit en anglais, toujours.
-function frAllowed() { try { const L = localStorage.getItem('bt_lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true; } catch (e) { return false; } }   // bt_sync_on = ce navigateur est connecté au compte Google ADMIN (save-data.js)
+function frAllowed() { try { const L = localStorage.getItem('neige.lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true; } catch (e) { return false; } }   // bt_sync_on = ce navigateur est connecté au compte Google ADMIN (save-data.js)
 // Anglais seulement si la phrase est clairement anglaise ; dans le doute (« Oui. », « Bien sûr. ») : français.
 function evEstAnglais(t) {
     const mots = String(t).toLowerCase().split(/[^a-zà-ÿœ']+/);
@@ -4335,10 +4335,10 @@ if (typeof window !== 'undefined') window.evSpeak = function (text) {
     if (lang === 'fr') evBrowserSpeak(t, lang);      // Piper indisponible : voix du navigateur (français seulement)
 };
 
-// Si la page n'a pas chargé voix/piper-voice.js, on le charge ici (sinon : voix du navigateur et bip).
+// Si la page n'a pas chargé world-neige/voix/piper-voice.js, on le charge ici (sinon : voix du navigateur et bip).
 if (typeof document !== 'undefined' && !window.PiperVoice && frAllowed()) {      // anglais : Piper n'est même pas chargé
-    const sc = document.createElement('script'); sc.src = 'voix/piper-voice.js';
-    sc.onerror = function () { console.warn('[voix] introuvable : voix/piper-voice.js'); };
+    const sc = document.createElement('script'); sc.src = 'world-neige/voix/piper-voice.js';
+    sc.onerror = function () { console.warn('[voix] introuvable : world-neige/voix/piper-voice.js'); };
     document.head.appendChild(sc);
 }
 

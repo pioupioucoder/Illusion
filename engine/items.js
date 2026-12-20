@@ -1033,9 +1033,9 @@ function setupItems(env) {
         grimPage = (i + GRIM_PAGES.length) % GRIM_PAGES.length;   // en boucle : avant la 1 = la 11
         const p = GRIM_PAGES[grimPage], img = grimEl.querySelector('img');
         img.onload = function () { img.style.visibility = 'visible'; };
-        img.onerror = function () { console.warn('[grimoire] image introuvable : images/dreamcore/' + p[2]); };
+        img.onerror = function () { console.warn('[grimoire] image introuvable : world-dreamcore/images/dreamcore/' + p[2]); };
         img.style.visibility = 'hidden';
-        img.src = 'images/dreamcore/' + p[2];   // nom et extension exacts, une seule requête
+        img.src = 'world-dreamcore/images/dreamcore/' + p[2];   // nom et extension exacts, une seule requête
         grimEl.querySelector('h2').textContent = p[1];
     }
     function grimOpen() {

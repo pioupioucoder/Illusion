@@ -5,12 +5,12 @@
 // url   : page lancée au clic (null = pas encore jouable, la carte est affichée "bientôt")
 window.WORLDS = [
   { id: 'dreamcore', name: 'Dreamcore',
-    image: 'images/dreamcore/1.jpg',
+    image: 'world-dreamcore/images/dreamcore/1.jpg',
     url: 'world_base.html?launch=1&world=dreamcore.js' },
 
-  { id: 'evelyn', name: 'Evelyn the Therapist',
-    image: 'images/snowbound_house.png',
-    url: null },   // pas encore un monde à part : la carte reste grisée (BIENTÔT)
+  { id: 'evelyn', name: 'Snow house',
+    image: 'world-neige/images/snowbound_house.png',
+    url: 'world_base.html?launch=1&world=neige.js' },
 
   { id: 'looser-girl', name: 'Looser Girl',
     image: '',

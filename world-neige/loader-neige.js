@@ -1,15 +1,16 @@
-// loader-neige.js – ILLUSION : le loader de la NEIGE, à lui tout seul.
+// world-neige/loader-neige.js – SNOW HOUSE : le loader de la NEIGE, à lui tout seul (titre « SNOW HOUSE », couleurs glacées, neige qui tombe).
+// Volume et muet : lmtd_volume / lmtd_muted (réglages communs, audio-manager.js du dossier parent), appliqués aussi aux sons de la neige.
 //
-// Même écran de chargement que loader.js (gris, pixel, disquette), mais il ne charge QUE ce dont places/neige.js a besoin :
-//   - places/neige.js + places/neige-world.js
-//   - engine/evelyn-core.js           (la séance d'Evelyn, importé par neige.js)
+// Même écran de chargement que loader.js (gris, pixel, disquette), mais il ne charge QUE ce dont world-neige/places/neige.js a besoin :
+//   - world-neige/places/neige.js + world-neige/places/neige-world.js
+//   - world-neige/engine/evelyn-core.js           (la séance d'Evelyn, importé par neige.js)
 //   - avatar-loader.js, objects/bookreader.js, objects/journal.js
-//   - avatars/evelyn/                  (SEUL avatar : son corps, ses textures, ses animations ; pas Driving / Running / Talking On Phone)
-//   - la voix d'Evelyn : voix/piper-voice.js, voix/piper-fr-upmc.onnx(.json), voix/ort/, voix/phonemize/ (FRANÇAIS seulement ; en anglais : aucune voix, juste le bip rétro)
-//   - json/books/evelyn/               (les livres de son étagère)
+//   - world-neige/avatars/evelyn/                  (SEUL avatar : son corps, ses textures, ses animations ; pas Driving / Running / Talking On Phone)
+//   - la voix d'Evelyn : world-neige/voix/piper-voice.js, world-neige/voix/piper-fr-upmc.onnx(.json), world-neige/voix/ort/, world-neige/voix/phonemize/ (FRANÇAIS seulement ; en anglais : aucune voix, juste le bip rétro)
+//   - world-neige/json/books/evelyn/               (les livres de son étagère)
 // AUCUN autre avatar (Es, Robin, BurnedToast), aucune vidéo, aucune image du grimoire, aucun fichier de home / dreamcore / asile.
 // Pas besoin de ?realm=... dans l'adresse : ce loader est TOUJOURS en mode Neige.
-// Dans la page, mets  <script src="loader-neige.js"></script>  À LA PLACE de loader.js (jamais les deux) : world_base.html le fait tout seul.
+// Dans la page, mets  <script src="world-neige/loader-neige.js"></script>  À LA PLACE de loader.js (jamais les deux) : world_base.html le fait tout seul.
 //
 // ---- (reste du texte d'origine de loader.js) ----
 //
@@ -30,7 +31,7 @@
 //
 // Réglages rapides :
 const SKIP_AVATARS = false;   // la Neige n'a qu'UN avatar (Evelyn) : les requêtes vers avatars/ des autres sont refusées, rien n'est téléchargé
-const AVATARS_ON = ['evelyn'];    // seul le dossier avatars/evelyn/ est chargé
+const AVATARS_ON = ['evelyn'];    // seul le dossier world-neige/avatars/evelyn/ est chargé
 const SKIP_VIDEOS  = true;   // true = les vidéos ne sont PAS préchargées : elles se lisent en direct quand on les regarde
 const PRELOAD = false;        // false = le loader ne télécharge RIEN : il affiche l'écran, c'est le jeu qui charge ce dont il a besoin. true = ancien comportement (tout télécharger depuis le menu)
 const LOADER_MUSIC = 'audio/loader.mp3';   // musique jouée PENDANT l'écran de chargement du jeu ('' = aucune). Même volume / sourdine que le reste du jeu
@@ -53,18 +54,20 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     // avatars : dossiers de avatars/ autorisés ([] = aucun)
     // blocked : requêtes refusées (404 local) dans ce monde
     const REALM = 'neige';
+    try { document.title = 'Snow house'; } catch (e) { /* tant pis */ }
     const REALM_CFG = {
         files: [
             /(^|\/)places\/neige(-world)?\.js$/i,
             /(^|\/)engine\/evelyn-core\.js$/i,
             /(^|\/)avatar-loader\.js$/i,
             /(^|\/)objects\/(bookreader|journal)\.js$/i,
-            /(^|\/)avatars\/evelyn\/(?!Driving|Running|Talking On Phone)/i,
-            /(^|\/)json\/books\/evelyn\//i,
-            /(^|\/)voix\/(piper-voice\.js|piper-fr-upmc\.onnx(\.json)?|ort\/|phonemize\/)/i
+            /(^|\/)world-neige\/avatars\/evelyn\/(?!Driving|Running|Talking On Phone)/i,
+            /(^|\/)world-neige\/json\/books\/evelyn\//i,
+            /(^|\/)world-neige\/audio\//i,
+            /(^|\/)world-neige\/voix\/(piper-voice\.js|piper-fr-upmc\.onnx(\.json)?|ort\/|phonemize\/)/i
         ],
         avatars: ['evelyn'],
-        blocked: /(^|\/)videos\//i      // la voix (voix/, piper) et Evelyn ne sont PAS bloquées ici
+        blocked: /(^|\/)videos\//i      // la voix (world-neige/voix/, piper) et Evelyn ne sont PAS bloquées ici
     };
 
     const LIST_PHP = 'assets.php';
@@ -100,7 +103,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         return SKIP.test(p) || avatarOff(p) || (SKIP_VIDEOS && VIDEOS.test(p));
     };
 
-    const ROOT = new URL('./', (document.currentScript && document.currentScript.src) || location.href).href;
+    const ROOT = new URL((document.currentScript && document.currentScript.src) ? '../' : './', (document.currentScript && document.currentScript.src) || location.href).href;   // le loader est dans world-neige/ : ROOT = racine du site (dossier parent)
     const ROOT_PATH = new URL(ROOT).pathname;
 
     // ─── API pour le jeu : window.BTLoad ────────────────────────────
@@ -208,23 +211,23 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
     }
 
     // ─── LANGUE : demandée AVANT de charger quoi que ce soit ───
-    // Le choix est gardé dans « bt_lang » ('fr' ou 'en', déclaré dans save-data.js : export, import, synchro) : on ne redemande plus.
-    // Pour le changer : ajoute ?asklang à l'adresse. Evelyn (evelyn-core.js) et la Neige (neige.js) lisent bt_lang ;
+    // Le choix est gardé dans « neige.lang » ('fr' ou 'en', déclaré dans save-data.js : export, import, synchro) : on ne redemande plus.
+    // Pour le changer : ajoute ?asklang à l'adresse. Evelyn (evelyn-core.js) et la Neige (neige.js) lisent neige.lang ;
     // en anglais rien de Piper n'est téléchargé (bip rétro) ; en français, seule la voix française est téléchargée.
-    const getLang = function () { try { const l = localStorage.getItem('bt_lang'); return l === 'fr' || l === 'en' ? l : ''; } catch (e) { return ''; } };
+    const getLang = function () { try { const l = localStorage.getItem('neige.lang'); return l === 'fr' || l === 'en' ? l : ''; } catch (e) { return ''; } };
     function chooseLang(go) {
         if (getLang() && !/[?&]asklang\b/.test(location.search)) { go(); return; }
         const box = document.createElement('div');
         box.id = 'bt-lang';
-        box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#0c0c0c;color:#d8d8d8;font-family:"VT323",monospace;text-align:center;padding:16px';
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#0b1522;color:#e3f2ff;font-family:"VT323",monospace;text-align:center;padding:16px';
         box.innerHTML = '<div style="font-size:clamp(22px,4vw,32px);letter-spacing:.18em">In which language should Evelyn speak?</div>' +
-            '<div style="font-size:clamp(16px,3vw,22px);letter-spacing:.18em;color:#858585">Dans quelle langue Evelyn doit-elle parler ?</div>' +
+            '<div style="font-size:clamp(16px,3vw,22px);letter-spacing:.18em;color:#8fb4d4">Dans quelle langue Evelyn doit-elle parler ?</div>' +
             '<div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:8px"></div>';
         const row = box.lastChild;
         let chosen = false;
         const pick = function (l) {
             if (chosen) return; chosen = true;
-            try { localStorage.setItem('bt_lang', l); } catch (e) { /* tant pis : valable pour cette page seulement */ }
+            try { localStorage.setItem('neige.lang', l); } catch (e) { /* tant pis : valable pour cette page seulement */ }
             document.removeEventListener('keydown', onKey, true);
             box.remove();
             // neige.js lit la langue UNE fois, quand il se charge (peut-être déjà fait) : on recharge la page une fois pour que tout parte dans la bonne langue
@@ -238,9 +241,9 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         [['en', 'ENGLISH'], ['fr', 'FRANÇAIS']].forEach(function (b) {
             const el = document.createElement('button');
             el.textContent = b[1];
-            el.style.cssText = 'font:inherit;font-size:clamp(22px,4vw,30px);letter-spacing:.2em;padding:12px 34px;background:#1a1a1a;color:#ededed;border:2px solid #5c5c5c;cursor:pointer';
-            el.onmouseenter = function () { el.style.borderColor = '#ededed'; };
-            el.onmouseleave = function () { el.style.borderColor = '#5c5c5c'; };
+            el.style.cssText = 'font:inherit;font-size:clamp(22px,4vw,30px);letter-spacing:.2em;padding:12px 34px;background:#16293c;color:#eaf6ff;border:2px solid #4f7aa3;cursor:pointer';
+            el.onmouseenter = function () { el.style.borderColor = '#eaf6ff'; };
+            el.onmouseleave = function () { el.style.borderColor = '#4f7aa3'; };
             el.onclick = function () { pick(b[0]); };
             row.appendChild(el);
         });
@@ -259,14 +262,14 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         const sx = src.getContext('2d'), smx = small.getContext('2d'), cx = canvas.getContext('2d');
         function paint() {
             sx.clearRect(0, 0, TW, TH);
-            sx.font = "44px 'Press Start 2P', monospace"; sx.textAlign = 'center'; sx.textBaseline = 'middle';
-            const t = 'ILLUSION', x = TW / 2 - 4, y = TH / 2 - 4;
-            sx.fillStyle = 'rgba(0,0,0,.8)'; sx.fillText(t, x + 6, y + 6);
-            sx.fillStyle = '#555'; sx.fillText(t, x + 3, y + 3);
-            sx.fillStyle = '#ededed'; sx.fillText(t, x, y);
+            sx.font = "34px 'Press Start 2P', monospace"; sx.textAlign = 'center'; sx.textBaseline = 'middle';
+            const t = 'SNOW HOUSE', x = TW / 2 - 4, y = TH / 2 - 4;
+            sx.fillStyle = 'rgba(4,12,26,.85)'; sx.fillText(t, x + 6, y + 6);
+            sx.fillStyle = '#3f6a94'; sx.fillText(t, x + 3, y + 3);
+            sx.fillStyle = '#eaf6ff'; sx.fillText(t, x, y);
         }
         paint();
-        try { if (document.fonts && document.fonts.load) document.fonts.load("44px 'Press Start 2P'").then(paint, function () { }); } catch (e) { /* tant pis */ }
+        try { if (document.fonts && document.fonts.load) document.fonts.load("34px 'Press Start 2P'").then(paint, function () { }); } catch (e) { /* tant pis */ }
         return function draw(p) {
             const q = Math.max(0, Math.min(1, p));
             const bl = q >= 0.995 ? 1 : Math.max(1, Math.round(40 * Math.pow(1 - q, 1.7)));     // taille des blocs : 40 px -> 1 px
@@ -286,7 +289,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             const n = Math.floor(bad * bad * 320);
             for (let i = 0; i < n; i++) {
                 const g = 90 + Math.floor(Math.random() * 150);
-                cx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',' + (0.25 + Math.random() * 0.5).toFixed(2) + ')';
+                cx.fillStyle = 'rgba(' + Math.max(0, g - 35) + ',' + g + ',' + Math.min(255, g + 30) + ',' + (0.25 + Math.random() * 0.5).toFixed(2) + ')';
                 cx.fillRect(Math.floor(Math.random() * TW), Math.floor(Math.random() * TH), 2 + Math.floor(Math.random() * 3), 2);
             }
         };
@@ -302,42 +305,44 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         let css = document.getElementById('bt-load-css'); const freshCss = !css;
         if (freshCss) { css = document.createElement('style'); css.id = 'bt-load-css'; }
         css.textContent = `
-#bt-load{position:fixed;inset:0;z-index:99999;overflow:hidden;color:#ededed;font-family:'Press Start 2P',monospace;
-  background:radial-gradient(ellipse at center,#292929 0%,#171717 48%,#090909 100%);opacity:0;transition:opacity .5s}
+#bt-load{position:fixed;inset:0;z-index:99999;overflow:hidden;color:#eaf6ff;font-family:'Press Start 2P',monospace;
+  background:radial-gradient(ellipse at center,#21384f 0%,#122336 48%,#050c15 100%);opacity:0;transition:opacity .5s}
 #bt-load.on{opacity:1}
 #bt-load .grid{position:absolute;inset:0;opacity:.18;
-  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(190,225,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(190,225,255,.05) 1px,transparent 1px);
   background-size:32px 32px}
 #bt-load .scan{position:absolute;inset:0;pointer-events:none;opacity:.12;
   background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.65) 3px,rgba(0,0,0,.65) 4px)}
 #bt-load .roll{position:absolute;left:0;right:0;height:16%;top:-20%;pointer-events:none;
-  background:linear-gradient(to bottom,transparent,rgba(255,255,255,.04),transparent);animation:btroll 7s linear infinite}
+  background:linear-gradient(to bottom,transparent,rgba(210,235,255,.07),transparent);animation:btroll 7s linear infinite}
 @keyframes btroll{to{top:110%}}
-#bt-load .frame{position:absolute;inset:15px;border:1px solid rgba(255,255,255,.13);pointer-events:none}
-#bt-load .frame::before,#bt-load .frame::after{content:"";position:absolute;width:13px;height:13px;border:0 solid #aaa}
+#bt-load .frame{position:absolute;inset:15px;border:1px solid rgba(190,225,255,.25);pointer-events:none}
+#bt-load .frame::before,#bt-load .frame::after{content:"";position:absolute;width:13px;height:13px;border:0 solid #9fd0f5}
 #bt-load .frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
 #bt-load .frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
 #bt-load .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,80vw);text-align:center}
 #bt-load canvas.title{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:30px}
 #bt-load .cells{display:flex;gap:3px}
-#bt-load .cells i{flex:1;height:10px;background:#252525;box-shadow:0 0 0 1px #151515}
-#bt-load .cells i.on{background:#cfcfcf;box-shadow:0 0 8px rgba(255,255,255,.3)}
-#bt-load .cells i.cur{background:#8a8a8a;animation:btblink .5s steps(2) infinite}
-@keyframes btblink{50%{background:#252525}}
-#bt-load .pct{margin-top:24px;font-family:'VT323',monospace;font-size:clamp(20px,3.6vw,26px);letter-spacing:.3em;color:#858585}
-#bt-load .msg{margin-top:6px;font-family:'VT323',monospace;font-size:clamp(15px,2.6vw,19px);letter-spacing:.25em;color:#5c5c5c;min-height:1.3em}
-#bt-load .flash{position:absolute;inset:0;background:#ededed;opacity:0;pointer-events:none}
+#bt-load .cells i{flex:1;height:10px;background:#16293c;box-shadow:0 0 0 1px #0b1724}
+#bt-load .cells i.on{background:#d6efff;box-shadow:0 0 9px rgba(150,210,255,.6)}
+#bt-load .cells i.cur{background:#6fa6d4;animation:btblink .5s steps(2) infinite}
+@keyframes btblink{50%{background:#16293c}}
+#bt-load .pct{margin-top:24px;font-family:'VT323',monospace;font-size:clamp(20px,3.6vw,26px);letter-spacing:.3em;color:#8fb4d4}
+#bt-load .msg{margin-top:6px;font-family:'VT323',monospace;font-size:clamp(15px,2.6vw,19px);letter-spacing:.25em;color:#5f84a6;min-height:1.3em}
+#bt-load .flash{position:absolute;inset:0;background:#eaf6ff;opacity:0;pointer-events:none}
 #bt-load .beat{display:flex;gap:7px;justify-content:center;margin-top:16px}
-#bt-load .beat i{width:9px;height:9px;background:#cfcfcf;opacity:.15;animation:btbeat 1.25s linear infinite}
+#bt-load .beat i{width:9px;height:9px;background:#d6efff;opacity:.15;animation:btbeat 1.25s linear infinite}
 #bt-load .beat i:nth-child(2){animation-delay:.25s}#bt-load .beat i:nth-child(3){animation-delay:.5s}#bt-load .beat i:nth-child(4){animation-delay:.75s}#bt-load .beat i:nth-child(5){animation-delay:1s}
-#bt-load .spin{width:30px;height:30px;margin:26px auto 0;border:4px solid #333;border-top-color:#ededed;border-radius:50%;animation:btspin .9s linear infinite;will-change:transform}
+#bt-load .spin{width:30px;height:30px;margin:26px auto 0;border:4px solid #244058;border-top-color:#eaf6ff;border-radius:50%;animation:btspin .9s linear infinite;will-change:transform}
 @keyframes btspin{to{transform:rotate(360deg)}}
+#bt-load .flakes{position:absolute;inset:0;pointer-events:none;opacity:.6;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 90px 120px,#dff1ff,transparent),radial-gradient(3px 3px at 160px 60px,#fff,transparent),radial-gradient(2px 2px at 220px 170px,#cfe9ff,transparent),radial-gradient(3px 3px at 60px 180px,#fff,transparent);background-size:240px 200px;animation:btsnow 9s linear infinite}
+@keyframes btsnow{to{background-position:-40px 200px}}
 @keyframes btbeat{0%,100%{opacity:.15}20%{opacity:1}}`;
         if (freshCss) (document.head || document.documentElement).appendChild(css);
 
         const root = document.createElement('div');
         root.id = 'bt-load';
-        root.innerHTML = '<div class="grid"></div><div class="scan"></div><div class="roll"></div><div class="frame"></div>' +
+        root.innerHTML = '<div class="grid"></div><div class="flakes"></div><div class="scan"></div><div class="roll"></div><div class="frame"></div>' +
             '<div class="center"><canvas class="title"></canvas>' +
             '<div class="cells">' + new Array(CELLS + 1).join('<i></i>') + '</div><div class="spin"></div><div class="msg"></div></div>' +
             '<div class="flash"></div>';
@@ -540,7 +545,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
         try {
             const realPlay = HTMLMediaElement.prototype.play, realPause = HTMLMediaElement.prototype.pause;
             HTMLMediaElement.prototype.play = function () {
-                if (!this.__btMusic) media.add(this);
+                if (!this.__btMusic) { media.add(this); try { const v = volumeSetting(); this.muted = v === 0; if (v > 0) this.volume = v; } catch (e) { /* tant pis */ } }
                 if (this.__btMusic || !silencing) return realPlay.apply(this, arguments);
                 const el = this; el.__btWant = true;
                 alog('retardé jusqu\'à la fin du chargement :', el.id || el.currentSrc || el.src || el.tagName);
@@ -627,7 +632,7 @@ const SILENCE_WORLD = true;   // true = aucun autre son (télé, PNJ, ambiance..
             if (ready && !REALM_CFG) { pre.frac = 1; pre.finished = true; onDone(); return; }
             if (REALM_CFG) {                                   // mode monde : seulement les fichiers de ce monde
                 files = files.filter(function (f) { return REALM_CFG.files.some(function (re) { return re.test(f.p); }); });
-                if (REALM === 'neige' && getLang() !== 'fr') files = files.filter(function (f) { return !/(^|\/)voix\//i.test(f.p); });   // anglais : aucun fichier de voix (bip rétro seulement)
+                if (REALM === 'neige' && getLang() !== 'fr') files = files.filter(function (f) { return !/(^|\/)world-neige\/voix\//i.test(f.p); });   // anglais : aucun fichier de voix (bip rétro seulement)
                 console.log('[ILLUSION] monde « ' + REALM + ' » : ' + files.length + ' fichier(s) à charger');
             } else
             if (BT.light) files = files.filter(function (f) { return /\.fbx$/i.test(f.p); });   // mode léger : seulement les FBX, mais toujours eux

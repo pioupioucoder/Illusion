@@ -1,9 +1,9 @@
-// piper-voice.js : voix naturelle d'Evelyn (Piper), 100 % dans le navigateur, SANS serveur, hors ligne une fois les fichiers du dossier voix/.
+// piper-voice.js : voix naturelle d'Evelyn (Piper), 100 % dans le navigateur, SANS serveur, hors ligne une fois les fichiers du dossier world-neige/voix/.
 // Fournit window.PiperVoice.speak(texte, 'en'|'fr', siEchec). evelyn-core.js l'appelle ; si Piper n'est pas prêt, la voix du navigateur prend le relais.
 (function () {
     'use strict';
     var SRC = (document.currentScript && document.currentScript.src) || '';
-    var BASE = SRC ? SRC.replace(/[^\/]*$/, '') : 'voix/';
+    var BASE = SRC ? SRC.replace(/[^\/]*$/, '') : 'world-neige/voix/';
     var VOICES = {
         en: { model: 'piper-en.onnx', cfg: 'piper-en.onnx.json', reglage: { length_scale: 1.2, noise_scale: 0.5, noise_w: 0.49 } },
         fr: { model: 'piper-fr-upmc.onnx', cfg: 'piper-fr-upmc.onnx.json', sid: 0, reglage: { length_scale: 1.4, noise_scale: 0.45, noise_w: 0.4 } }   // upmc-medium : locuteur 0 = Jessica (femme), 1 = Pierre (homme)

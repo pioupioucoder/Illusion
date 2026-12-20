@@ -1,0 +1,6 @@
+Deplace : audio/Eisblume Eisblumen Karaoke Instrumental.mp3  ->  world-neige/audio/Eisblume Eisblumen Karaoke Instrumental.mp3
+  chemin corrige dans assets-manifest.json
+neige.js : la musique est world-neige/audio/Eisblume Eisblumen Karaoke Instrumental.mp3
+
+Sons de la neige :
+   world-neige/audio/Eisblume Eisblumen Karaoke Instrumental.mp3

@@ -1,7 +1,7 @@
-// places/neige.js : le monde de la NEIGE, tout seul.
+// world-neige/places/neige.js : le monde de la NEIGE, tout seul.
 // Forêt enneigée sans fin + balançoire dans la brume, et la maison d'Evelyn (avec son intérieur) à ~23 m de la balançoire.
-// Chargé par places/neige-world.js (lancé par world_base.html?world=neige.js). Ce fichier ne dépend de RIEN d'autre que :
-//   avatar-loader.js, objects/bookreader.js, objects/journal.js, engine/evelyn-core.js (la séance + la voix piper).
+// Chargé par world-neige/places/neige-world.js (lancé par world_base.html?world=neige.js). Ce fichier ne dépend de RIEN d'autre que :
+//   avatar-loader.js, objects/bookreader.js, objects/journal.js, world-neige/engine/evelyn-core.js (la séance + la voix piper).
 // Plus aucun lien avec home.js, dreamcore.js, final_stage.js (l'asile) ni les autres avatars : Evelyn est le seul avatar.
 //
 // La balançoire marche toujours : on clique dessus (ou E), on s'assoit, elle se balance 3 tours, la brume s'épaissit... puis on se relève.
@@ -13,14 +13,14 @@
 // neige-world.js appelle buildNeige({ camera, canvas, view, isBusy }) : la maison en a besoin pour les clics, les murs et la hauteur des yeux.
 import * as THREE from 'three';
 // ── pour la maison d'Evelyn (plus bas dans ce fichier) ──
-import { loadMixamoAvatar } from '../avatar-loader.js';
-import { createBookReader, bookDir } from '../objects/bookreader.js';
-import { createJournal } from '../objects/journal.js';
+import { loadMixamoAvatar } from '../../avatar-loader.js';
+import { createBookReader, bookDir } from '../../objects/bookreader.js';
+import { createJournal } from '../../objects/journal.js';
 
-// La séance vit dans engine/evelyn-core.js (window.EvelynTherapy). Personne d'autre ne le charge ici : on le charge nous-mêmes.
+// La séance vit dans world-neige/engine/evelyn-core.js (window.EvelynTherapy). Personne d'autre ne le charge ici : on le charge nous-mêmes.
 // Import « à part » : s'il échoue, la neige marche quand même et la console dit pourquoi.
 if (typeof window !== 'undefined' && !window.EvelynTherapy) {
-  import('../engine/evelyn-core.js').catch(function (e) { console.error('[séance] engine/evelyn-core.js ne se charge pas :', e); });
+  import('../engine/evelyn-core.js').catch(function (e) { console.error('[séance] world-neige/engine/evelyn-core.js ne se charge pas :', e); });
 }
 
 // ═══ PETITS OUTILS INTÉGRÉS (avant : lightpool.js, outils.js → createHub, objects/sleepable.js) ═══
@@ -687,7 +687,7 @@ export function buildNeige(env) {
     scene: S, fog: FOG, isOut: true,
     reset() { ride.ph = 0; ride.t = 0; rides = 0; fogBase = FOG0; WX.dawn(); try { if (houseApi && houseApi.storm) houseApi.storm.cancel(); } catch (e) { /* rien */ } wxStop(); },
     getSave() { return { rides: rides, ph: ride.ph, t: ride.t, n: ride.n || 0, cx: ride.cx, cz: ride.cz, x0: ride.x0, z0: ride.z0, dn: { t: Math.round(WX.dayT), n: WX.wantNight ? 1 : 0 } }; },   // la balançoire : assis ou non, à quel moment, combien de tours
-    setSave(d) { if (!d) return; rides = d.rides || 0; if (rides >= 3) { try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } } ride.ph = (d.ph === 4 ? 0 : d.ph) || 0; ride.t = d.t || 0; ride.n = d.n || 0; ride.cx = d.cx || 0; ride.cz = d.cz || 0; ride.x0 = d.x0 || 0; ride.z0 = d.z0 || 0; fogBase = FOG0 + 0.008 * Math.max(rides, ride.n); if (d.dn) { WX.dayT = +d.dn.t || 0; if (d.dn.n) { WX.wantNight = true; WX.night = 1; WX.rate = 1 / 6; } } },
+    setSave(d) { if (!d) return; rides = d.rides || 0; if (rides >= 3) { try { localStorage.setItem('neige.free', '1'); } catch (e) { /* rien */ } } ride.ph = (d.ph === 4 ? 0 : d.ph) || 0; ride.t = d.t || 0; ride.n = d.n || 0; ride.cx = d.cx || 0; ride.cz = d.cz || 0; ride.x0 = d.x0 || 0; ride.z0 = d.z0 || 0; fogBase = FOG0 + 0.008 * Math.max(rides, ride.n); if (d.dn) { WX.dayT = +d.dn.t || 0; if (d.dn.n) { WX.wantNight = true; WX.night = 1; WX.rate = 1 / 6; } } },
     leave() { try { if (houseApi && houseApi.leave) houseApi.leave(); } catch (e) { /* rien */ } wxStop(); },   // on quitte la neige : se lever, se réveiller, cacher « Stand up »
     get rides() { return rides; },
     get controlsLocked() { return ride.ph === 1 || ride.ph === 2 || !!(houseApi && houseApi.bed && houseApi.bed.isSleeping()); },   // assis sur la balançoire ou endormi : le jeu ne déplace plus la caméra
@@ -749,7 +749,7 @@ export function buildNeige(env) {
         cp.set(p.x, eyeY(th), p.z);
                 const tour = Math.min(3, Math.floor(ride.t / PER));                       // un tour = un aller-retour complet de la balançoire
         if (tour > ride.n) { ride.n = tour; fogBase = FOG0 + 0.008 * Math.max(rides, tour); }
-        if (ride.t >= RIDE) { rides = 3; ride.thEnd = th; ride.ph = 3; ride.t = 0; try { localStorage.setItem('bt_evelyn_free', '1'); } catch (e) { /* rien */ } }     // fin des 3 tours : on se relève, rien d'autre ne se passe (Evelyn peut faire autant de séances qu'elle veut)
+        if (ride.t >= RIDE) { rides = 3; ride.thEnd = th; ride.ph = 3; ride.t = 0; try { localStorage.setItem('neige.free', '1'); } catch (e) { /* rien */ } }     // fin des 3 tours : on se relève, rien d'autre ne se passe (Evelyn peut faire autant de séances qu'elle veut)
       } else if (ride.ph === 3) {                                                   // la balançoire ralentit, on peut bouger de nouveau
         ride.t += dt; th = (ride.thEnd || 0) * (1 - sm(ride.t / 1.5)); if (ride.t >= 1.5) ride.ph = 0;
       }
@@ -766,7 +766,7 @@ export function buildNeige(env) {
 // ═══════════════════════════════════════════════════════════════════════════════════════
 // ═══ LA MAISON D'EVELYN (copie de places/evelyn-house.js, version neige) ═══
 // ═══════════════════════════════════════════════════════════════════════════════════════
-// Mode « dream » (maison du dreamcore de la neige, places/neige.js) : pas de séance de thérapie, et surtout on ne branche rien sur EvelynTherapy
+// Mode « dream » (maison du dreamcore de la neige, world-neige/places/neige.js) : pas de séance de thérapie, et surtout on ne branche rien sur EvelynTherapy
 function createDreamTalk(o) {
   // Même branchement que dans la vraie maison (evelyn-house.js, createTherapistTalk) : la séance est celle d'evelyn-core.js (window.EvelynTherapy),
   // avec SA mémoire (bt_evelyn_memory). Dans la neige elle n'a ni cerveau autonome ni téléphone : l'IA ne parle QUE pendant la séance,
@@ -795,8 +795,8 @@ function createDreamTalk(o) {
 }
 
 
-// ── Evelyn (Mixamo) : dossier avatars/evelyn/ à côté de world_base.html ──
-const AVATAR_DIR = 'avatars/evelyn/';
+// ── Evelyn (Mixamo) : dossier world-neige/avatars/evelyn/ à côté de world_base.html ──
+const AVATAR_DIR = 'world-neige/avatars/evelyn/';
 const AVATAR_MODEL = 'evelyn.fbx';
 // Liste des fichiers qui EXISTENT vraiment (assets-manifest.json, réécrit par assets.php) : on ne demande jamais un fichier absent,
 // donc plus de 404 dans la console (livres pas encore écrits, images optionnelles, animations pas encore ajoutées...).
@@ -812,7 +812,7 @@ function manifestFiles() {
   return _manifestP;
 }
 
-// Animations d'Evelyn (noms réels de avatars/evelyn/). Les 2 premières suffisent pour la séance ; les autres servent à sa vie dans la maison.
+// Animations d'Evelyn (noms réels de world-neige/avatars/evelyn/). Les 2 premières suffisent pour la séance ; les autres servent à sa vie dans la maison.
 // Une animation dont le fichier n'existe pas (encore) est simplement ignorée, sans 404. Il manque Walking.fbx (Mixamo, « In Place »).
 const AVATAR_ANIMS = {
   sit: 'Sitting.fbx', sit_talk: 'Sitting Talking.fbx', stand_talk: 'Standing Talking.fbx',
@@ -851,7 +851,7 @@ const AVATAR_HEIGHT = 1.7;
 const AVATAR_OFFSET = { x: 0, y: 0, z: 0 };     // à ajuster si elle n'est pas bien assise
 const AVATAR_YAW = 0;                           // 0 = elle regarde vers la porte de la pièce (vers le joueur)
 
-// Livres de l'étagère : json/books/evelyn/book01.json ... book20.json (4 rangées de 5 : rangée du bas = 01-05, tout en haut = 16-20)
+// Livres de l'étagère : world-neige/json/books/evelyn/book01.json ... book20.json (4 rangées de 5 : rangée du bas = 01-05, tout en haut = 16-20)
 const BOOK_DIR = bookDir('evelyn');
 const BOOK_COUNT = 20;
 // Livres réellement écrits (book01..bookNN). Sert quand assets-manifest.json ne connaît pas encore le dossier : on ne demande QUE ceux-là (plus de 404).
@@ -885,7 +885,7 @@ const BED = { x: 4.3, z: -3.65 };                // lit, tête contre le mur du 
 // ==========================================
 // LUMIÈRES (état partagé par toutes les copies de la maison, sauvegardé)
 // ==========================================
-const LIGHT_KEY = 'bt_house_lights';
+const LIGHT_KEY = 'neige.lights';
 const LIGHT_DEFAULT = { waiting: true, corridor: true, session: true, bedroom: false, fire: true,
   lampHall: true, lampDesk: true, lampSide: true, lampBed: false };   // première partie : tout est allumé SAUF la chambre (et sa lampe de chevet)   // lampes de table : chacune a son propre interrupteur (clic sur la lampe)
 let lightState = null;
@@ -928,7 +928,7 @@ function getEvelynJournal() {
 // ==========================================
 
 // ── Portes, placard et tiroir : le jeu retient s'ils sont ouverts (clé « bt_house_doors », déclarée dans save-data.js) ──
-const DOOR_KEY = 'bt_house_doors';
+const DOOR_KEY = 'neige.doors';
 let doorSave = null;
 function savedDoors() {
   if (doorSave) return doorSave;
@@ -979,6 +979,38 @@ function makePill() {
       setTimeout(function () { if (!shown) e.style.display = 'none'; }, 260);
     }
   };
+}
+
+// ── Musique de la neige : Eisblume (un fichier : world-neige/audio/...). Réglages communs : lmtd_volume / lmtd_muted ──
+const NEIGE_MUSIC_SRC = 'world-neige/audio/Eisblume.mp3';   /*EISBLUME*/
+const NEIGE_MUSIC_WHEN = 'outside';                           // 'outside' = dans la neige dehors (elle s'éteint en douceur dans la maison) · 'inside' = seulement dans la maison · 'always' = partout
+let _nm = null, _nmWant = false, _nmTimer = 0;
+function _nmVol() {
+  try {
+    if (localStorage.getItem('lmtd_muted') === '1') return 0;
+    const r = localStorage.getItem('lmtd_volume'), v = r === null || r === '' ? 0.7 : Number(r);
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+  } catch (e) { return 0.7; }
+}
+function _nmStep() {                                        // fondu doux vers le volume voulu ; pause quand on est à zéro
+  if (!_nm) return;
+  const target = _nmWant ? _nmVol() : 0, cur = _nm.volume;
+  if (_nmWant && _nm.paused) { const p = _nm.play(); if (p && p.catch) p.catch(function () { /* bloqué : repart au prochain clic */ }); }
+  _nm.muted = _nmVol() === 0;
+  if (Math.abs(cur - target) > 0.02) _nm.volume = Math.max(0, Math.min(1, cur + Math.sign(target - cur) * 0.03));
+  else { _nm.volume = target; if (!_nmWant && !_nm.paused) _nm.pause(); }
+}
+function neigeMusicZone(inside) {
+  _nmWant = NEIGE_MUSIC_WHEN === 'always' || (NEIGE_MUSIC_WHEN === 'inside' ? !!inside : !inside);
+  if (!_nm) {
+    try {
+      _nm = new Audio(); _nm.loop = true; _nm.preload = 'auto'; _nm.volume = 0; _nm.src = new URL(NEIGE_MUSIC_SRC, document.baseURI).href;
+      _nm.addEventListener('error', function () { console.warn('[neige] musique introuvable : ' + NEIGE_MUSIC_SRC); });
+      ['pointerdown', 'keydown', 'touchstart'].forEach(function (n) { window.addEventListener(n, function () { if (_nmWant && _nm && _nm.paused) _nmStep(); }, true); });
+      _nmTimer = setInterval(_nmStep, 60);
+    } catch (e) { _nm = null; return; }
+  }
+  _nmStep();
 }
 
 // ── Sonnette : petit « ding-dong » synthétisé (aucun fichier audio), volume du jeu respecté ──
@@ -1047,7 +1079,7 @@ function buildHouse(parent, opts) {
   const gy = opts.y || 0;
 
   const NEAR = !!(opts.interior && opts.camera);          // maison complète (rue) ou maison « de loin »
-  // DREAM = la MÊME maison, mais dans le dreamcore de la neige (places/neige.js) : toutes les pièces, portes, lumières, lit, livres, carnet marchent
+  // DREAM = la MÊME maison, mais dans le dreamcore de la neige (world-neige/places/neige.js) : toutes les pièces, portes, lumières, lit, livres, carnet marchent
   // et se sauvegardent avec les mêmes clés que la vraie maison (bt_house_lights, bt_house_doors, carnet...). Evelyn est là (son corps, assise dans son fauteuil, ses animations),
   // mais SANS son cerveau, son téléphone, ses ponts ni les variables globales window.BadTherapist* ni sa position sauvegardée : ça reste à la vraie Evelyn de la rue.
   // La position du joueur est sauvegardée par world_base.html (position du monde), pas par bt_house_pos.
@@ -2617,7 +2649,7 @@ function buildHouse(parent, opts) {
 
       // ── dans le placard, sous les vêtements : un revolver et ses balles (on les prend en cliquant dessus, placard ouvert) ──
       const GUN_AMMO = 12;                                           // RÉGLAGE : balles de rechange (le revolver arrive déjà chargé : 6)
-      const gunKey = 'bt_evelyn_gun';
+      const gunKey = 'neige.gun';
       let gunTaken = false; try { gunTaken = localStorage.getItem(gunKey) === '1'; } catch (e) { /* rien */ }
       const gunWrap = new THREE.Group(); gunWrap.userData.use = 'gun';
       let wardrobeOp = null;
@@ -3016,7 +3048,7 @@ function buildHouse(parent, opts) {
     // ═════════════════════════════════════════════════════════════════
     // EVELYN VIT DANS SA MAISON : marche, ouvre les portes, allume / éteint, écrit son carnet, dort, s'assoit
     // ═════════════════════════════════════════════════════════════════
-    // Elle utilise ses animations Mixamo (avatars/evelyn/). Rien ne se déclenche tout seul : c'est life-sync.js (ou la console F12) qui décide.
+    // Elle utilise ses animations Mixamo (world-neige/avatars/evelyn/). Rien ne se déclenche tout seul : c'est life-sync.js (ou la console F12) qui décide.
     //     BadTherapistHouse.evelyn.sleep()  .wake()  .sit()  .write('texte')  .light('bedroom', false)  .goTo('bed')  .stop()  .demo()
     // ou, sans importer ce fichier :  window.dispatchEvent(new CustomEvent('badtherapist:evelyn-do', { detail: { action: 'write', text: '...' } }))
 
@@ -3043,7 +3075,7 @@ function buildHouse(parent, opts) {
     (function () {
       if (DREAM) return;                                 // dreamcore : elle commence dans son fauteuil, sans lire la position de la vraie Evelyn
       try {
-        const sv = JSON.parse(localStorage.getItem('bt_evelyn_pos') || 'null');
+        const sv = JSON.parse(localStorage.getItem('neige.evelynpos') || 'null');
         if (!sv || typeof sv !== 'object' || !isFinite(sv.x) || !isFinite(sv.z)) return;
         if (Math.abs(sv.x) > W / 2 || sv.z > D / 2 + 3 || sv.z < -D / 2) return;
         let best = 'armchair', bd = 1e9;
@@ -3062,7 +3094,7 @@ function buildHouse(parent, opts) {
       const str = JSON.stringify({ x: +EV.x.toFixed(2), z: +EV.z.toFixed(2), y: +EV.y.toFixed(2), yaw: +EV.yaw.toFixed(2), mode: EV.mode, node: EV.node, seatId: EV.seatId || null });
       if (str === evSavedStr) return;
       evSavedStr = str;
-      try { localStorage.setItem('bt_evelyn_pos', str); } catch (e) { }
+      try { localStorage.setItem('neige.evelynpos', str); } catch (e) { }
     }
 
     function evRoute(from, to) {
@@ -3533,10 +3565,10 @@ function buildHouse(parent, opts) {
     //   phase « accepted » : elle descend, marche jusqu'à sa maison, allume la salle de séance et s'installe pendant que tu attends ; puis elle t'invite.
     //                         Tu t'assois en face d'elle : la séance s'ouvre ; tu te lèves : c'est fini.
     //   phase « done »     : la séance a eu lieu. Elle vit chez elle ; si tu t'assois en face d'elle, elle te propose une nouvelle séance.
-    // Sauvegardé dans « bt_evelyn_neige » (déclaré dans save-data.js : export, import, Firebase).
+    // Sauvegardé dans « neige.accueil » (déclaré dans save-data.js : export, import, Firebase).
     const SWING_SIT_DY = 0.42;           // à régler : de combien le bassin est au-dessus des pieds assis (plus grand = elle s'enfonce dans la planche)
     const TEXT_LANG = 'en';      // 'en' = toujours anglais (le jeu est en anglais) ; 'fr' = toujours français ; 'auto' = selon la langue du navigateur
-    const ADMIN_FR = (function () { try { const L = localStorage.getItem('bt_lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { return false; } })();
+    const ADMIN_FR = (function () { try { const L = localStorage.getItem('neige.lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1'; } catch (e) { return false; } })();
     const FR = ADMIN_FR || TEXT_LANG === 'fr' || (TEXT_LANG === 'auto' && /^fr/i.test((typeof navigator !== 'undefined' && navigator.language) || 'en'));
     const TXT = FR ? {
       call: 'Oh… quelqu\'un d\'autre.',
@@ -3720,15 +3752,15 @@ function buildHouse(parent, opts) {
     function moodTick() { if (MOOD.v > 0 && performance.now() - MOOD.at > 60000) { MOOD.v--; MOOD.at = performance.now(); } }
     function moodUp() { MOOD.v = Math.min(2, MOOD.v + 1); MOOD.at = performance.now(); }
     function pickFresh(key, arr) {                                  // une réplique au hasard, jamais la même que la fois d'avant (même après avoir rechargé la page)
-      let m = {}; try { m = JSON.parse(localStorage.getItem('bt_evelyn_lastlines') || '{}') || {}; } catch (e) { m = {}; }
+      let m = {}; try { m = JSON.parse(localStorage.getItem('neige.lastlines') || '{}') || {}; } catch (e) { m = {}; }
       let i = Math.floor(Math.random() * arr.length);
       if (arr.length > 1 && i === m[key]) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
-      m[key] = i; try { localStorage.setItem('bt_evelyn_lastlines', JSON.stringify(m)); } catch (e) { /* rien */ }
+      m[key] = i; try { localStorage.setItem('neige.lastlines', JSON.stringify(m)); } catch (e) { /* rien */ }
       return arr[i];
     }
-    function freeSessions() { try { return localStorage.getItem('bt_evelyn_free') === '1'; } catch (e) { return false; } }     // il a déjà pris la balançoire : plus de quête, plus de limite
+    function freeSessions() { try { return localStorage.getItem('neige.free') === '1'; } catch (e) { return false; } }     // il a déjà pris la balançoire : plus de quête, plus de limite
     function morningLines() {                                         // le matin : des nouvelles, le revolver (s'il n'est pas déjà pris), la balançoire
-      let gun = false; try { gun = localStorage.getItem('bt_evelyn_gun') === '1'; } catch (e) { /* rien */ }
+      let gun = false; try { gun = localStorage.getItem('neige.gun') === '1'; } catch (e) { /* rien */ }
       return [].concat(pickFresh('mNews', TXT.morningNews), gun ? [] : pickFresh('mGun', TXT.morningGun), pickFresh('mSwing', TXT.morningSwing));
     }
     function pickLine(arr) {
@@ -3736,13 +3768,15 @@ function buildHouse(parent, opts) {
       if (arr.length > 1 && l === MOOD.last) l = arr[(arr.indexOf(l) + 1) % arr.length];
       MOOD.last = l; return l;
     }
-    const INTRO_KEY = 'bt_evelyn_neige';
-    function introLoad() { try { const o = JSON.parse(localStorage.getItem(INTRO_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-    function introSave(ph) { try { localStorage.setItem(INTRO_KEY, JSON.stringify({ phase: ph, at: Date.now(), bed: bedOpen ? 1 : 0 })); } catch (e) { /* stockage refusé */ } }
+    const INTRO_KEY = 'neige.accueil', EVSTATE_KEY = 'neige.evelyn', CHOICES_KEY = 'neige.choices';
+    function choiceGet() { try { const o = JSON.parse(localStorage.getItem(CHOICES_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function choiceBump(k) { try { const o = choiceGet(); o[k] = (o[k] || 0) + 1; o.at = Date.now(); localStorage.setItem(CHOICES_KEY, JSON.stringify(o)); introSave(introPhase); } catch (e) { /* stockage refusé */ } }       // tes choix : combien de fois tu as refusé / accepté / sonné
+    function introLoad() { try { const o = JSON.parse(localStorage.getItem(EVSTATE_KEY) || localStorage.getItem(INTRO_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function introSave(ph) { try { const at = Date.now(), bed = bedOpen ? 1 : 0; localStorage.setItem(INTRO_KEY, JSON.stringify({ phase: ph, at: at, bed: bed })); localStorage.setItem(EVSTATE_KEY, JSON.stringify({ v: 1, phase: ph, at: at, bed: bed, refused: choiceGet().refused || 0 })); } catch (e) { /* stockage refusé */ } }     // neige.evelyn = l'état d'Evelyn
     let bedOpen = !!introLoad().bed, evActing = false, bedChecked = false;
     bedroomLocked = function () { return !bedOpen && !evActing; };
     frontLocked = function () { return introPhase === 'swing' && !evActing; };     // fermée tant que tu n'as pas accepté
-    let introPhase = introLoad().phase; if (introPhase !== 'done') introPhase = 'swing';   // seule une séance TERMINÉE est retenue ; accepter sans aller au bout, ou recharger la page, ramène Evelyn sur la balançoire
+    let introPhase = introLoad().phase; if (introPhase === 'accepted') introPhase = 'done'; else if (introPhase !== 'done') introPhase = 'swing';   // Evelyn se souvient : acceptée ou séance finie = elle reste chez elle ; sinon elle est sur la balançoire   // seule une séance TERMINÉE est retenue ; accepter sans aller au bout, ou recharger la page, ramène Evelyn sur la balançoire
     const IN = { s: 'boot', t: 0, life: 0, talkUntil: 0, far: false, jOpen: false, jLen: 0, lastObs: '', lastObsAt: 0, gy: 0 };
     let evSwOn = false, evSw = null, evTh = 0;
     window.__evelyn = function () {                                 // F12 : __evelyn() -> où est-elle, visible ou non
@@ -3878,7 +3912,7 @@ function buildHouse(parent, opts) {
       IN.s = 'offer';
       evSay(text, [TXT.yes, TXT.no], function (i) {
         if (i === 0) introAccept();
-        else { evSay(pickLine(S.refuse)); IN.s = 'refused'; IN.t = 0; IN.far = false; }
+        else { evSay(pickLine(S.refuse)); IN.s = 'refused'; IN.t = 0; IN.far = false; choiceBump('refused'); }
       });
     }
     evBellHook = function (who) {                                  // la sonnette pendant qu'elle est sur la balançoire : elle vient au perron et te propose la nuit chez elle (que tu aies refusé ou non avant)
@@ -3891,7 +3925,7 @@ function buildHouse(parent, opts) {
     };
     function introAccept() {                                      // elle descend de la balançoire et part préparer la salle
       evSay(TXT.accept);
-      introPhase = 'accepted'; introSave('accepted');
+      introPhase = 'accepted'; introSave('accepted'); choiceBump('accepted');
       IN.gy = introGround(); evSwOn = false;
       EV.steps.length = 0; EV.mode = 'stand'; EV.node = 'outside'; EV.seatId = null; EV.y = IN.gy; EV.yaw = 0;
       IN.s = 'walk'; IN.t = 0;
@@ -3913,10 +3947,10 @@ function buildHouse(parent, opts) {
     // ═════════ SA VIE ENTRE LES SÉANCES : plus de scripts répétitifs. Elle écrit, elle réagit à ce que tu fais, c'est tout ═════════
     const NOTE_Q = [];
     // ── JOURNAL DE SA JOURNÉE : ce qui s'est vraiment passé depuis son réveil (séance ou pas, coupée ou pas). Il sert à son carnet : elle revoit sa journée avant d'écrire. ──
-    const DAYLOG_KEY = 'bt_evelyn_daylog';
+    const DAYLOG_KEY = 'neige.daylog';
     function dayRead() { try { const d = JSON.parse(localStorage.getItem(DAYLOG_KEY) || 'null'); return d && Array.isArray(d.ev) ? d : { ev: [], over: false }; } catch (e) { return { ev: [], over: false }; } }
     function dayWrite(d) { try { localStorage.setItem(DAYLOG_KEY, JSON.stringify(d)); } catch (e) { /* rien */ } }
-    function pagePending() { try { return !!localStorage.getItem('bt_evelyn_page_due'); } catch (e) { return false; } }
+    function pagePending() { try { return !!localStorage.getItem('neige.pagedue'); } catch (e) { return false; } }
     function dayNote(t) {
       t = String(t || '').trim().slice(0, 200); if (!t) return;
       const d = dayRead();
@@ -3933,7 +3967,7 @@ function buildHouse(parent, opts) {
     const DAY_TXT = { light: 'They touched the lights of your house.', door: 'They opened or closed a door in your house.', journal: 'They opened or wrote in your private journal.', drawer: 'They opened your drawer or your wardrobe.' };
     function diaryNote(k) { if (DAY_TXT[k]) dayNote(DAY_TXT[k]); if (NOTE_Q.length < 5 && NOTE_Q.indexOf(k) < 0) NOTE_Q.push(k); }
     function secretPage(kind) {
-      const last = localStorage.getItem('bt_evelyn_lastpage') || '';
+      const last = localStorage.getItem('neige.lastpage') || '';
       const date = new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5);
       if (!kind && NOTE_Q.length) kind = NOTE_Q.shift();                   // ce que tu as fait chez elle passe avant
       if (!kind && Math.random() < 0.25) {                                // parfois une de ses vraies pensées (mémoire de la séance), si elle est nouvelle
@@ -3941,17 +3975,17 @@ function buildHouse(parent, opts) {
           const m = JSON.parse(localStorage.getItem('bt_evelyn_memory') || '{}');
           const th = [].concat(m.thoughts || [], m.secrets || []).map(function (x) { return x && (x.text || x.t); }).filter(Boolean);
           const t = th.length ? th[Math.floor(Math.random() * th.length)] : '';
-          if (t && t !== last) { localStorage.setItem('bt_evelyn_lastpage', t); return date + ' — ' + t; }
+          if (t && t !== last) { localStorage.setItem('neige.lastpage', t); return date + ' — ' + t; }
         } catch (e) { /* rien */ }
       }
       const pool = DIARY[kind] || DIARY.general;
       let t = pool[Math.floor(Math.random() * pool.length)];
       for (let k = 0; k < 8 && t === last; k++) t = pool[Math.floor(Math.random() * pool.length)];
-      try { localStorage.setItem('bt_evelyn_lastpage', t); } catch (e) { /* rien */ }
+      try { localStorage.setItem('neige.lastpage', t); } catch (e) { /* rien */ }
       return date + ' — ' + t;
     }
     // ═════════ LA PAGE D'APRÈS SÉANCE : écrite par SON IA (sa pensée secrète). Si le Worker ne répond pas, on la garde en attente et on réessaie ═════════
-    const PAGE = { busy: false, next: 0 }, PAGE_KEY = 'bt_evelyn_page_due';
+    const PAGE = { busy: false, next: 0 }, PAGE_KEY = 'neige.pagedue';
     function pageLog(t) { console.log('[carnet] ' + t); }
     function sessionPage() {
       try { localStorage.setItem(PAGE_KEY, new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5)); } catch (e) { /* rien */ }
@@ -3982,10 +4016,10 @@ function buildHouse(parent, opts) {
     }
     // rattrapage UNE fois : la dernière page toute faite redevient « à écrire »
     try {
-      if (!localStorage.getItem('bt_evelyn_page_repair')) {
+      if (!localStorage.getItem('neige.pagerepair')) {
         const old = (localStorage.getItem('bt_evelyn_journal') || '').match(/(\d[\d\/.\-]+) — (A session today\.|We talked today\.|Une séance aujourd’hui\.|Nous avons parlé aujourd’hui\.)/g);
         if (old) localStorage.setItem(PAGE_KEY, old[old.length - 1].split(' — ')[0]);
-        localStorage.setItem('bt_evelyn_page_repair', '1');
+        localStorage.setItem('neige.pagerepair', '1');
       }
     } catch (e) { /* rien */ }
     // ═════════ LUI PARLER HORS SÉANCE : Entrée (ou un clic sur elle) ouvre la réponse, son IA répond. Les phrases toutes faites = seulement en panne ═════════
@@ -4188,7 +4222,7 @@ function buildHouse(parent, opts) {
       if (!evAvatar && !avatarFailed) return;                      // pas encore chargée (ou, si elle ne charge pas du tout, on joue quand même avec une silhouette)
       const cx = camera.position.x, cz = camera.position.z, dS = Math.hypot(cx, cz + 7.5);
       if (IN.s === 'boot') {
-        if (introPhase === 'swing') { Object.keys(doors).forEach(function (k) { if (k.indexOf('door:') === 0) { doors[k].goal = 0; doors[k].openT = 0; } }); evSwOn = true; IN.s = 'idle'; IN.t = 0; EV.steps.length = 0; evAnim('sit'); }
+        if (introPhase === 'swing') { Object.keys(doors).forEach(function (k) { if (k.indexOf('door:') === 0) { doors[k].goal = 0; doors[k].openT = 0; } }); evSwOn = true; IN.s = (choiceGet().refused || introLoad().refused) > 0 ? 'refused' : 'idle'; IN.t = 0; EV.steps.length = 0; evAnim('sit'); }     // tu l'avais déjà refusée : elle ne refait pas son appel d'accueil
         else if (introPhase === 'accepted') { IN.s = 'ready'; IN.t = 0; try { window.EvelynTherapy && window.EvelynTherapy.accept(); } catch (e) { /* rien */ } }
         else IN.s = 'off';
       }
@@ -4215,8 +4249,8 @@ function buildHouse(parent, opts) {
           IN.s = 'offer'; IN.atDoor = true; IN.t = 0;
           evSay(again ? S.bellAgain : S.bellFirst, [TXT.yes, TXT.no], function (i) {
             IN.atDoor = false;
-            if (i === 0) { evSay(TXT.accept); introPhase = 'accepted'; introSave('accepted'); IN.s = 'enter'; IN.t = 0; evPush(stepGoto('w2')); }     // elle ouvre la porte et te laisse entrer
-            else { evSay(pickLine(S.bellRefuse)); IN.s = 'bellback'; IN.t = 0; }
+            if (i === 0) { evSay(TXT.accept); introPhase = 'accepted'; introSave('accepted'); choiceBump('accepted'); IN.s = 'enter'; IN.t = 0; evPush(stepGoto('w2')); }     // elle ouvre la porte et te laisse entrer
+            else { evSay(pickLine(S.bellRefuse)); IN.s = 'bellback'; IN.t = 0; choiceBump('bellRefused'); }
           });
         } else {
           evAnim('walk'); EV.yaw = Math.atan2(dx, dz);
@@ -4736,7 +4770,7 @@ function buildHouse(parent, opts) {
     function loadBooksAll() { return loadBooksFn ? loadBooksFn() : Promise.resolve(); }
 
     // ── mémoire de position : si tu quittes le jeu dans la maison, tu reviens là où tu étais (pas devant la porte) ──
-    const POS_KEY = 'bt_house_pos';
+    const POS_KEY = 'neige.save';
     let posTimer = 0, lastSaved = '', restoreDone = false;
     const t0 = performance.now();
 
@@ -4822,7 +4856,8 @@ function buildHouse(parent, opts) {
       // zone du joueur
       const inside = Math.abs(l.x) < W / 2 && l.z > -D / 2 && l.z < D / 2;
       insideNow = inside;
-      if (inside !== insideLast) {                                          // entrer / sortir : neige-world.js est prévenu (musique éventuelle)
+      if (inside !== insideLast) {
+        try { neigeMusicZone(inside); } catch (e) { }                       // la musique de la neige suit le joueur (dehors / dedans)                                          // entrer / sortir : neige-world.js est prévenu (musique éventuelle)
         if (insideLast !== null || inside) { try { if (opts.onInside) opts.onInside(inside); } catch (e) { } }
         insideLast = inside;
       }

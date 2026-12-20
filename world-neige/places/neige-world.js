@@ -1,5 +1,5 @@
-// places/neige-world.js : le monde « Neige » tout seul, lancé par world_base.html?world=neige.js
-// Forêt enneigée + balançoire + maison d'Evelyn (places/neige.js). Aucun lien avec home.js, dreamcore.js ni l'asile.
+// world-neige/places/neige-world.js : le monde « Neige » tout seul, lancé par world_base.html?world=neige.js
+// Forêt enneigée + balançoire + maison d'Evelyn (world-neige/places/neige.js). Aucun lien avec home.js, dreamcore.js ni l'asile.
 // (il remplace ce que dreamcore.js faisait pour la neige : choix de la scène, mouvements pendant la balançoire, clics, sauvegarde)
 import * as THREE from 'three';
 import * as NEIGE from './neige.js';
