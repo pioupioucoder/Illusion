@@ -8,6 +8,9 @@
 // Une nouvelle donnée à sauvegarder ? Ajoute-la dans KEYS : export, import, reset et synchro la prennent en compte.
 //
 // NEIGE (Snow house) : pareil avec le préfixe « neige. » (neige.save, neige.accueil, neige.evelyn, neige.choices, neige.evelynpos, neige.lights, neige.doors...).
+// LOOSER GIRL / FINALLY MINE : préfixe « looser-girl.finally-mine. » (.save = dernier état du jeu, .endings = fins vues).
+// ETERNAL : préfixe « eternal. » (eternal.save = position, regard et temps du ciel).
+// HOME (la maison de Zephyr) : préfixe « zephyr-memory-house. » (livre, mots de la boîte à musique).
 // RÈGLE : chaque monde a SES clés, avec le nom du monde devant. Pour le Dreamcore, TOUTES les clés commencent par « dreamcore. »
 // (dreamcore.save, dreamcore.last, dreamcore.cat, dreamcore.choices). Les réglages (volume, muet) sont communs à tous les mondes.
 
@@ -46,6 +49,17 @@
         neigeLastPage:'neige.lastpage',   // NEIGE : dernière page écrite
         neigePageRepair: 'neige.pagerepair', // NEIGE : réparation du carnet déjà faite
         neigeLastLines: 'neige.lastlines',// NEIGE : dernières répliques d'Evelyn (pour ne pas les répéter)
+        // ── LOOSER GIRL > FINALLY MINE (world-looser-girl/finally-mine/) : TOUTES les clés commencent par « looser-girl.finally-mine. » ──
+        looserFinallySave: 'looser-girl.finally-mine.save',  // FINALLY MINE : dernier état du jeu (position du joueur, d'Es, répliques/voix off déjà dites, porte, couteau, coups reçus, position de la musique)
+        looserFinallyEnd:  'looser-girl.finally-mine.endings', // FINALLY MINE : nombre de fois où tu as fini la partie (victoire ou mort)
+        // ── ETERNAL (world-eternal/) : TOUTES les clés commencent par « eternal. » ──
+        eternalSave: 'eternal.save',     // ETERNAL : où tu es (position + regard) et le temps du ciel (jour, crépuscule, nuit)
+        // ── LOOSER GIRL > HOME (la maison de Zephyr) : TOUTES les clés commencent par « zephyr-memory-house. » ──
+        housePdfPage: 'zephyr-memory-house.pdf-page',   // HOME : page du livre du petit théâtre (lecteur de PDF)
+        housePdfWord: 'zephyr-memory-house.pdf-word',   // HOME : mot où la lecture s'est arrêtée dans cette page
+        houseWordsBag: 'zephyr-memory-house.words-bag', // HOME : mots de Zephyr pas encore sortis de la boîte à musique
+        houseTv:       'zephyr-memory-house.tv',        // HOME : la télé de la chambre (world-looser-girl/home/objects/tv.js) : { isOn, volume, disk }
+        houseComputer: 'zephyr-memory-house.computer',  // HOME : l'ordinateur (world-looser-girl/home/objects/computer.js) : compte YouTube, dernière vidéo, activités
         evelyn:    'bt_evelyn_memory',    // mémoire d'Evelyn (séances : therapist-memory.js + « mind » : avatar-mind.js)
         tv:        'bt_tv_state',         // la télé de la chambre (tv.js) : { isOn, volume, disk } = allumée ? + dernière disquette
         computer:  'bt_computer_state',   // l'ordinateur (computer.js) : compte YouTube, chaînes, dernière vidéo vue, activités récentes
@@ -89,6 +103,9 @@
         neigeEvelynPos: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         neigeLights:  function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         neigeDoors:   function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        houseTv:       function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
+        houseComputer: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o) && o.v); },
+        eternalSave:      function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcore:        function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcoreCat:     function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcoreChoices: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
@@ -111,7 +128,7 @@
     proto.setItem = function (k, v) {
         const result = origSet.call(this, k, v);
         const field = this === localStorage ? FIELD_OF[k] : undefined;
-        if (field && field !== 'player' && field !== 'dreamcore' && field !== 'dreamLast' && field !== 'neigeSave' && field !== 'neigeEvelynPos') scheduleSync();
+        if (field && field !== 'player' && field !== 'dreamcore' && field !== 'dreamLast' && field !== 'neigeSave' && field !== 'neigeEvelynPos' && field !== 'looserFinallySave' && field !== 'eternalSave' && field !== 'housePdfPage' && field !== 'housePdfWord') scheduleSync();
         return result;
     };
 
@@ -140,6 +157,8 @@
         };
         if (d.save || d.player) return true;
         if (d.neigeSave || d.neigeChoices || d.neigeAccueil || d.neigeEvelyn) return true;      // une partie de la neige compte aussi comme une progression
+        if (d.eternalSave || d.housePdfPage || d.houseTv || d.houseComputer) return true;   // une partie d'Eternal compte aussi comme une progression (export, reset)
+        if (d.looserFinallySave || d.looserFinallyEnd) return true;   // une partie de Looser Girl > Finally mine compte aussi (cloud, export, reset)
         if (d.dreamcore || d.dreamcoreChoices) return true;     // une partie de Dreamcore compte comme une progression (cloud, export, reset)
         const ev = parse(d.evelyn);
         if (ev && ev.sessions > 0) return true;          // Evelyn a déjà reçu le joueur
@@ -187,6 +206,17 @@
                 if (old && !rawGet(KEYS[f])) rawSet(KEYS[f], old);
             });
         } catch (e) { console.warn('save-data: reprise des anciennes clés de la neige impossible', e); }
+    })();
+
+    // ─── Home : les anciennes clés deviennent zephyr-memory-house.* (une seule fois ; les anciennes restent, rien n'est perdu) ───
+    (function migrateHome() {
+        const OLD = { housePdfPage: 'memory-pdf-page', housePdfWord: 'memory-pdf-word', houseWordsBag: 'illusion-zephyr-words-bag-v1', houseTv: 'bt_tv_state', houseComputer: 'bt_computer_state' };
+        try {
+            Object.keys(OLD).forEach(function (f) {
+                const old = rawGet(OLD[f]);
+                if (old && !rawGet(KEYS[f])) rawSet(KEYS[f], old);
+            });
+        } catch (e) { console.warn('save-data: reprise des anciennes clés de Home impossible', e); }
     })();
 
     // ─── Export / import ────────────────────────────────────────────

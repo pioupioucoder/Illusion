@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <!-- Monde Dreamcore (?world=dreamcore.js) : son propre loader + les réglages du jeu (volume, muet). Les autres mondes gardent loader.js. -->
-<script>document.write('<script src="' + (/[?&]world=dreamcore\.js(&|$)/.test(location.search) ? 'world-dreamcore/loader-dreamcore.js' : /[?&]world=neige\.js(&|$)/.test(location.search) ? 'world-neige/loader-neige.js' : 'loader.js') + '"><\/script>');</script>
+<script>document.write('<script src="' + (/[?&]world=dreamcore\.js(&|$)/.test(location.search) ? 'world-dreamcore/loader-dreamcore.js' : /[?&]world=neige\.js(&|$)/.test(location.search) ? 'world-neige/loader-neige.js' : /[?&]world=finally-mine\.js(&|$)/.test(location.search) ? 'world-looser-girl/finally-mine/loader-finally-mine.js' : 'loader.js') + '"><\/script>');</script>
 <script src="save-data.js"></script>
-<script>if (/[?&]world=(dreamcore|neige)\.js(&|$)/.test(location.search)) document.write('<script src="audio-manager.js"><\/script>');</script>
+<script>if (/[?&]world=(dreamcore|neige|finally-mine)\.js(&|$)/.test(location.search)) document.write('<script src="audio-manager.js"><\/script>');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" type="image/png" href="./images/logo.png">
 <title>Illusion</title>
@@ -834,6 +834,7 @@ const worldFile = params.get('world') || 'bedroom.js';
 const WORLD_FILES = {
    'dreamcore.js': 'world-dreamcore/places/dreamcore-world.js',   // le Dreamcore tout seul (menu WORLD)
   'neige.js': 'world-neige/places/neige-world.js',               // la Snow house toute seule (menu WORLD)   // le Dreamcore tout seul (menu WORLD)
+  'finally-mine.js': 'world-looser-girl/finally-mine/places/finally-mine-world.js',   // Looser Girl > Finally mine (ex final stage)
   'home.js': 'places/home.js',
   'bedroom.js':   'places/home.js',
   'apartment.js': 'places/home.js',

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looser Girl</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#1a0309 0%,#050001 70%) fixed;color:#ffe3e8;font-family:Georgia,"Times New Roman",serif}
+  header{text-align:center;padding:42px 16px 10px}
+  h1{margin:0;font:italic 600 clamp(32px,6vw,60px)/1 Georgia,serif;letter-spacing:.08em;color:#ffd6de;text-shadow:0 0 22px #ff2a55}
+  .sub{margin-top:10px;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a}
+  .back{position:fixed;left:16px;top:14px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#a7606d;text-decoration:none}
+  .back:hover{color:#ffd6de}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;max-width:1100px;margin:34px auto;padding:0 20px 50px}
+  .card{position:relative;aspect-ratio:3/4;border:1px solid #3a0a14;border-radius:3px;overflow:hidden;background:#12040a center/cover no-repeat;display:flex;align-items:flex-end;text-decoration:none;color:inherit;opacity:0;transform:translateY(16px);animation:in .7s ease forwards}
+  .card::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(5,0,1,.92))}
+  .card .name{position:relative;z-index:1;padding:18px;font:italic 600 22px/1.1 Georgia,serif;letter-spacing:.04em;text-shadow:0 0 10px #000;width:100%}
+  .card small{display:block;margin-top:6px;font:600 11px Georgia,serif;letter-spacing:.28em;text-transform:uppercase;color:#c9788a}
+  a.card:hover{border-color:#ff2a55;box-shadow:0 0 28px rgba(255,42,85,.35)}
+  .card.soon{filter:grayscale(1) brightness(.55);cursor:default}
+  @keyframes in{to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<a class="back" href="../index.html">← Back</a>
+<header><h1>Looser Girl</h1><div class="sub">Choose a world</div></header>
+<main id="list"></main>
+<script>
+// Liste des mondes de Looser Girl. Pour en ajouter un : remplace une carte « soon » (url: null) par son nom, son image et son url.
+// image : image dans world-looser-girl/images/ (jpg, png ou webp : la page essaie les trois ; si rien, fond sombre)
+// url   : page lancée au clic (null = pas encore jouable : carte grisée « SOON »)
+const WORLDS = [
+  { id: 'finally-mine', name: 'Finally mine', image: 'images/finally-mine', url: '../world_base.html?launch=1&world=finally-mine.js' },
+  { id: 'eternal', name: 'Eternal', image: 'images/eternal', url: 'eternal/index.html' },
+  { id: 'home', name: 'Home', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
+  { id: 'world-4', name: '???', image: 'images/world-4', url: null }
+];
+const list = document.getElementById('list');
+WORLDS.forEach(function (w, i) {
+  const c = document.createElement(w.url ? 'a' : 'div');
+  c.className = 'card' + (w.url ? '' : ' soon'); c.style.animationDelay = (0.15 + i * 0.2) + 's';   // affichés l'un après l'autre
+  if (w.url) c.href = w.url;
+  c.innerHTML = '<div class="name"></div>';
+  c.querySelector('.name').textContent = w.name;
+  const s = document.createElement('small'); s.textContent = w.url ? 'Play' : 'Soon'; c.querySelector('.name').appendChild(s);
+  list.appendChild(c);
+  (function try_(exts) {                                // cherche l'image de la couverture
+    if (!exts.length) return;
+    const im = new Image(); im.onload = function () { c.style.backgroundImage = 'url("' + im.src + '")'; };
+    im.onerror = function () { try_(exts.slice(1)); }; im.src = w.image + '.' + exts[0];
+  })(['jpg', 'png', 'webp']);
+});
+</script>
+</body>
+</html>

@@ -207,6 +207,8 @@ export function createYandere(scene, opts) {
   }
 
   async function chargerLoader() {
+    try { return (await import('three/examples/jsm/loaders/FBXLoader.js')).FBXLoader; }   // le même chemin que world_base.html (donc son garde-fou FBX s'applique aussi à Es)
+    catch (e0) { /* pas de three/examples/ : on essaie three/addons/ puis le CDN */ }
     try { return (await import('three/addons/loaders/FBXLoader.js')).FBXLoader; }
     catch (e) {                                  // pas de « three/addons/ » dans l'importmap : on prend la même version sur le CDN
       return (await import('https://cdn.jsdelivr.net/npm/three@0.' + parseInt(THREE.REVISION, 10) + '.0/examples/jsm/loaders/FBXLoader.js')).FBXLoader;
@@ -260,7 +262,7 @@ export function createYandere(scene, opts) {
     const Loader = await chargerLoader(), loader = new Loader();
     const url = nom => new URL(encodeURIComponent(nom), DOSSIER_AVATAR).href;
     const modele = await loader.loadAsync(url(MODELE));
-    const tex = new THREE.TextureLoader().load(url(TEXTURE), undefined, undefined, function() { echec = new Error('texture ' + TEXTURE + ' introuvable'); }); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; else tex.encoding = THREE.sRGBEncoding;   // récent / r128
+    const tex = new THREE.TextureLoader().load(url(TEXTURE), undefined, undefined, function() { echec = new Error('texture ' + TEXTURE + ' introuvable'); }); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; else if (window.FM_SRGB_OUTPUT) tex.encoding = THREE.sRGBEncoding;   // three r128 (world_base) : la sortie est réglée par finally-mine-world.js (FM_SRGB_OUTPUT = false : sortie « brute », comme l'asile a été dessiné)   // récent / r128
     modele.traverse(function(o) {                // matériau sans lumière : la scène n'en a aucune, sinon elle serait toute noire
       if (!o.isMesh) return;
       const noms = [].concat(o.material).map(function(x) { return x && x.name; }).join(', ');

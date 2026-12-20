@@ -1,0 +1,3 @@
+﻿DEPLACE : avatars\Es -> finally-mine\avatars\Es
+DEPLACE : audio\YandereText -> finally-mine\audio\YandereText
+DEPLACE : audio\Jazmin Bean - Yandere (Almost Official Instrumental) REQUEST.mp3 -> finally-mine\audio\Jazmin Bean - Yandere (Almost Official Instrumental) REQUEST.mp3

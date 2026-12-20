@@ -13,6 +13,6 @@ window.WORLDS = [
     url: 'world_base.html?launch=1&world=neige.js' },
 
   { id: 'looser-girl', name: 'Looser Girl',
-    image: '',
-    url: null }   // pas encore un monde à part : la carte reste grisée (BIENTÔT)
+    image: 'world-looser-girl/images/looser-girl.jpg',   // à créer (si absente : fond sombre)
+    url: 'world-looser-girl/index.html' }   // page à part : elle liste les 4 mondes de Looser Girl (Finally mine, puis 3 bientôt)
 ];

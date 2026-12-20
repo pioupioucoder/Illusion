@@ -1,0 +1,51 @@
+Racine : C:\xampp\htdocs\projet\Illusion
+Arrivee : C:\xampp\htdocs\projet\Illusion\world-looser-girl\home
+
+DEPLACE   images\corridor1.jpg
+DEPLACE   images\corridor2.jpg
+DEPLACE   images\corridor3.jpg
+DEPLACE   images\corridor4.jpg
+DEPLACE   images\corridor5.jpg
+DEPLACE   images\corridor6.jpg
+ABSENT    images\darkwall.png
+DEPLACE   images\tableau.png
+DEPLACE   images\cartonnote.png
+DEPLACE   images\giftzephyr
+DEPLACE   images\die
+DEPLACE   images\nikolajfrigo1.jpg
+DEPLACE   images\nikolajfrigo2.png
+DEPLACE   images\album
+DEPLACE   realitem\0001.bin
+DEPLACE   realitem\0006.bin
+ABSENT    realitem\0001.html
+ABSENT    realitem\0006.html
+DEPLACE   realitem\In Search of Lost Time (Complete Volumes).pdf
+ABSENT    json\zephyr-words.json
+DEPLACE   json\books\player
+DEPLACE   avatars\Robin
+DEPLACE   avatars\BurnedToast
+DEPLACE   videos
+COPIE     videos.php
+COPIE     album.php
+
+home.js : remplace par un renvoi  C:\xampp\htdocs\projet\Illusion\places\home.js  (copie : home.js.bak)
+
+Verification : les anciens objects\tv.js et objects\computer.js sont gardes. Qui les utilise encore ?
+  \objects\bookreader.js:21  //   La liste des images est donnée à l'ouverture (reader.open({ ...livre, images: ["images/album/a.png", ...] })) : voir objects/tv.js (album.php, sinon assets-manifest.json).
+  \objects\tv.js:5  // ILLUSION — LA TÉLÉ (objects/tv.js)
+  \save-data.js:61  houseTv:       'zephyr-memory-house.tv',        // HOME : la télé de la chambre (world-looser-girl/home/objects/tv.js) : { isOn, volume, disk }
+  \objects\computer.js:15  // objects/computer.js — vintage desk + CRT PC + leather chair for the bedroom.
+  \save-data.js:62  houseComputer: 'zephyr-memory-house.computer',  // HOME : l'ordinateur (world-looser-girl/home/objects/computer.js) : compte YouTube, dernière vidéo, activités
+  \engine\items.js:1004  // ---------- grimoire (téléportation) : un livre-item, rangé sur l'étagère (tv.js) ou dans l'inventaire ----------
+  \engine\items.js:1103  window.IllusionItems = api;                     // utilisé par l'étagère (tv.js)
+  \objects\bookreader.js:21  //   La liste des images est donnée à l'ouverture (reader.open({ ...livre, images: ["images/album/a.png", ...] })) : voir objects/tv.js (album.php, sinon assets-manifest.json).
+  \objects\tv.js:5  // ILLUSION — LA TÉLÉ (objects/tv.js)
+  \world-dreamcore\loader-dreamcore.js:492  // Tout repart tout seul à la fin du chargement. Rien à changer dans tv.js ni dans les PNJ.
+  \world-neige\loader-neige.js:543  // Tout repart tout seul à la fin du chargement. Rien à changer dans tv.js ni dans les PNJ.
+  \loader.js:483  // Tout repart tout seul à la fin du chargement. Rien à changer dans tv.js ni dans les PNJ.
+  \save-data.js:61  houseTv:       'zephyr-memory-house.tv',        // HOME : la télé de la chambre (world-looser-girl/home/objects/tv.js) : { isOn, volume, disk }
+  \save-data.js:64  tv:        'bt_tv_state',         // la télé de la chambre (tv.js) : { isOn, volume, disk } = allumée ? + dernière disquette
+  \objects\computer.js:15  // objects/computer.js — vintage desk + CRT PC + leather chair for the bedroom.
+  \save-data.js:62  houseComputer: 'zephyr-memory-house.computer',  // HOME : l'ordinateur (world-looser-girl/home/objects/computer.js) : compte YouTube, dernière vidéo, activités
+  \save-data.js:65  computer:  'bt_computer_state',   // l'ordinateur (computer.js) : compte YouTube, chaînes, dernière vidéo vue, activités récentes
+  Ces fichiers sont encore utilises ailleurs : garde objects\tv.js / computer.js tant que ces lignes existent.

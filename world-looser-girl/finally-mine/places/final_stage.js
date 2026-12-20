@@ -1,5 +1,5 @@
-// places/final_stage.js : LE DERNIER DREAMCORE, celui de la yandere (Es). Fichier séparé de dreamcore.js.
-// Chargé par dreamcore.js : import { buildAsile, ASILE_VIGNETTE } from './final_stage.js';  (les deux fichiers doivent être dans le MÊME dossier)
+// world-looser-girl/finally-mine/places/final_stage.js : FINALLY MINE (ex « final stage »), le monde de la yandere (Es).
+// Plus lié au Dreamcore ni à home : chargé par finally-mine/play.html (import { buildAsile } from './places/final_stage.js').
 // Il ne dépend de rien d'autre que de three et de ce que dreamcore.js lui passe (env) :
 //   env = { ui, music, fadeMusic, dvEl, musicUrl, voiceBase? }   (voix et modèle d'Es : voir engine/yandere-core.js)
 // buildAsile(env) renvoie un monde avec la même forme que les autres : { scene, fog, isAsile, speed, noJump, frozen, reset, click, collide, update }.
@@ -144,7 +144,8 @@ export function buildAsile(env) {
     };
     return out.reduce(function(a, c) { return a.concat(cut(c)); }, []);
   }
-  function say(id) {                                                                 // affiche + prononce la réplique, renvoie sa durée (s)
+  const FM_LOG = (...a) => { try { console.info('[Finally mine]', ...a); } catch (e) { /* rien */ } };   // journal de la partie (console F12) : mets false pour couper
+  function say(id) { FM_LOG('réplique', id, '| coups reçus :', st.caught || 0, '| il manque :', (typeof LOSE_NEED !== 'undefined' ? LOSE_NEED.filter(function(k) { return !(st.said && st.said[k]); }).join(',') : '?'));                                                                 // affiche + prononce la réplique, renvoie sa durée (s)
     const len = voiceLen(id); const tx = LINES[id] === undefined ? id : LINES[id];
     const ch = tx ? chunkText(tx) : [], tot = ch.reduce(function(a, c) { return a + c.length + 8; }, 0) || 1; let acc = 0;
     sub = ch.length ? { ch: ch, cum: ch.map(function(c) { acc += c.length + 8; return acc / tot; }), age: 0, len: len, file: VOICE && core.has(id), started: false, i: 0 } : null;
@@ -897,7 +898,8 @@ export function buildAsile(env) {
   }
   const CATCH_END = 3;   // nombre de fois qu'elle doit t'attraper pour que l'asile se termine (plus de combat : c'est la nouvelle fin)
   function getCut() {
-    st.caught = (st.caught || 0) + 1; if (st.caught >= CATCH_END) { st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
+    st.caught = (st.caught || 0) + 1; FM_LOG('elle te touche : coup', st.caught, '/', CATCH_END);
+    if (st.caught >= CATCH_END) { st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
     st.down = 1.5; st.cut = 1.4; st.cutS = bladeSide(); st.shake = 0.45; sfx.thud(); noise(0.25, 0.7, 6000); tone(900, 200, 0.18, 'sawtooth', 0.25); pads(false);
     clawC.width = innerWidth; clawC.height = innerHeight; clawC.style.display = 'block';
     if (st.mode !== 'end') { sayLater('*laugh'); const h = HURT[st.caught - 1]; if (h && !(st.said && st.said[h])) sayLater(h); }   // elle rit, puis « Don't let your guard down » (1re) / « Why can't you love me? » (2e)
@@ -1178,6 +1180,9 @@ export function buildAsile(env) {
       applyLift(); setRoomLit(1); showKnife(); hud(); st.intro = 0; st.wk = 0; dreamReset(false);
       clearChunks(); room.visible = !st.doorShut;
       if (es.state === 'windup') { es.state = 'search'; es.route = null; es.calm = 2; }
+      // reprise après avoir quitté le jeu : dans le labyrinthe, Es repart toujours de l'état « elle te cherche » (un état figé dans la sauvegarde pouvait l'empêcher d'attaquer à jamais)
+      if (st.mode === 'maze' && ['windup', 'turn', 'hurt', 'getup', 'watch', 'flee', 'hidden', 'chase'].indexOf(es.state) >= 0) { es.state = 'search'; es.route = null; es.goal = null; es.last = null; es.pause = 1; es.calm = 2; }
+      if (st.mode === 'maze') { es.fadeT = 0; es.stare = 0; es.spotted = false; es.unseen = 0; es.happy = 0; st.stCd = 0; st.down = 0; st.cut = 0; st.ghost = null; st.huntT = Math.min(st.huntT || 0, 8); FM_LOG('reprise de la partie : coups', st.caught || 0, '| répliques dites :', Object.keys(st.said || {}).join(',')); }
       if (st.cut > 0) { clawC.width = innerWidth; clawC.height = innerHeight; clawC.style.display = 'block'; }
       if (d.st.musicOn) {
         startMusic();
@@ -1263,6 +1268,7 @@ export function buildAsile(env) {
           if (st.l2 && !st.l3 && a > 4.0 && !voiceBusy()) { st.l3 = true; st.tW = a + 1.0; }
         }
         if (a > 90 && !st.l3) { st.l3 = true; st.tW = a; }                              // sécurité si une voix ne finit jamais
+        if (st.l3 && !st.fmEndLog) { st.fmEndLog = 1; FM_LOG('fin : dernières répliques finies à', a.toFixed(1), 's -> fondu au blanc (', lost ? 'perdu' : 'gagné', ')'); }
         if (st.l3) {                                                                    // la fin se fond dans le blanc une fois la voix terminée
           white = clampv((a - st.tW) / 1.8, 0, 1); if (!st.mf) { st.mf = true; fadeMusic(0, 1800); }
           if (a > st.tW + 2.0) { exit = true; white = 1; }
