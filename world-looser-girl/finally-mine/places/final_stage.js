@@ -90,7 +90,24 @@ export function buildAsile(env) {
     unlock() { tone(420, 300, 0.09, 'square', 0.2); setTimeout(function() { tone(260, 160, 0.12, 'square', 0.22); noise(0.1, 0.3, 2500); }, 140); },
     sting() { noise(1.0, 0.85, 3200); tone(520, 80, 0.9, 'sawtooth', 0.32); },
     scare() { noise(1.6, 1.0, 7000); tone(1300, 260, 0.7, 'sawtooth', 0.45); tone(2600, 1900, 0.35, 'square', 0.18); tone(55, 22, 1.1, 'sine', 1.0); setTimeout(function() { noise(0.5, 0.8, 1500); tone(70, 25, 0.8, 'sine', 0.9); tone(900, 200, 0.4, 'sawtooth', 0.3); }, 170); },   // jumpscare : bruit blanc, cri, grosse basse, puis un 2e choc
-    beat(v) { tone(68, 38, 0.13, 'sine', 0.6 * v); }
+    beat(v) { tone(68, 38, 0.13, 'sine', 0.6 * v); },
+    wet() { noise(0.25, 0.7, 900); tone(140, 45, 0.25, 'sine', 0.8); noise(0.12, 0.5, 3500); },   // impact mouillé d'une balle sur elle
+    breath(v) { noise(1.1, 0.16 * v, 700); tone(95, 70, 1.0, 'sine', 0.1 * v); },                 // souffle lent juste derrière ton oreille
+    drag() { noise(0.55, 0.22, 2800); tone(2300, 1500, 0.5, 'sawtooth', 0.05); },               // une lame qui racle un mur, quelque part dans le noir
+    shot() {                                                                         // détonation : souffle filtré + coup grave (comme le revolver du jeu), volume fixe
+      const A = audio(); if (!A) return;
+      const t0 = A.currentTime, len = Math.floor(A.sampleRate * 0.45), buf = A.createBuffer(1, len, A.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const src = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain();
+      src.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(6000, t0); f.frequency.exponentialRampToValueAtTime(350, t0 + 0.4);
+      g.gain.setValueAtTime(0.9, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45); src.connect(f); f.connect(g); g.connect(A.destination); src.start(t0);
+      const o = A.createOscillator(), og = A.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.22);
+      og.gain.setValueAtTime(0.9, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.26); o.connect(og); og.connect(A.destination); o.start(t0); o.stop(t0 + 0.28);
+      setTimeout(function() { noise(0.8, 0.3, 800); }, 110);                           // écho dans les couloirs
+    },
+    empty() { tone(1500, 700, 0.04, 'square', 0.25); noise(0.03, 0.2, 5000); },
+    pick() { tone(520, 300, 0.07, 'square', 0.2); setTimeout(function() { tone(900, 500, 0.05, 'square', 0.2); noise(0.06, 0.3, 4000); }, 90); },
+    step(v) { tone(82, 42, 0.1, 'sine', 0.75 * v); noise(0.06, 0.32 * v, 700); }   // un pas d'Es (grave et mat)
   };
 
   // ───────────────────────── Es (modèle 3D + voix) : tout est dans engine/yandere-core.js ─────────────────────────
@@ -124,9 +141,33 @@ export function buildAsile(env) {
   const clawC = document.createElement('canvas'); clawC.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;display:none'; ui.appendChild(clawC);      // trace de la lame
   const blurEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;display:none;-webkit-mask-image:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 14%,rgba(0,0,0,1) 64%);mask-image:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 14%,rgba(0,0,0,1) 64%)');   // flou sur les bords (le centre reste net)
   const fullEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;display:none');                                                                                       // flou sur tout l'écran (au réveil)
+  const glitchEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;mix-blend-mode:screen;background:repeating-linear-gradient(0deg,rgba(255,0,40,.22) 0 2px,rgba(0,0,0,0) 2px 5px)');   // parasites rouges quand elle est près
   const tintEl = mk('position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(90,60,130,.55) 100%)');   // teinte violette du rêve
   const gateEl = mk('position:absolute;inset:0;background:#000;color:#f3d6de;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font:600 clamp(15px,2.2vw,22px)/1.6 Georgia,serif;letter-spacing:.04em;z-index:30;pointer-events:none;white-space:pre-line');
   const blackEl = mk('position:absolute;inset:0;background:#000;opacity:1;pointer-events:none;z-index:7');
+  const reticleEl = mk('position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,236,236,.8);box-shadow:0 0 6px #000;pointer-events:none;z-index:8;display:none');   // le rond de visée : la balle part exactement là
+  let reticleOn = false;
+  function ammoHud() { /* plus de compteur : les balles se voient dans le barillet */ }
+  // Le revolver ne va PAS directement dans ta main : il apparaît au milieu de l'écran, monte vers l'emplacement d'objet (en haut à droite) et y reste.
+  // Tant qu'il n'est pas équipé, ta main est libre : un clic ouvre la porte. Équiper / ranger : touche 1 (ou toucher l'emplacement).
+  const GUN_SVG = '<svg viewBox="0 0 56 56"><g stroke="#15171a" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="26" y="14" width="26" height="6" rx="1.5" fill="#7b828b"/><rect x="26" y="20" width="22" height="3" rx="1" fill="#4a4f57"/><rect x="48.5" y="10.5" width="2.6" height="4" fill="#ff6a3c"/><rect x="11" y="11" width="16" height="4" rx="1" fill="#59606a"/><rect x="11" y="7.5" width="2.5" height="4" fill="#15171a"/><path d="M8 22 L15 22 L15 30 L8 30Z" fill="#4a4f57"/><rect x="15" y="13" width="3" height="19" rx="1" fill="#59606a"/><rect x="26" y="13" width="3" height="19" rx="1" fill="#59606a"/><rect x="18" y="15" width="8" height="4" fill="#c9962f"/><rect x="18" y="20.5" width="8" height="4" fill="#c9962f"/><rect x="18" y="26" width="8" height="4" fill="#c9962f"/><path d="M8 29 L17 29 L12 50 Q11 52 8 51 L3 49 Q3 47 4 45Z" fill="#6b4426"/><path d="M17 34 Q23 42 29 34" fill="none"/></g></svg>';
+  const slotEl = mk('position:absolute;right:3%;top:3.5%;width:68px;height:68px;box-sizing:border-box;padding:6px;border:2px solid rgba(255,220,225,.35);border-radius:10px;background:rgba(20,0,6,.55);pointer-events:auto;cursor:pointer;z-index:9;display:none;opacity:0;transition:opacity .25s ease,border-color .2s ease,background .2s ease;touch-action:none;user-select:none');
+  slotEl.innerHTML = GUN_SVG;
+  function slotStyle() { slotEl.style.display = st.gun ? 'block' : 'none'; slotEl.style.borderColor = st.held ? '#ff4a6a' : 'rgba(255,220,225,.35)'; slotEl.style.background = st.held ? 'rgba(120,0,20,.6)' : 'rgba(20,0,6,.55)'; }
+  function toggleGun() { if (!st.gun || st.down > 0 || st.intro > 0 || st.mode === 'end') return; st.held = !st.held; sfx.click(); slotStyle(); }
+  slotEl.addEventListener('pointerdown', function(e) { e.preventDefault(); e.stopPropagation(); toggleGun(); });
+  addEventListener('keydown', function(e) { if (e.code === 'Digit1' || e.code === 'Numpad1') toggleGun(); });
+  function flyGun() {                                                                  // le revolver s'affiche au milieu, puis monte vers l'emplacement
+    const f = mk('position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;z-index:9;pointer-events:none;opacity:0;transform:scale(.6);transition:transform .35s ease-out,opacity .25s ease-out;filter:drop-shadow(0 0 14px rgba(255,60,90,.7))');
+    f.innerHTML = GUN_SVG; slotEl.style.display = 'block'; slotEl.style.opacity = '0';
+    requestAnimationFrame(function() { f.style.opacity = '1'; f.style.transform = 'scale(1)'; });
+    setTimeout(function() {
+      const a = f.getBoundingClientRect(), b = slotEl.getBoundingClientRect();
+      f.style.transition = 'transform .6s cubic-bezier(.45,0,.75,.55),opacity .6s ease-in'; f.style.opacity = '0.9';
+      f.style.transform = 'translate(' + ((b.left + b.width / 2) - (a.left + a.width / 2)) + 'px,' + ((b.top + b.height / 2) - (a.top + a.height / 2)) + 'px) scale(.42)';
+    }, 700);
+    setTimeout(function() { if (f.parentNode) f.parentNode.removeChild(f); slotEl.style.opacity = '1'; sfx.click(); }, 1350);
+  }
   let subT = 0, hintT = 0, fallRed = 0, sub = null;
   // Un long texte n'est jamais affiché d'un bloc : il est découpé en petits morceaux (une phrase ou une moitié de phrase), affichés l'un après l'autre au rythme de la voix.
   const SUB_MAX = 48;   // nombre max de caractères par morceau (baisse-le pour des sous-titres encore plus courts)
@@ -541,7 +582,7 @@ export function buildAsile(env) {
   // ───────────────────────── les chunks du labyrinthe ─────────────────────────
   // Géométrie sans aucun recouvrement : chaque pan de mur est UN quad par face visible (jamais une face tournée vers l'intérieur du bloc plein),
   // et les coins sont des poteaux séparés. Avant, les murs étaient des boîtes qui se chevauchaient aux jonctions → faces coplanaires qui clignotaient.
-  const st = { mode: 'cell', t: 0, unlocked: false, doorOpen: false, doorShut: false, doorA: 0, doorTarget: 0, line: 0, rattleT: 0, flipped: 0, lift: 0, huntAt: 0, deaths: 0, endT: 0, fastT: 0, flash: 0, shake: 0, musicOn: false, attT: 0, respT: 0, gaveHint: false, idleSay: 0, nextAt: 0, unlockAt: 0, laughAt: 0, flk: 0, dip: 0, placed: false };
+  const st = { mode: 'cell', t: 0, unlocked: false, doorOpen: false, doorShut: false, doorA: 0, doorTarget: 0, line: 0, rattleT: 0, flipped: 0, lift: 0, huntAt: 0, deaths: 0, endT: 0, fastT: 0, flash: 0, shake: 0, musicOn: false, attT: 0, respT: 0, gaveHint: false, idleSay: 0, nextAt: 0, unlockAt: 0, laughAt: 0, flk: 0, dip: 0, placed: false, gun: false, held: false, ammo: 0, kick: 0, shotCd: 0, stepT: 0, hinted: false };
   const chunks = new Map(), ckey = (a, b) => a + ',' + b;
   const newG = () => ({ p: [], u: [], i: [] });
   function quad(G, a, b, c, d) {
@@ -716,7 +757,8 @@ export function buildAsile(env) {
       case 'turn': return core.animPour('tourne', es.atkT);                         // Left Turn / Right Turn
       case 'windup': return (es.done && es.t > es.hitAt + 0.35 && st.mode !== 'end' && (st.caught || 0) < CATCH_END) ? core.animPour('rire') : core.animPour('attaque', es.atk);   // après le coup qui te touche : elle rit (Laughing.fbx)                         // StabbingLeft / StabbingRight
       case 'hurt': case 'dead': return core.animPour('touchee', es.stunS);            // Falling Down / Knocked Down
-      case 'getup': return core.animPour('releve', es.hits >= 2);                     // lentement après la 1re touche, vite après la 2e
+      case 'getup': return core.animPour('releve', es.zone || es.hits >= 2);          // balle : tête = lent, torse = moyen, jambes = vite ; couteau : lent puis vite
+      case 'taunt': return core.animPour('rire');                                     // elle se relève en RIANT (Laughing.fbx), puis elle fonce
       default: return 'idle';
     }
   }
@@ -738,10 +780,10 @@ export function buildAsile(env) {
       if (dtm > 0.001) es.spd += (Math.hypot(es.x - es.px, es.z - es.pz) / dtm - es.spd) * 0.25;
       es.pt = now; es.px = es.x; es.pz = es.z;
       // elle regarde devant elle ; vers toi seulement pour attaquer (ou derrière la vitre)
-      core.regard = (es.state === 'windup' || es.state === 'watch' || es.stare > 0) ? Math.atan2(cam.x - es.x, cam.z - es.z)
+      core.regard = (es.state === 'windup' || es.state === 'watch' || es.state === 'taunt' || es.stare > 0) ? Math.atan2(cam.x - es.x, cam.z - es.z)
         : es.state === 'turn' ? es.h0 + (ecart(es.h1, es.h0) - core.angle(es.atkT < 0 ? 'turnLeft' : 'turnRight')) * clampv(es.t / es.dur, 0, 1)
         : (es.state === 'hurt' || es.state === 'getup' || es.state === 'dead') ? null : Math.atan2(es.hx, es.hz);
-      core.fixer = (es.state === 'windup' || es.state === 'watch' || es.stare > 0);      // sa tête ne te suit que quand elle t'attaque (de face) ou te regarde derrière la vitre
+      core.fixer = (es.state === 'windup' || es.state === 'watch' || es.state === 'taunt' || es.stare > 0);      // sa tête ne te suit que quand elle t'attaque (de face) ou te regarde derrière la vitre
       core.pose(es.x, es.z, cam, esAnim(), o, es.spd);
     }
   }
@@ -752,7 +794,168 @@ export function buildAsile(env) {
   glint.position.set(-2.5, 0.08, 4.3); glint.scale.set(0.5, 0.5, 1); S.add(glint);
   const handKnife = new THREE.Group(), blade = creerCouteau(); handKnife.add(blade); handKnife.visible = false; S.add(handKnife);
   blade.children.forEach(function(m, i) { m.material.depthTest = false; m.material.depthWrite = false; m.material.transparent = true; m.renderOrder = 30 + i; });
+
+  // ───────────────────────── le REVOLVER : par terre dans la chambre (comme le couteau avant), déjà chargé (6 balles) ─────────────────────────
+  // Clic dessus pour le prendre (aucun texte). Ensuite clic = tir, partout (cellule, couloirs) : le rond au centre = où part la balle. 6 balles, pas de recharge.
+  // C'est le MÊME modèle que le revolver du jeu : le barillet tourne à chaque tir, la balle tirée disparaît de sa chambre, le chien tombe.
+  // Où la balle touche Es décide de tout : TÊTE = chute lourde et longue ; TORSE = repoussée, chute moyenne ; JAMBES = chute rapide puis elle BOITE (6 s).
+  // Elle crie, du sang reste collé sur la partie touchée. Le bruit d'un tir raté l'attire. Tirer PENDANT son attaque (avant que la lame arrive) l'annule.
+  const GUN_WINS = false;                                                             // false : Es ne meurt JAMAIS, elle tombe et se relève toujours. true : 3 balles qui comptent = Es vaincue (fin « gagnée »)
+  const ZONES = { head: { lie: 1.4, limp: 0 }, body: { lie: 0.6, limp: 0 }, leg: { lie: 0.1, limp: 6 } };   // lie = secondes passées au sol en plus de l'animation ; limp = durée où elle boite
+  function revolverCore() {                                                           // canon vers +x, crosse vers le bas (-y) ; origine = centre du barillet (modèle d'items.js, sans lumière)
+    const g = new THREE.Group(), M = hex => new THREE.MeshBasicMaterial({ color: hex, fog: false });
+    const steel = M(0x808790), dark = M(0x3a3e45), black = M(0x0a0a0b), wood = M(0x8a5a33), brass = M(0xd9a53a), lead = M(0xc3c7cd), sightDot = M(0xff6a3c);
+    const box = (w, h, d, mat, x, y, z, par) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); (par || g).add(m); return m; };
+    const cyl = (r, len, mat, x, y, z, par) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat); m.rotation.z = PI / 2; m.position.set(x, y, z); (par || g).add(m); return m; };
+    const cylG = new THREE.Group(); cylG.position.set(0, 0.009, 0); g.add(cylG);      // barillet : deux plaques + 6 chambres avec leurs balles
+    cyl(0.013, 0.05, dark, 0, 0, 0, cylG); cyl(0.034, 0.006, steel, 0.022, 0, 0, cylG); cyl(0.034, 0.006, steel, -0.022, 0, 0, cylG);
+    const bullets = [];
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3, y = 0.021 * Math.cos(a), z = 0.021 * Math.sin(a);
+      cyl(0.0098, 0.0004, black, -0.0252, y, z, cylG);                                // trou de la chambre (vide = noir)
+      const b = new THREE.Group(); b.position.set(0, y, z); cylG.add(b);
+      cyl(0.0085, 0.048, brass, -0.0025, 0, 0, b); cyl(0.0032, 0.0006, dark, -0.0268, 0, 0, b); cyl(0.0072, 0.007, lead, 0.025, 0, 0, b);   // douille, amorce, pointe
+      bullets.push(b);
+    }
+    cyl(0.011, 0.17, steel, 0.11, 0.03, 0); box(0.15, 0.006, 0.01, steel, 0.115, 0.0435, 0); cyl(0.006, 0.1, dark, 0.075, 0.009, 0);   // canon, rail, tige
+    box(0.1, 0.008, 0.026, steel, -0.005, 0.0485, 0); box(0.05, 0.038, 0.026, steel, -0.052, -0.012, 0); box(0.05, 0.05, 0.004, steel, -0.052, 0.022, 0.013); box(0.05, 0.05, 0.004, steel, -0.052, 0.022, -0.013);   // carcasse
+    box(0.006, 0.012, 0.004, dark, 0.178, 0.0525, 0); box(0.0065, 0.0035, 0.0045, sightDot, 0.178, 0.0585, 0); box(0.008, 0.008, 0.006, dark, -0.05, 0.0562, 0.0075); box(0.008, 0.008, 0.006, dark, -0.05, 0.0562, -0.0075);   // viseur
+    const hammer = new THREE.Group(); hammer.position.set(-0.062, 0.04, 0); g.add(hammer);                 // chien (armé au repos, il tombe au tir)
+    box(0.008, 0.02, 0.008, dark, -0.002, 0.008, 0, hammer); box(0.014, 0.005, 0.008, dark, -0.007, 0.018, 0, hammer); hammer.rotation.z = 0.55;
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0035, 6, 14, PI), dark); guard.position.set(-0.035, -0.03, 0); guard.rotation.z = PI; g.add(guard);
+    box(0.005, 0.015, 0.006, dark, -0.04, -0.032, 0); box(0.045, 0.12, 0.032, wood, -0.085, -0.058, 0).rotation.z = -0.3; box(0.05, 0.01, 0.034, dark, -0.1027, -0.1155, 0).rotation.z = -0.3;
+    const flash = new THREE.Group(); flash.position.set(0.2, 0.03, 0); flash.visible = false; g.add(flash);   // flamme de bouche
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 10), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cone.rotation.z = -PI / 2; cone.position.x = 0.045; flash.add(cone);
+    flash.add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff4d0, depthWrite: false, fog: false })));
+    g.userData = { cyl: cylG, bullets: bullets, hammer: hammer, flash: flash, idx: 0, cur: 0, fireT: 9, dry: false,
+      onFire() { this.idx++; this.fireT = 0; this.dry = false; }, onDry() { this.idx++; this.fireT = 0; this.dry = true; } };
+    return g;
+  }
+  const floorGun = new THREE.Group(); room.add(floorGun);                              // posé par terre, couché sur le côté, là où était le couteau
+  (function() {
+    const core1 = revolverCore(); core1.rotation.x = PI / 2; core1.position.x = -0.03; core1.scale.setScalar(1.7);
+    core1.userData.bullets.forEach(function(b) { b.visible = true; }); floorGun.add(core1); floorGun.position.set(-2.5, 0.06, 4.3); floorGun.rotation.y = 0.7;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, function(g) { puff(g, 32, 32, 30, 0.9, '255,70,90'); }), transparent: true, depthWrite: false, fog: false, opacity: 0.4 }));
+    glow.position.set(-2.5, 0.12, 4.3); glow.scale.set(0.6, 0.6, 1); room.add(glow); floorGun.userData.glow = glow;
+  })();
+  const gunBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.7), new THREE.MeshBasicMaterial({ visible: false })); gunBox.position.set(-2.5, 0.15, 4.3); room.add(gunBox);   // zone cliquable (invisible)
+  const handGun = new THREE.Group(), gunH = revolverCore(); handGun.add(gunH); handGun.visible = false; S.add(handGun);
+  gunH.traverse(function(m) { if (m.material) { m.material.depthTest = false; m.material.depthWrite = false; m.material.transparent = true; m.renderOrder = 40; } });
+  function drawGun(dt, p, cp) {
+    handGun.visible = !!st.gun && !!st.held && st.down <= 0 && st.mode !== 'end' && !(st.intro > 0);
+    if (!handGun.visible) return;
+    const ud = gunH.userData, u = st.kick > 0 ? 1 - st.kick / 0.35 : 1, k = u < 0.1 ? u / 0.1 : Math.max(0, 1 - (u - 0.1) / 0.9);   // recul : la main monte vite, redescend doucement
+    handGun.position.set(cp.x, cp.y, cp.z); handGun.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    gunH.scale.setScalar(1.3); gunH.position.set(0.22, -0.1 + k * 0.015, -0.48 + k * 0.07); gunH.rotation.set(k * 0.38, PI / 2 + 0.12, 0);
+    const loaded = Math.min(6, st.ammo | 0);                                           // une balle de moins dans le barillet à chaque tir
+    for (let i = 0; i < 6; i++) ud.bullets[i].visible = ((i - ud.idx) % 6 + 6) % 6 < loaded;
+    ud.cur += (-ud.idx * PI / 3 - ud.cur) * Math.min(1, dt * 14); ud.cyl.rotation.x = ud.cur;   // le barillet tourne d'une chambre
+    ud.fireT += dt; ud.hammer.rotation.z = ud.fireT < 0.06 ? 0 : Math.min(1, (ud.fireT - 0.06) / 0.25) * 0.55; ud.flash.visible = ud.fireT < 0.07 && !ud.dry;
+  }
+  function gunTick(dt, p) {
+    if (st.kick > 0) st.kick = Math.max(0, st.kick - dt); if (st.shotCd > 0) st.shotCd -= dt;
+    const gk0 = !(st.gun || st.gunTaken); floorGun.visible = gk0; floorGun.userData.glow.visible = gk0; if (gk0) floorGun.userData.glow.material.opacity = 0.3 + 0.25 * Math.sin(st.t * 3);
+    const on = !!st.gun && !!st.held && (st.mode === 'maze' || st.mode === 'cell') && st.down <= 0 && !(st.intro > 0); if (on !== reticleOn) { reticleOn = on; reticleEl.style.display = on ? 'block' : 'none'; }
+  }
+  // Le revolver est l'objet « pistol » de engine/items.js : il va dans TON INVENTAIRE (bouton Hold pour le tenir, glisser les balles dessus pour recharger).
+  // Si le moteur d'items n'est pas chargé par la page (window.IllusionItems absent), l'ancien emplacement dessiné reste en secours.
+  const itemsAPI = () => (window.IllusionItems && window.IllusionItems.add && window.IllusionItems.defs && window.IllusionItems.defs.pistol) ? window.IllusionItems : null;
+  function flyItem(svg, slot, done) {                                                  // l'objet s'affiche GRAND au milieu (pour qu'on comprenne ce que c'est), puis vole vers sa case de l'inventaire
+    const f = mk('position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px 0 0 -95px;z-index:9;pointer-events:none;opacity:0;transform:scale(.5);transition:transform .4s cubic-bezier(.2,1.4,.4,1),opacity .25s ease-out;filter:drop-shadow(0 0 18px rgba(255,60,90,.85))');
+    f.innerHTML = svg; const sv = f.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; }
+    const lab = mk('position:absolute;left:50%;top:calc(50% + 112px);transform:translateX(-50%);z-index:9;pointer-events:none;color:#ffdce5;font:600 clamp(14px,2vw,20px) Georgia,serif;letter-spacing:.3em;text-transform:uppercase;text-shadow:0 0 10px #000,0 0 18px rgba(255,40,90,.8);opacity:0;transition:opacity .3s ease');
+    lab.textContent = 'Revolver';
+    requestAnimationFrame(function() { f.style.opacity = '1'; f.style.transform = 'scale(1)'; lab.style.opacity = '1'; });
+    setTimeout(function() {                                                            // 1,4 s plus tard : il part vers l'inventaire
+      let tx = innerWidth - 50, ty = 50; const a = f.getBoundingClientRect(), b = slot ? slot.getBoundingClientRect() : null;
+      if (b && b.width > 0) { tx = b.left + b.width / 2; ty = b.top + b.height / 2; }
+      lab.style.opacity = '0'; f.style.transition = 'transform .7s cubic-bezier(.5,0,.8,.5),opacity .7s ease-in'; f.style.opacity = '0.95';
+      f.style.transform = 'translate(' + (tx - (a.left + a.width / 2)) + 'px,' + (ty - (a.top + a.height / 2)) + 'px) scale(.3)';
+    }, 1400);
+    setTimeout(function() { if (f.parentNode) f.parentNode.removeChild(f); if (lab.parentNode) lab.parentNode.removeChild(lab); done(); }, 2150);
+  }
+  function takeGun() {
+    const IT = itemsAPI();
+    if (IT) {
+      st.gunTaken = true; sfx.pick();
+      try { IT.add('pistol', 1); } catch (e) { FM_LOG('items.js : impossible d\'ajouter le revolver', e); }
+      const g = document.getElementById('inventoryGrid'); let slot = null;                // sa case dans l'inventaire (la dernière remplie) : elle reste cachée jusqu'à l'arrivée du revolver
+      if (g) g.querySelectorAll('.inventory-slot').forEach(function(x) { if (x.querySelector('.bt-ic')) slot = x; });
+      if (slot) slot.style.visibility = 'hidden';
+      flyItem(IT.defs.pistol.icon, slot, function() {
+        if (slot) slot.style.visibility = ''; sfx.click();
+        try { IT.add('pistol_ammo', 12); IT.use('pistol'); IT.toast('Revolver added to your inventory.'); } catch (e) { FM_LOG('items.js : balles', e); }   // 12 balles : 6 chargées + 6 de rechange
+      });
+      return;
+    }
+    st.gun = true; st.held = false; st.ammo = 6; sfx.pick(); flyGun();
+  }
+  let lastHit = null;                                                                  // le point touché sur Es (monde), pour le sang
+  function clearShot(o, px, pz, y) {                                                   // rien entre toi et le point touché ?
+    if (st.mode === 'cell') {                                                          // dans la chambre : seulement par la porte ouverte
+      if (!st.doorOpen) return false;
+      if (o.z > RZN && pz < RZN) { const k = (o.z - RZN) / (o.z - pz), xa = o.x + (px - o.x) * k; return Math.abs(xa) < DW / 2 - 0.03; }
+      return true;
+    }
+    return los(o.x, o.z, px, pz);
+  }
+  function shotZone(o, d) {                                                            // où la balle touche-t-elle Es ? 'head' | 'body' | 'leg' | null
+    if (['search', 'chase', 'windup', 'turn', 'flee', 'taunt', 'watch'].indexOf(es.state) < 0 || es.vis < 0.5) return null;
+    const h2 = d.x * d.x + d.z * d.z; if (h2 < 1e-6) return null;
+    const t = ((es.x - o.x) * d.x + (es.z - o.z) * d.z) / h2; if (t < 0.1 || t > 32) return null;
+    const px = o.x + d.x * t, pz = o.z + d.z * t, y = o.y + d.y * t, miss = Math.hypot(px - es.x, pz - es.z);
+    if (!clearShot(o, px, pz, y)) return null;
+    let zone = null;
+    if (y >= 1.38 && y <= 1.78 && miss < 0.16) zone = 'head'; else if (y >= 0.78 && y < 1.38 && miss < 0.27) zone = 'body'; else if (y >= 0.0 && y < 0.78 && miss < 0.21) zone = 'leg';
+    if (zone) { const back = 0.14 / Math.sqrt(h2); lastHit = { x: o.x + d.x * (t - back), y: y, z: o.z + d.z * (t - back) }; }   // un peu devant elle : sur la peau
+    return zone;
+  }
+  function gunHit(zone, dir) {
+    const free = es.hits >= 2 && (!GUN_WINS || need(WIN_NEED).length > 0);            // 3e balle : si GUN_WINS = false (ou s'il manque une réplique) elle tombe quand même mais ça ne compte pas
+    try { if (lastHit) core.marquerSang(zone, lastHit.x, lastHit.y, lastHit.z, dir); } catch (e) { FM_LOG('sang impossible', e); }   // le sang reste sur la partie touchée
+    sfx.wet(); st.flash = Math.max(st.flash, 0.45); const busyNow = voiceBusy();
+    setTimeout(function() { try { core.cry(busyNow); } catch (e) { /* tant pis */ } }, 110);   // elle hurle juste APRÈS la détonation (sinon le coup de feu le couvre) ; sa réplique en cours n'est pas coupée
+    if (zone === 'body') { es.x += dir.x * 0.45; es.z += dir.z * 0.45; if (st.mode === 'maze') wallPush(es); es.pt = 0; }   // le torse la repousse
+    es.limp = ZONES[zone].limp;
+    FM_LOG('balle : touchée', zone, '| touches comptées :', es.hits + (free ? 0 : 1), free ? '(ne compte pas)' : '');
+    playerHits(zone, free);
+  }
+  function fire(ray) {                                                                 // secours (sans items.js)
+    const ud = gunH.userData;
+    if (st.ammo <= 0) { ud.onDry(); sfx.empty(); st.shotCd = 0.35; return; }          // plus de balle : clic dans le vide, le barillet tourne quand même
+    st.ammo--; ud.onFire(); shootAt(ray.origin, ray.direction, true);
+  }
+  function shootAt(o, dirIn, sound) {                                                  // une balle part de o dans la direction dirIn
+    if (sound) { try { sfx.shot(); } catch (e) { FM_LOG('son du tir impossible', e); } }   // (avec items.js, c'est le moteur qui joue le son du coup)
+    st.kick = 0.35; st.shotCd = 0.5; st.flash = Math.max(st.flash, 0.3); st.shake = Math.max(st.shake, 0.5);
+    const dir = dirIn.clone().normalize(), zone = shotZone(o, dir);
+    if (zone) gunHit(zone, dir);
+    else if (st.mode === 'maze' && st.doorShut && es.state === 'search') { es.calm = 0; es.pause = 0; st.huntT = Math.min(st.huntT || 0, 1.2); FM_LOG('tir raté : elle a entendu, elle arrive'); }   // le bruit l'attire
+  }
+  if (window.__fmShotHandler) window.removeEventListener('bt-attack', window.__fmShotHandler);   // un seul écouteur, même si le monde est reconstruit
+  window.__fmShotHandler = function(e) {                                               // items.js : le revolver tenu en main a tiré (balles déjà décomptées par le moteur)
+    const d = e && e.detail; if (!d || d.id !== 'pistol' || !itemsAPI()) return;
+    if (!(st.mode === 'maze' || st.mode === 'cell') || st.down > 0 || st.intro > 0 || st.mode === 'end' || !core.ready || !d.origin || !d.dir) return;
+    shootAt(d.origin, d.dir, false);
+  };
+  window.addEventListener('bt-attack', window.__fmShotHandler);
+  function stepsUpdate(dt, p) {                                                       // on l'ENTEND avant de la voir : pas lourds, de plus en plus rapides quand elle court
+    if (st.mode !== 'maze' || !st.doorShut) return;
+    const run = es.state === 'chase' && es.spd > 2.2, walk = (es.state === 'search' || es.state === 'flee') && es.spd > 0.6;
+    if (!run && !walk) { st.stepT = 0.15; return; }
+    st.stepT -= dt; if (st.stepT > 0) return;
+    const d = Math.hypot(p.x - es.x, p.z - es.z); if (d > 22) { st.stepT = 0.4; return; }
+    st.stepT = run ? clampv(1.15 / es.spd, 0.13, 0.4) : 0.58;
+    let v = clampv(1.05 - d / 22, 0.08, 1) * (run ? 1 : 0.45); if (!los(p.x, p.z, es.x, es.z)) v *= 0.55;   // à travers un mur : étouffé
+    sfx.step(v);
+  }
+  function pulseFog(t) {                                                              // quand elle est près, la visibilité « respire » (le brouillard pulse)
+    if (st.mode !== 'maze') return;
+    const k = es.near > 0.45 ? es.near : 0;
+    S.fog.density = FOG_D0 * (1 - 0.28 * st.lift) * (1 + 0.3 * k * (0.5 + 0.5 * Math.sin(t * 43 + Math.sin(t * 7) * 3)));
+  }
   function drawHand(dt, p, cp) {
+    drawGun(dt, p, cp);
     handKnife.visible = st.knife && st.down <= 0 && st.mode !== 'end';
     if (!handKnife.visible) return;
     if (st.swing > 0) st.swing = Math.max(0, st.swing - dt);
@@ -804,10 +1007,11 @@ export function buildAsile(env) {
   function resetAll() {
     clearChunks();
     Object.assign(st, { v: 2, mode: 'cell', t: 0, doorOpen: false, doorShut: false, doorA: 0, doorTarget: 0, rattleT: 0, lift: 0, endT: 0, flash: 0, shake: 0, musicOn: false, mf: false, idleSay: 20, nr: -1, beat: 0, flk: 6, dip: 0, placed: false, intro: 1, it: 0, wk: 0, skip: false, caught: 0,
-      knife: false, swing: 0, swingS: 1, down: 0, cut: 0, cutS: 1, l1: false, l2: false, l3: false, tW: 0, asy: 0, idleN: 0, ghost: null, said: {}, huntT: 12, ambushes: 0, endPose: false, endArgs: null, endA: null, stCd: 0 });
+      knife: false, gun: false, gunTaken: false, held: false, ammo: 0, kick: 0, shotCd: 0, stepT: 0, hinted: false, swing: 0, swingS: 1, down: 0, cut: 0, cutS: 1, l1: false, l2: false, l3: false, tW: 0, asy: 0, idleN: 0, ghost: null, said: {}, huntT: 5, ambushes: 0, endPose: false, endArgs: null, endA: null, stCd: 0 });
     doorPivot.rotation.y = 0; applyLift(); setRoomLit(1); floorM.visible = ceilM.visible = false; room.visible = true;
-    Object.assign(es, { state: 'watch', vis: 0, route: null, goal: null, near: 0, happy: 0, hits: 0, last: null, unseen: 0, pathT: 0, pause: 0, calm: 0, t: 0, done: false, spd: 0, pt: 0, hx: 0, hz: 1, fadeT: 0, stare: 0, spotted: false });
-    esPlace(0, RZN - 0.85, 1.56); showKnife(); handKnife.visible = false; pads(false);
+    Object.assign(es, { limp: 0, zone: null, state: 'watch', vis: 0, route: null, goal: null, near: 0, happy: 0, hits: 0, last: null, unseen: 0, pathT: 0, pause: 0, calm: 0, t: 0, done: false, spd: 0, pt: 0, hx: 0, hz: 1, fadeT: 0, stare: 0, spotted: false });
+    esPlace(0, RZN - 0.85, 1.56); showKnife(); handKnife.visible = false; handGun.visible = false; floorGun.visible = true;
+    (function() { const IT = itemsAPI(); if (!IT) return; try { const hi = IT.heldInfo && IT.heldInfo(); if (hi && hi.id === 'pistol') IT.hold('pistol'); IT.remove('pistol', IT.count('pistol')); IT.remove('pistol_ammo', IT.count('pistol_ammo')); } catch (e) { /* tant pis */ } })(); core.effacerSang(); ammoHud(); slotStyle(); slotEl.style.opacity = '1'; pads(false);
     redEl.style.transition = 'none'; redEl.style.opacity = '0'; flashEl.style.opacity = '0'; clawC.style.display = 'none'; subEl.style.opacity = '0'; sub = null; hintEl.style.opacity = '0'; hudEl.style.opacity = '0';
     stopVoice(); vq.length = 0; vEnd = 0; fallRed = 0; sub = null; dreamReset(true);
   }
@@ -875,11 +1079,15 @@ export function buildAsile(env) {
   }
 
   // ── combat ──
-  function playerHits() {
-    es.hits++; st.lift = es.hits / 3; applyLift(); sfx.thud(); sfx.click(); st.flash = 0.25; st.shake = 0.25; pads(false);
-    es.stunS = es.hits === 2 ? 1 : -1;      // 1re : Falling Down, 2e : Knocked Down, 3e : Falling Down es.t = 0; es.route = null; es.near = 0; core.rejouer();
-    if (es.hits >= 3) { es.state = 'dead'; st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
-    else { es.state = 'hurt'; es.dur = core.duree(es.stunS < 0 ? 'fall' : 'knocked') || 1.6; const h = HURT[es.hits - 1]; if (!(st.said && st.said[h])) sayLater(h); }
+  function playerHits(zone, free) {                                                   // zone : 'head' | 'body' | 'leg' (balle) ; rien = coup de couteau comme avant. free = ne compte pas dans les 3 touches
+    if (!free) es.hits++;
+    st.lift = es.hits / 3; applyLift(); sfx.thud(); sfx.click(); st.flash = 0.25; st.shake = 0.25; pads(false);
+    const Z = ZONES[zone];
+    es.zone = Z ? zone : null;
+    es.stunS = Z ? zone : (es.hits === 2 ? 1 : -1);      // balle : chute selon la zone ; couteau : 1re Falling Down, 2e Knocked Down
+    es.t = 0; es.route = null; es.near = 0; es.fadeT = 0; core.rejouer();
+    if (es.hits >= 3 && !free) { es.state = 'dead'; st.mode = 'end'; st.endT = 0; try { music.volume = Math.max(0, music.volume * 0.6); } catch (e) { /* rien */ } }
+    else { es.state = 'hurt'; es.dur = (core.duree(core.animPour('touchee', es.stunS)) || 1.6) + (Z ? Z.lie : 0); const h = HURT[es.hits - 1]; if (!free && h && !(st.said && st.said[h])) sayLater(h); }
     hud();
   }
   function startStrike() {
@@ -943,8 +1151,9 @@ export function buildAsile(env) {
     return best;
   }
   function vanishNow(p) {                                                            // tu l'as vue : elle disparaît et réapparaît cachée ailleurs
+    try { core.afterimage(0.7); } catch (e) { /* rien */ }                          // elle se dissout : son fantôme reste un instant, puis s'efface
     const c = pickHidden(p); if (c) esPlace(cxOf(c[0]), czOf(c[1]), 1.56);
-    es.route = null; es.pause = 2 + Math.random() * 2; es.vis = 1; es.stare = 0; es.fadeT = 0; es.spd = 0; es.pt = 0; es.lurkX = p.x; es.lurkZ = p.z;
+    es.route = null; es.pause = 1 + Math.random() * 1.5; es.vis = 1; es.stare = 0; es.fadeT = 0; es.spd = 0; es.pt = 0; es.lurkX = p.x; es.lurkZ = p.z;
     tone(70, 40, 0.5, 'sine', 0.22);
   }
   function blinkInFront(p) {                                                         // surgit d'un coup devant toi, puis fonce
@@ -957,14 +1166,25 @@ export function buildAsile(env) {
     }
     return false;
   }
+  function peekAhead(p) {                                                            // elle apparaît droit devant toi, loin, sans bouger : tu la vois, elle te fixe, puis elle disparaît
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), ds = [9, 7.5, 6.5];
+    for (let k = 0; k < ds.length; k++) {
+      const x = p.x + fx * ds[k], z = p.z + fz * ds[k], c = cellOf(x, z);
+      if (solid(c[0], c[1]) || !los(p.x, p.z, x, z)) continue;
+      esPlace(x, z, 1.56); es.hx = -fx; es.hz = -fz; es.route = null; es.state = 'search'; es.vis = 1; es.spd = 0; es.pt = 0; es.stare = 0; es.fadeT = 0; es.pause = 1;
+      st.flash = Math.max(st.flash, 0.35); st.shake = Math.max(st.shake, 0.3); sfx.sting(); sfx.thud();
+      return true;
+    }
+    return false;
+  }
   function startAmbush(p) {                                                          // embuscade : elle sort de sa cachette et fonce à pleine vitesse
     es.spotted = false; st.ambushes = (st.ambushes || 0) + 1; es.stare = 0;
-    if (st.ambushes > 1 && Math.random() < 0.4 && blinkInFront(p)) return;
+    if (st.ambushes > 0 && Math.random() < 0.65 && blinkInFront(p)) return;   // 2 fois sur 3 : elle surgit d'un coup DEVANT toi
     es.route = null; es.state = 'chase'; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z);
   }
 
   function esUpdate(dt, p, t) {
-    if (es.happy > 0) es.happy -= dt;
+    if (es.happy > 0) es.happy -= dt; if (es.limp > 0) es.limp -= dt;
     es.bt -= dt; if (es.bt <= 0) { es.blink = 0.16; es.bt = 2.5 + Math.random() * 4; } if (es.blink > 0) es.blink -= dt;
     es.y = 1.56; if (!(es.fadeT > 0)) es.vis = 1;
     const dist = Math.hypot(p.x - es.x, p.z - es.z), active = st.mode === 'maze' && st.doorShut;
@@ -984,10 +1204,12 @@ export function buildAsile(env) {
         }
         if (es.fadeT > 0) { es.fadeT -= dt; es.vis = clampv(es.fadeT / 0.3, 0, 1); if (es.fadeT <= 0) vanishNow(p); break; }   // elle s'efface sous tes yeux
         if (st.huntT > 0) st.huntT -= dt;
+        if (st.peekAt === undefined) st.peekAt = 6 + Math.random() * 3;
+        if (es.unseen > st.peekAt && st.down <= 0 && !st.ghost && !playerSees(p, 16) && peekAhead(p)) { es.unseen = 0; st.peekAt = 6 + Math.random() * 4; break; }   // trop longtemps sans la voir : elle surgit au loin, droite, immobile
         if (!blockedNow() && st.down <= 0 && es.calm <= 0 && st.huntT <= 0) { startAmbush(p); break; }
         if (playerSees(p, 16)) {
           if (!blockedNow() && st.down <= 0 && es.calm <= 0 && dist < 6) { startAmbush(p); break; }   // tu la vois de près : elle fonce
-          es.route = null; es.spd = 0; es.stare += dt;                               // loin : elle reste figée à te fixer, puis disparaît
+          es.route = null; es.spd = 0; es.stare += dt; es.unseen = 0;                // loin : elle reste figée à te fixer, puis disparaît
           es.hx = (p.x - es.x) / (dist || 1); es.hz = (p.z - es.z) / (dist || 1);
           if (es.stare > 1.4) es.fadeT = 0.3;
           break;
@@ -1000,7 +1222,7 @@ export function buildAsile(env) {
           if (!(c && routeTo(c))) es.pause = 1.5;
           break;
         }
-        if (follow(dt, dist > 9 ? 4.5 : 2.6)) es.pause = 2.5 + Math.random() * 3;
+        if (follow(dt, dist > 9 ? 4.5 : 2.6)) es.pause = 0.8 + Math.random() * 1.4;
         break;
       case 'turn':
         es.t += dt;
@@ -1012,26 +1234,31 @@ export function buildAsile(env) {
         else if (!es.route || !es.route.length) { es.state = 'search'; es.pause = 1.2; break; }   // perdu de vue : elle va au dernier endroit puis cherche
         if (!es.spotted && seen && dist < 14 && los(es.x, es.z, p.x, p.z)) { es.spotted = true; if (!(st.stCd > 0)) { scare(2); st.stCd = 6; } }   // elle sort de l'ombre : cri strident
         if (seen && dist < 1.6 && es.calm <= 0) { startStrike(); break; }
-        const sp = clampv(Math.max(4.6 + 0.5 * (st.caught || 0), (st.pv || 0) * 1.2), 4.6, 9);   // elle court toujours plus vite que toi : impossible de la semer
+        const sp0 = clampv(Math.max(4.6 + 0.5 * (st.caught || 0) + 0.6 * es.hits, (st.pv || 0) * 1.2), 4.6, 9.5), sp = es.limp > 0 ? sp0 * 0.62 : sp0;   // elle court toujours plus vite que toi ; plus elle est touchée, plus elle est enragée ; touchée aux jambes elle boite
         if (seen && voieLibre(p)) { es.route = null; if (dist > 0.9) { es.hx = (p.x - es.x) / dist; es.hz = (p.z - es.z) / dist; es.x += es.hx * sp * dt; es.z += es.hz * sp * dt; wallPush(es); } }
         else { if (es.pathT <= 0 && es.last) { es.pathT = 0.4; routeTo(es.last); } follow(dt, sp); }
         break; }
       case 'windup':
         es.near = 1; es.t += dt;
         if (es.t >= es.hitAt && (!es.done || es.failed)) { es.done = true; es.failed = false; getCut(); }
-        if (es.t >= es.dur + 3.4) { es.state = 'search'; es.route = null; es.pause = 1; es.calm = 2.5; es.last = null; es.unseen = 0; es.happy = 0; es.stare = 0; st.huntT = 12 + Math.random() * 8; }   // après un coup elle se recache, puis revient
+        if (es.t >= es.dur + 3.4) { es.state = 'search'; es.route = null; es.pause = 0.6; es.calm = 1.2; es.last = null; es.unseen = 0; es.happy = 0; es.stare = 0; st.huntT = 4 + Math.random() * 4; }   // après un coup elle se recache, puis revient VITE
         break;
       case 'hurt':
         es.t += dt;
-        if (es.t >= es.dur) { es.state = 'getup'; es.t = 0; es.dur = core.duree(es.hits >= 2 ? 'getUpFast' : 'getUpSlow') || 1.8; core.rejouer(); }
+        if (es.t >= es.dur) { es.state = 'getup'; es.t = 0; es.dur = core.duree(core.animPour('releve', es.zone || es.hits >= 2)) || 1.8; core.rejouer(); }
         break;
       case 'getup':
         es.t += dt;
+        if (es.t >= es.dur) { es.state = 'taunt'; es.t = 0; es.dur = 0.9 + Math.random() * 0.5; es.route = null; if (!voiceBusy()) laugh(); }   // debout : elle rit en te regardant...
+        break;
+      case 'taunt': {                                                                // ...puis elle FONCE (plus vite qu'avant)
+        es.near = 1; es.t += dt; const l = dist || 1; es.hx = (p.x - es.x) / l; es.hz = (p.z - es.z) / l;
         if (es.t >= es.dur) {
           if (dist < 2.8 && st.down <= 0 && !finalBlocked() && los(es.x, es.z, p.x, p.z)) startStrike();   // tu es resté collé à elle : elle riposte tout de suite
+          else if (active && !blockedNow() && st.down <= 0) { es.state = 'chase'; es.route = null; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z); es.spotted = true; scare(1); }
           else { es.state = 'search'; es.route = null; es.pause = 1; es.last = null; es.unseen = 0; }   // sinon elle ne sait plus où tu es
         }
-        break;
+        break; }
       default: es.near = 0;
     }
   }
@@ -1158,6 +1385,91 @@ export function buildAsile(env) {
     }
   }
 
+  // ───────────────────────── PAGE DE FIN : seulement deux boutons, Retry et Home ─────────────────────────
+  // Home : env.onHome() si la page le fournit, sinon on va à env.homeUrl (par défaut ../index.html = le menu de world-looser-girl).
+  // Retry : le monde repart de zéro (env.onRetry() est appelé en plus s'il existe, par exemple pour effacer la sauvegarde).
+  let endEl = null, endRaf = 0, endBeat = 0;
+  function hideEnd() {
+    cancelAnimationFrame(endRaf); clearInterval(endBeat); endRaf = 0; endBeat = 0;
+    if (endEl && endEl.parentNode) endEl.parentNode.removeChild(endEl);
+    endEl = null; st.endShown = false;
+  }
+  function endRetry() {
+    hideEnd(); resetAll(); st.endPose = false; st.endArgs = null; st.endA = null; st.fmEndLog = 0; st.l1 = st.l2 = st.l3 = false; st.tW = 0; st.endT = 0;
+    try { if (env.onRetry) env.onRetry(); } catch (e) { FM_LOG('onRetry', e); }
+  }
+  function endHome() {
+    try { if (env.onHome) { env.onHome(); return; } } catch (e) { FM_LOG('onHome', e); }
+    location.href = env.homeUrl || '../index.html';
+  }
+  function showEnd() {
+    if (st.endShown) return; st.endShown = true;
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) { /* rien */ }
+    pads(false); stopVoice(); vq.length = 0;
+    if (!document.getElementById('fm-end-css')) {
+      const cs = document.createElement('style'); cs.id = 'fm-end-css';
+      cs.textContent =
+        '.fm-end{position:absolute;inset:0;z-index:60;pointer-events:auto;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,5vh,46px);background:radial-gradient(ellipse at 50% 38%,#4a0716 0%,#1c0209 46%,#050001 100%)}' +
+        '.fm-end canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+        '.fm-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(0,0,0,.85) 100%);animation:fmVig 1.3s ease-in-out infinite}' +
+        '.fm-flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:fmFlash 2.4s ease-out forwards}' +
+        '.fm-heart{position:relative;width:min(44vw,300px,34vh);height:auto;overflow:visible;filter:drop-shadow(0 0 22px rgba(255,40,90,.75)) drop-shadow(0 0 70px rgba(200,0,50,.55));animation:fmBeat 1.3s ease-in-out infinite;opacity:0;animation-delay:.9s,.9s;animation-fill-mode:forwards,forwards}' +
+        '.fm-heart .dr{animation:fmDrip 3.2s ease-in infinite}.fm-heart .dr2{animation-delay:1.3s}' +
+        '.fm-btns{position:relative;display:flex;flex-wrap:wrap;gap:clamp(14px,3vw,30px);justify-content:center;opacity:0;animation:fmUp 1.2s ease-out 1.8s forwards}' +
+        '.fm-b{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer;font:600 clamp(15px,2.4vw,21px) Georgia,serif;letter-spacing:.38em;text-transform:uppercase;color:#ffdce5;padding:16px 38px 16px 44px;border-radius:999px;border:1.5px solid rgba(255,140,175,.75);background:linear-gradient(180deg,rgba(60,4,18,.7),rgba(20,0,6,.8));box-shadow:0 0 18px rgba(255,50,100,.35),inset 0 0 14px rgba(255,60,110,.2);transition:transform .18s ease,box-shadow .18s ease,background .18s ease,color .18s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+        '.fm-b svg{width:1.15em;height:1.15em;flex:none}' +
+        '.fm-b:hover,.fm-b:focus-visible{outline:none;transform:scale(1.07);color:#fff;background:linear-gradient(180deg,#f0284f,#8d0a2a);box-shadow:0 0 34px rgba(255,40,90,.85),0 0 90px rgba(255,0,60,.4),inset 0 0 18px rgba(255,200,215,.35)}' +
+        '.fm-b:active{transform:scale(.97)}' +
+        '@keyframes fmFlash{0%{opacity:1}100%{opacity:0}}' +
+        '@keyframes fmVig{0%,100%{opacity:.75}12%{opacity:1}24%{opacity:.75}36%{opacity:.95}}' +
+        '@keyframes fmBeat{0%{transform:scale(1);opacity:1}12%{transform:scale(1.1);opacity:1}24%{transform:scale(1);opacity:1}36%{transform:scale(1.065);opacity:1}50%,100%{transform:scale(1);opacity:1}}' +
+        '@keyframes fmUp{0%{opacity:0;transform:translateY(18px)}100%{opacity:1;transform:none}}' +
+        '@keyframes fmDrip{0%{transform:translateY(-6px);opacity:0}15%{opacity:1}100%{transform:translateY(74px);opacity:0}}';
+      document.head.appendChild(cs);
+    }
+    endEl = document.createElement('div'); endEl.className = 'fm-end'; ui.appendChild(endEl);
+    endEl.innerHTML =
+      '<canvas></canvas><div class="fm-vig"></div>' +
+      '<svg class="fm-heart" viewBox="0 0 100 92"><defs><radialGradient id="fmHg" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#ff5b7f"/><stop offset=".55" stop-color="#c2102f"/><stop offset="1" stop-color="#5a0414"/></radialGradient>' +
+      '<linearGradient id="fmBl" x1="0" x2="1"><stop offset="0" stop-color="#8b929c"/><stop offset=".5" stop-color="#f4f6f9"/><stop offset="1" stop-color="#7d848e"/></linearGradient></defs>' +
+      '<path d="M50 88 C8 58 -4 30 12 14 C26 1 44 8 50 24 C56 8 74 1 88 14 C104 30 92 58 50 88Z" fill="url(#fmHg)" stroke="#2a0008" stroke-width="1.2"/>' +
+      '<path d="M26 18 C20 22 17 29 19 35" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M50 24 L45 38 L55 47 L46 58 L53 70" fill="none" stroke="#2a0008" stroke-width="1.3" stroke-linejoin="round" opacity=".7"/>' +
+      '<g transform="rotate(32 50 44)"><path d="M46.5 -14 L53.5 -14 L54.5 46 L50 58 L45.5 46Z" fill="url(#fmBl)" stroke="#2a2f36" stroke-width=".8"/><rect x="40" y="-20" width="20" height="6" rx="2" fill="#2a0a12"/><rect x="47" y="-34" width="6" height="15" rx="2" fill="#3a0f1a"/></g>' +
+      '<path class="dr" d="M60 66 Q61.5 70 60 73 Q58.5 70 60 66Z" fill="#a80d26"/><path class="dr dr2" d="M44 70 Q45.5 74 44 77 Q42.5 74 44 70Z" fill="#a80d26"/></svg>' +
+      '<div class="fm-btns">' +
+      '<button class="fm-b" data-a="retry" aria-label="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></svg>Retry</button>' +
+      '<button class="fm-b" data-a="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 3.8 20.5 11"/><path d="M5.8 9.6V20h12.4V9.6"/><path d="M10 20v-5.5h4V20"/></svg>Home</button></div>' +
+      '<div class="fm-flash"></div>';
+    endEl.addEventListener('click', function(e) { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b) return; sfx.click(); if (b.getAttribute('data-a') === 'retry') endRetry(); else endHome(); });
+    ['pointerdown', 'touchstart', 'mousedown'].forEach(function(n) { endEl.addEventListener(n, function(e) { e.stopPropagation(); }); });   // la page de jeu derrière ne reçoit rien
+    // fond animé : cœurs qui montent, gouttes de sang qui tombent, coulures qui s'allongent depuis le haut
+    const cv = endEl.querySelector('canvas'), g = cv.getContext('2d'); let W = 0, H = 0, last = performance.now(), age = 0;
+    const fit = function() { W = cv.width = Math.max(1, endEl.clientWidth); H = cv.height = Math.max(1, endEl.clientHeight); }; fit();
+    const P = [], D = [];
+    for (let i = 0; i < 46; i++) P.push({ x: Math.random() * W, y: Math.random() * H, s: 5 + Math.random() * 17, v: 10 + Math.random() * 34, ph: Math.random() * 6.28, drop: Math.random() < 0.3, a: 0.12 + Math.random() * 0.5 });
+    for (let i = 0; i < 9; i++) D.push({ x: (i + 0.3 + Math.random() * 0.4) * W / 9, len: 0, max: 40 + Math.random() * H * 0.28, v: 14 + Math.random() * 26, w: 2 + Math.random() * 4, t0: 1 + Math.random() * 2.5 });
+    const heart = function(s) { g.beginPath(); g.moveTo(0, s * 0.35); g.bezierCurveTo(-s, -s * 0.3, -s * 0.55, -s * 0.95, 0, -s * 0.4); g.bezierCurveTo(s * 0.55, -s * 0.95, s, -s * 0.3, 0, s * 0.35); g.fill(); };
+    const loop = function(now) {
+      if (!endEl) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; age += dt;
+      if (endEl.clientWidth !== W || endEl.clientHeight !== H) fit();
+      g.clearRect(0, 0, W, H);
+      D.forEach(function(d) {
+        if (age < d.t0) return; d.len = Math.min(d.max, d.len + d.v * dt);
+        const gr = g.createLinearGradient(0, 0, 0, d.len); gr.addColorStop(0, 'rgba(120,0,16,.95)'); gr.addColorStop(1, 'rgba(190,10,40,.85)');
+        g.fillStyle = gr; g.fillRect(d.x - d.w / 2, 0, d.w, d.len); g.beginPath(); g.arc(d.x, d.len, d.w * 0.95, 0, 7); g.fill();
+      });
+      P.forEach(function(q) {
+        q.ph += dt * 1.4;
+        if (q.drop) { q.y += q.v * 2.6 * dt; if (q.y > H + 20) { q.y = -20; q.x = Math.random() * W; } g.fillStyle = 'rgba(190,10,40,' + q.a + ')'; g.beginPath(); g.ellipse(q.x, q.y, q.s * 0.22, q.s * 0.42, 0, 0, 7); g.fill(); }
+        else { q.y -= q.v * dt; if (q.y < -30) { q.y = H + 30; q.x = Math.random() * W; } g.save(); g.translate(q.x + Math.sin(q.ph) * 16, q.y); g.rotate(Math.sin(q.ph * 0.7) * 0.4); g.shadowColor = 'rgba(255,40,100,.8)'; g.shadowBlur = 14; g.fillStyle = 'rgba(255,' + (70 + ((q.s * 7) | 0) % 70) + ',' + (110 + ((q.s * 5) | 0) % 60) + ',' + q.a + ')'; heart(q.s); g.restore(); }
+      });
+      endRaf = requestAnimationFrame(loop);
+    };
+    endRaf = requestAnimationFrame(loop);
+    endBeat = setInterval(function() { sfx.beat(1); setTimeout(function() { sfx.beat(0.7); }, 260); }, 1300);   // son cœur bat avec l'écran
+  }
+
   function openDoor() {
     st.doorOpen = true; st.doorTarget = 1.95; sfx.unlock(); ensureChunks(0, czOf(0), true); startMusic(); hint('', 0.01);
   }
@@ -1173,15 +1485,15 @@ export function buildAsile(env) {
     },
     setSave(d) {                                                  // à appeler juste après reset()
       if (!d || !d.st || d.st.v !== 2) return;                    // ancienne sauvegarde (interrupteurs) : on recommence proprement
-      Object.assign(st, d.st, { flash: 0, shake: 0, rattleT: 0, nr: -1, musicOn: false, mf: false, placed: true, dip: 0, endArgs: null, endPose: false, ghost: null });
+      Object.assign(st, d.st, { flash: 0, shake: 0, rattleT: 0, nr: -1, musicOn: false, mf: false, placed: true, dip: 0, endArgs: null, endPose: false, endShown: false, ghost: null });
       st.said = st.said || {}; SLEEP.forEach(function(id) { st.said[id] = true; }); if (st.doorShut) st.said.asylum = true;
       if (d.es) Object.assign(es, d.es, { pt: 0, spd: 0 });
       st.doorA = st.doorTarget; doorPivot.rotation.y = st.doorA;
-      applyLift(); setRoomLit(1); showKnife(); hud(); st.intro = 0; st.wk = 0; dreamReset(false);
+      applyLift(); setRoomLit(1); showKnife(); hud(); floorGun.visible = !(st.gun || st.gunTaken); ammoHud(); slotStyle(); slotEl.style.opacity = '1'; st.intro = 0; st.wk = 0; dreamReset(false);
       clearChunks(); room.visible = !st.doorShut;
       if (es.state === 'windup') { es.state = 'search'; es.route = null; es.calm = 2; }
       // reprise après avoir quitté le jeu : dans le labyrinthe, Es repart toujours de l'état « elle te cherche » (un état figé dans la sauvegarde pouvait l'empêcher d'attaquer à jamais)
-      if (st.mode === 'maze' && ['windup', 'turn', 'hurt', 'getup', 'watch', 'flee', 'hidden', 'chase'].indexOf(es.state) >= 0) { es.state = 'search'; es.route = null; es.goal = null; es.last = null; es.pause = 1; es.calm = 2; }
+      if (st.mode === 'maze' && ['windup', 'turn', 'hurt', 'getup', 'taunt', 'watch', 'flee', 'hidden', 'chase'].indexOf(es.state) >= 0) { es.state = 'search'; es.route = null; es.goal = null; es.last = null; es.pause = 1; es.calm = 2; }
       if (st.mode === 'maze') { es.fadeT = 0; es.stare = 0; es.spotted = false; es.unseen = 0; es.happy = 0; st.stCd = 0; st.down = 0; st.cut = 0; st.ghost = null; st.huntT = Math.min(st.huntT || 0, 8); FM_LOG('reprise de la partie : coups', st.caught || 0, '| répliques dites :', Object.keys(st.said || {}).join(',')); }
       if (st.cut > 0) { clawC.width = innerWidth; clawC.height = innerHeight; clawC.style.display = 'block'; }
       if (d.st.musicOn) {
@@ -1196,14 +1508,16 @@ export function buildAsile(env) {
     click(ray) {
       if (st.intro > 0 || !core.ready || core.failed) return false;
       S.updateMatrixWorld(true); rc.ray.copy(ray);
+      if (st.mode === 'cell' && !st.gun && !st.gunTaken) { rc.far = 3.4; if (rc.intersectObject(gunBox, false).length) { takeGun(); return true; } }   // le revolver au mur
       if (st.mode === 'cell' && !st.doorOpen) {
         rc.far = 3.2;
         
-        if (!rc.intersectObject(doorPivot, true).length) return false;
+        if (!rc.intersectObject(doorPivot, true).length) { if (st.gun && st.held && st.down <= 0) { if (st.shotCd <= 0) fire(rc.ray); return true; } return false; }   // revolver en main : ailleurs que sur la porte, clic = tir
         if (es.state === 'watch') { flee(); return true; }
         
         openDoor(); return true;
       }
+      if (st.gun && st.held && (st.mode === 'maze' || st.mode === 'cell') && st.down <= 0) { if (st.shotCd <= 0) fire(rc.ray); return true; }   // revolver en main : clic = tir (même pendant son attaque : ça l'interrompt)
       if (!st.knife || st.mode !== 'maze' || st.down > 0 || st.swing > 0) return false;
       if (es.state === 'windup') return true;                        // pendant son attaque : ce sont les boutons gauche / droite qui comptent
       st.swing = 0.35; st.swingS = 1; noise(0.12, 0.3, 5000);
@@ -1249,7 +1563,7 @@ export function buildAsile(env) {
       if (st.mode === 'cell') {
         if (es.state === 'watch' && !st.doorOpen && p.z < RZN + 1.7 && Math.abs(p.x) < 1.4) flee();       // tu t'approches : elle s'enfuit, sans un mot
         if (st.doorOpen && p.z < RZN - 1.7) {                                        // tu franchis la porte : elle claque
-          st.mode = 'maze'; st.doorShut = true; st.doorTarget = 0; sfx.thud(); st.shake = 0.45; dropChunk(ckey(0, 0)); hud(); st.asy = 1.1; st.huntT = 11 + Math.random() * 5; st.idleSay = 5; es.state = 'search'; es.pause = 3; es.stare = 0;   // la porte claque, puis « walk away… »
+          st.mode = 'maze'; st.doorShut = true; st.doorTarget = 0; sfx.thud(); st.shake = 0.45; dropChunk(ckey(0, 0)); hud(); st.asy = 1.1; st.huntT = 5 + Math.random() * 3; st.idleSay = 5; es.state = 'search'; es.pause = 3; es.stare = 0;   // la porte claque, puis « walk away… »
         }
       }
       if (st.doorOpen) { ensureChunks(p.x, p.z, false); floorM.position.set(Math.round(p.x / 3) * 3, -0.02, Math.round(p.z / 3) * 3); ceilM.position.set(floorM.position.x, WH, floorM.position.z); }
@@ -1271,14 +1585,28 @@ export function buildAsile(env) {
         if (st.l3 && !st.fmEndLog) { st.fmEndLog = 1; FM_LOG('fin : dernières répliques finies à', a.toFixed(1), 's -> fondu au blanc (', lost ? 'perdu' : 'gagné', ')'); }
         if (st.l3) {                                                                    // la fin se fond dans le blanc une fois la voix terminée
           white = clampv((a - st.tW) / 1.8, 0, 1); if (!st.mf) { st.mf = true; fadeMusic(0, 1800); }
-          if (a > st.tW + 2.0) { exit = true; white = 1; }
+          if (a > st.tW + 2.0 && !st.endShown) showEnd();                           // plus de retour à la page de l'hôte : notre page de fin (Retry / Home)
+          if (st.endShown) white = 0;
         }
       } else {
         esUpdate(dt, p, t); if (st.ghost) ghostUpdate(dt, p);
         st.idleSay -= dt; if (es.state === 'search' && st.doorShut && st.idleSay <= 0 && subT <= 0 && !voiceBusy() && !st.ghost && !(es.fadeT > 0) && !playerSees(p, 16)) { st.idleSay = blockedNow() ? 2.5 + Math.random() * 2.5 : 18 + Math.random() * 10; idleTalk(p); }   // elle parle cachée, à l'abri de ta vue
+        stepsUpdate(dt, p);
         const nk = es.near; if (nk > 0.25) { st.beat = (st.beat || 0) - dt; if (st.beat <= 0) { st.beat = 0.95 - nk * 0.5; sfx.beat(nk); } }
       }
-      esApply(cp, t);
+      esApply(cp, t); pulseFog(t);
+      (function() {                                                                    // ───── ELLE FAIT PEUR : parasites, saccades, souffle, raclements ─────
+        const act = st.mode === 'maze' && st.doorShut && st.down <= 0, dd = Math.hypot(p.x - es.x, p.z - es.z), vis = act && es.vis > 0.5 && core.group.visible && dd < 11;
+        const gk = vis ? 1 - dd / 11 : 0;
+        glitchEl.style.opacity = gk > 0.15 && Math.random() < 0.15 + gk * 0.5 ? String(0.1 + gk * 0.45) : '0';   // l'écran grésille, de plus en plus près d'elle
+        if (gk > 0.2) { cp.x += (Math.random() - 0.5) * gk * 0.025; cp.y += (Math.random() - 0.5) * gk * 0.025; }
+        if (vis && gk > 0.25 && Math.random() < 0.05 + gk * 0.12) core.group.position.x += (Math.random() - 0.5) * 0.35 * gk;   // elle saccade comme une vidéo corrompue (une image)
+        if (vis && gk > 0.35 && Math.random() < 0.012 * gk) { core.group.visible = false; if (!(st.glCd > 0)) { noise(0.06, 0.4, 6000); st.glCd = 1.5; } }   // elle clignote : absente une image, puis de nouveau là, plus près
+        if (st.glCd > 0) st.glCd -= dt;
+        if (act && es.state === 'chase' && es.vis > 0.5 && dd < 20) { st.aiT = (st.aiT || 0) - dt; if (st.aiT <= 0) { st.aiT = 0.07; try { core.afterimage(0.45); } catch (e) { /* rien */ } } }   // sa course laisse des fantômes rouges derrière elle
+        if (act && es.near > 0.4) { st.brT = (st.brT || 0) - dt; if (st.brT <= 0) { st.brT = 2.4 + Math.random() * 2; sfx.breath(es.near); } }   // sa respiration, juste derrière toi
+        if (act && !vis && es.state === 'search') { st.dgT = (st.dgT === undefined ? 5 : st.dgT) - dt; if (st.dgT <= 0) { st.dgT = 6 + Math.random() * 6; sfx.drag(); } }   // une lame racle un mur dans le noir
+      })();
       // pendant son attaque : ton regard se tourne vers elle
       if (es.state === 'windup' && es.t < es.hitAt) {
         let d = Math.atan2(-(es.x - p.x), -(es.z - p.z)) - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1297,7 +1625,7 @@ export function buildAsile(env) {
       if (strobeOn) flashEl.style.opacity = '1'; else { if (flashEl.style.background !== '#fff' && flashEl.style.background !== 'rgb(255, 255, 255)') flashEl.style.background = '#fff'; if (st.flash > 0) flashEl.style.opacity = String(st.flash); else if (flashEl.style.opacity !== '0') flashEl.style.opacity = '0'; }
       if (st.shake > 0) { st.shake = Math.max(0, st.shake - dt * 1.2); cp.x += (Math.random() - 0.5) * st.shake * 0.14; cp.y += (Math.random() - 0.5) * st.shake * 0.14; }
       glint.material.opacity = 0.3 + 0.25 * Math.sin(t * 3);
-      drawHand(dt, p, cp);
+      drawHand(dt, p, cp); gunTick(dt, p);
       const nr = Math.round(es.near * 20) / 20; if (nr !== st.nr) { st.nr = nr; dvEl.style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + (34 - nr * 14) + '%,rgba(' + Math.round(8 + nr * 120) + ',0,2,' + (0.66 + nr * 0.26).toFixed(2) + ') 100%)'; }
       return { exit: exit, white: white };
     }

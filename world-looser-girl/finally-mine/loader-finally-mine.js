@@ -57,28 +57,60 @@
 
   var MIN_MS = 1200;     // l'écran reste au moins ça (pas de flash)
   var MAX_MS = 7000;     // au plus ça : après, on lâche l'écran et le jeu finit de charger derrière
-  var t0 = Date.now(), active = true, closing = false, root, bar, msg, queue = [];
+  var CELLS = 20;        // nombre de carrés de la barre (comme le loader des autres mondes)
+  var t0 = Date.now(), active = true, closing = false, root, cells = [], msg, lastCells = -1, queue = [];
 
+  // Même écran que loader.js (grille, lignes de scan, bande qui descend, cadre à coins, barre en carrés, rond qui tourne),
+  // mais aux couleurs de l'asile d'Es : noir, rouge sombre et rose. Le titre est celui du monde, pas « Looser Girl ».
   function build() {
     if (root) return;
-    root = document.createElement('div');
-    root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at center,#1a0309 0%,#050001 75%);color:#ffe3e8;font-family:Georgia,"Times New Roman",serif;transition:opacity .9s ease';
-    root.innerHTML = '<div style="font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a">Looser Girl</div>' +
-      '<div style="font:italic 600 clamp(34px,7vw,72px)/1 Georgia,serif;letter-spacing:.06em;color:#ffd6de;text-shadow:0 0 24px #ff2a55,0 0 4px #000">Finally mine</div>' +
-      '<div style="width:min(420px,70vw);height:3px;background:#2a0710;border-radius:2px;overflow:hidden"><i id="fmBar" style="display:block;height:100%;width:6%;background:linear-gradient(90deg,#8c0510,#ff4a6a);transition:width .3s ease"></i></div>' +
-      '<div id="fmMsg" style="font-size:13px;color:#a7606d;min-height:18px;text-align:center;max-width:80vw">Loading…</div>';
+    if (!document.querySelector('link[href*="Press+Start+2P"]')) {
+      var f = document.createElement('link'); f.rel = 'stylesheet';
+      f.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap';
+      (document.head || document.documentElement).appendChild(f);
+    }
+    var css = document.createElement('style');
+    css.textContent =
+      '#fm-load{position:fixed;inset:0;z-index:2147483000;overflow:hidden;color:#ffd6de;font-family:"Press Start 2P",monospace;background:radial-gradient(ellipse at center,#2b0a12 0%,#15040a 48%,#070103 100%);transition:opacity .9s ease}' +
+      '#fm-load .grid{position:absolute;inset:0;opacity:.18;background-image:linear-gradient(rgba(255,120,140,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,120,140,.04) 1px,transparent 1px);background-size:32px 32px}' +
+      '#fm-load .scan{position:absolute;inset:0;pointer-events:none;opacity:.12;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.65) 3px,rgba(0,0,0,.65) 4px)}' +
+      '#fm-load .roll{position:absolute;left:0;right:0;height:16%;top:-20%;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(255,90,120,.05),transparent);animation:fmroll 7s linear infinite}' +
+      '@keyframes fmroll{to{top:110%}}' +
+      '#fm-load .frame{position:absolute;inset:15px;border:1px solid rgba(255,100,130,.16);pointer-events:none}' +
+      '#fm-load .frame::before,#fm-load .frame::after{content:"";position:absolute;width:13px;height:13px;border:0 solid #c9788a}' +
+      '#fm-load .frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px}' +
+      '#fm-load .frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}' +
+      '#fm-load .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,80vw);text-align:center}' +
+      '#fm-load .title{font-size:clamp(20px,5.2vw,34px);line-height:1.3;letter-spacing:.08em;color:#ffd6de;text-shadow:0 0 18px #ff2a55,0 0 3px #000,3px 3px 0 #5a0010;margin-bottom:34px;text-transform:uppercase}' +
+      '#fm-load .cells{display:flex;gap:3px}' +
+      '#fm-load .cells i{flex:1;height:10px;background:#2a0710;box-shadow:0 0 0 1px #150408}' +
+      '#fm-load .cells i.on{background:#ff4a6a;box-shadow:0 0 8px rgba(255,60,90,.45)}' +
+      '#fm-load .cells i.cur{background:#8c0510;animation:fmblink .5s steps(2) infinite}' +
+      '@keyframes fmblink{50%{background:#2a0710}}' +
+      '#fm-load .spin{width:30px;height:30px;margin:26px auto 0;border:4px solid #3a0c16;border-top-color:#ff4a6a;border-radius:50%;animation:fmspin .9s linear infinite;will-change:transform}' +
+      '@keyframes fmspin{to{transform:rotate(360deg)}}' +
+      '#fm-load .msg{margin-top:6px;font-family:"VT323",monospace;font-size:clamp(15px,2.6vw,19px);letter-spacing:.25em;color:#8a4a56;min-height:1.3em}';
+    (document.head || document.documentElement).appendChild(css);
+    root = document.createElement('div'); root.id = 'fm-load';
+    root.innerHTML = '<div class="grid"></div><div class="scan"></div><div class="roll"></div><div class="frame"></div>' +
+      '<div class="center"><div class="title">Finally mine</div>' +
+      '<div class="cells">' + new Array(CELLS + 1).join('<i></i>') + '</div><div class="spin"></div><div class="msg">Loading…</div></div>';
     document.documentElement.appendChild(root);
-    bar = root.querySelector('#fmBar'); msg = root.querySelector('#fmMsg');
+    cells = Array.prototype.slice.call(root.querySelectorAll('.cells i')); msg = root.querySelector('.msg');
+  }
+  function setCells(p) {                                                              // p : 0..1 ; le carré en cours clignote
+    var c = Math.floor(p * CELLS); if (c === lastCells) return; lastCells = c;
+    cells.forEach(function (n, i) { n.className = i < c ? 'on' : (i === c && p < 0.999 ? 'cur' : ''); });
   }
   function tick() {   // barre qui avance doucement (rien n'est téléchargé ici : c'est juste le temps qui passe)
     if (!active) return;
     var k = (Date.now() - t0) / MAX_MS;
-    if (bar) bar.style.width = (6 + 88 * (1 - Math.exp(-k * 3))) + '%';
+    setCells(0.06 + 0.88 * (1 - Math.exp(-k * 3)));
     if (msg && k > 0.6) msg.textContent = 'Waking up…';
   }
   function close() {
     if (!active) return; active = false;
-    if (bar) bar.style.width = '100%';
+    setCells(1);
     if (root) { root.style.opacity = '0'; root.style.pointerEvents = 'none'; setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); }, 1000); }
     queue.splice(0).forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });
   }
@@ -92,8 +124,7 @@
     whenReady: function (fn) { if (!active) fn(); else queue.push(fn); }
   };
 
-  if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
-  build();
+  build(); tick();
   var iv = setInterval(function () {
     tick();
     var p = document.getElementById('errorPanel');

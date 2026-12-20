@@ -1,0 +1,21 @@
+[
+  {
+    "id": "prologue",
+    "file": "prologue.json",
+    "number": 0,
+    "label": "Prologue",
+    "title": "Prologue",
+    "description": "Trapped before the end",
+    "image": "images/chapters/prologue.PNG"
+  },
+  {
+    "id": "chapter1",
+    "file": "chapter1.json",
+    "number": 1,
+    "label": "Chapter 1",
+    "subtitle": "Moth to a Flame",
+    "title": "Chapter 1",
+    "description": "Moth to a Flame",
+    "image": "images/chapters/chapter1.PNG"
+  }
+]

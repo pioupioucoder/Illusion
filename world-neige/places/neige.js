@@ -552,7 +552,7 @@ export function buildNeige(env) {
   // Le jour dure DAY_SEC secondes. Ensuite la nuit tombe avec une tempête, et elle ne finit QUE quand le joueur dort chez Evelyn (le jour revient alors d'un coup).
   // Evelyn peut aussi la déclencher tout de suite (problème technique : window.BT_STORM.begin('tech')) : il fait déjà nuit, même avant les 10 minutes.
   // Pendant la tempête on ne voit plus rien dehors et on ne peut pas s'éloigner de la maison. La séquence d'Evelyn (invitation, lumières, sommeil) est dans la maison (houseApi.storm).
-  const DAY_SEC = 1e12;                                   // RÉGLAGE : durée du jour avant que la nuit tombe (secondes)
+  const DAY_SEC = 600;                                    // RÉGLAGE : durée du jour avant que la nuit tombe (secondes) : cycle de 10 minutes
   const DAY_BG = new THREE.Color(FOG), NIGHT_BG = new THREE.Color(0x080b11);
   let fogBase = FOG0;                                    // le brouillard « normal » (monte à chaque tour de balançoire) ; la tempête s'y ajoute
   const WX = {
@@ -560,7 +560,7 @@ export function buildNeige(env) {
     light: function () { return 1 - 0.78 * WX.night; },              // multiplicateur de la lumière globale (la maison l'applique)
     isNight: function () { return WX.wantNight; },
     startNight: function (mode) { WX.wantNight = true; WX.rate = mode === 'instant' ? 1000 : mode === true ? 1 / 6 : 1 / 45; },
-    dawn: function () { WX.wantNight = false; WX.dayT = 0; WX.night = 0; WX.storm = 0; WX.announced = false; WX.rate = 1 / 45; },
+    dawn: function () { WX.wantNight = false; WX.dayT = 0; WX.night = 0; WX.storm = 0; WX.announced = false; WX.rate = 1 / 45; try { wxWind(); } catch (e) { /* rien */ } },
     toast: function (text, ms) { wxToast(text, ms); }
   };
   let toastEl = null, toastT = 0;
@@ -576,6 +576,11 @@ export function buildNeige(env) {
   let wnd = null;
   function wxWind() {
     const lvl = WX.storm * (1 - 0.6 * WX.indoors);
+    let asleep = false; try { asleep = !!(houseApi && houseApi.bed && houseApi.bed.isSleeping()); } catch (e) { /* rien */ }
+    if (!WX.wantNight || WX.storm < 0.01 || asleep) {        // pas de tempête, ou on dort (mini-jeu du lit) : aucun bruit de vent (coupé net)
+      try { if (wnd && !wnd.dead) { const nw = wnd.ac.currentTime; wnd.gn.gain.cancelScheduledValues(nw); wnd.gn.gain.setTargetAtTime(0, nw, 0.04); } } catch (e) { /* rien */ }
+      return;
+    }
     if (!wnd) {
       if (lvl < 0.02) return;
       try {
@@ -3072,30 +3077,34 @@ function buildHouse(parent, opts) {
     evState = function () { return EV; };
     const WALK_SPEED = 1.15;
     // Elle reprend là où elle était quand tu as fermé le jeu (aucun point de départ imposé)
+    const EVPOS_KEY = DREAM ? 'neige.dream.evelynpos' : 'neige.evelynpos';      // clé à part dans la neige : on ne mélange pas avec la vraie Evelyn de la rue
     (function () {
-      if (DREAM) return;                                 // dreamcore : elle commence dans son fauteuil, sans lire la position de la vraie Evelyn
       try {
-        const sv = JSON.parse(localStorage.getItem('neige.evelynpos') || 'null');
+        const sv = JSON.parse(localStorage.getItem(EVPOS_KEY) || 'null');
         if (!sv || typeof sv !== 'object' || !isFinite(sv.x) || !isFinite(sv.z)) return;
         if (Math.abs(sv.x) > W / 2 || sv.z > D / 2 + 3 || sv.z < -D / 2) return;
         let best = 'armchair', bd = 1e9;
         Object.keys(EVN).forEach(function (n) { const d = Math.hypot(EVN[n].x - sv.x, EVN[n].z - sv.z); if (d < bd) { bd = d; best = n; } });
         EV.x = sv.x; EV.z = sv.z; EV.y = isFinite(sv.y) ? sv.y : F; EV.yaw = isFinite(sv.yaw) ? sv.yaw : EV.yaw;
         EV.mode = sv.mode === 'sit' || sv.mode === 'sleep' ? sv.mode : 'stand';
-        EV.node = typeof sv.node === 'string' && EVN[sv.node] ? sv.node : best;
+        EV.node = (EV.mode === 'sit' || EV.mode === 'sleep') && typeof sv.node === 'string' && EVN[sv.node] ? sv.node : best;
         EV.seatId = typeof sv.seatId === 'string' ? sv.seatId : null;
       } catch (e) { }
     })();
     let evSavedAt = 0, evSavedStr = '';
     function evSavePos(dt) {
       evSavedAt += dt;
-      if (evSavedAt < 1.5 || EV.steps.length) return;
+      if (evSavedAt < 1.5) return;
       evSavedAt = 0;
       const str = JSON.stringify({ x: +EV.x.toFixed(2), z: +EV.z.toFixed(2), y: +EV.y.toFixed(2), yaw: +EV.yaw.toFixed(2), mode: EV.mode, node: EV.node, seatId: EV.seatId || null });
       if (str === evSavedStr) return;
       evSavedStr = str;
       try { localStorage.setItem('neige.evelynpos', str); } catch (e) { }
     }
+
+    // tu fermes l'onglet ou tu quittes : on écrit la position tout de suite, sans attendre le prochain relevé
+    window.addEventListener('pagehide', function () { evSavedAt = 99; evSavedStr = ''; try { evSavePos(0); } catch (e) { /* rien */ } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { evSavedAt = 99; evSavedStr = ''; try { evSavePos(0); } catch (e) { /* rien */ } } });
 
     function evRoute(from, to) {
       const adj = {};
@@ -3771,7 +3780,7 @@ function buildHouse(parent, opts) {
     const INTRO_KEY = 'neige.accueil', EVSTATE_KEY = 'neige.evelyn', CHOICES_KEY = 'neige.choices';
     function choiceGet() { try { const o = JSON.parse(localStorage.getItem(CHOICES_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
     function choiceBump(k) { try { const o = choiceGet(); o[k] = (o[k] || 0) + 1; o.at = Date.now(); localStorage.setItem(CHOICES_KEY, JSON.stringify(o)); introSave(introPhase); } catch (e) { /* stockage refusé */ } }       // tes choix : combien de fois tu as refusé / accepté / sonné
-    function introLoad() { try { const o = JSON.parse(localStorage.getItem(EVSTATE_KEY) || localStorage.getItem(INTRO_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function introLoad() { try { const o = JSON.parse(localStorage.getItem(EVSTATE_KEY) || localStorage.getItem(INTRO_KEY) || localStorage.getItem('bt_evelyn_neige') || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
     function introSave(ph) { try { const at = Date.now(), bed = bedOpen ? 1 : 0; localStorage.setItem(INTRO_KEY, JSON.stringify({ phase: ph, at: at, bed: bed })); localStorage.setItem(EVSTATE_KEY, JSON.stringify({ v: 1, phase: ph, at: at, bed: bed, refused: choiceGet().refused || 0 })); } catch (e) { /* stockage refusé */ } }     // neige.evelyn = l'état d'Evelyn
     let bedOpen = !!introLoad().bed, evActing = false, bedChecked = false;
     bedroomLocked = function () { return !bedOpen && !evActing; };
@@ -3903,7 +3912,7 @@ function buildHouse(parent, opts) {
     // ── la fin de séance : elle se lève (le noyau le demande par cet événement) ; la maison la fait asseoir quand il le faut ──
     window.addEventListener('badtherapist:evelyn-do', function (ev) {
       const d = (ev && ev.detail) || {};
-      if (d.action === 'sit') evelynApi.sit();
+      if (d.action === 'sit') { if (!EV.steps.length && !(EV.mode === 'sit' && EV.node === 'armchair')) evelynApi.sit(); }   // déjà en route ou déjà assise : on ne la fait pas repartir
       else if (d.action === 'stand') { if (!ST.on && EV.mode === 'sit' && EV.node === 'armchair') evelynApi.goTo('s1'); }
     });
 
@@ -3932,9 +3941,18 @@ function buildHouse(parent, opts) {
     }
     function introRoomOffer() {                                   // tu t'assois en face d'elle : la séance commence tout de suite
       const T = window.EvelynTherapy;
-      if (!T || talk.isOpen() || EV.mode !== 'sit' || EV.node !== 'armchair' || ['walk', 'enter', 'welcome', 'leave', 'prep', 'fetch', 'inviting', 'seating'].indexOf(IN.s) >= 0) return;
+      const inChair = EV.mode === 'sit' && EV.node === 'armchair';
+      if (!T || talk.isOpen() || ['walk', 'enter', 'welcome', 'leave', 'prep', 'fetch', 'inviting', 'seating'].indexOf(IN.s) >= 0) return;
+      if (ST.on && !inChair) {                                    // nuit de tempête : elle ne reste pas figée dans sa séquence, elle vient s'asseoir (sauf si elle dort déjà)
+        if (EV.mode === 'sleep' || ['start', 'bedtime', 'tuck', 'asleep'].indexOf(ST.s) >= 0) return;
+        ST.s = 'sess'; ST.t = 0; ST.opened = false; ST.endT = 0;
+        EV.steps.length = 0;
+      }
       if (doneToday()) { evSay(FR ? 'Nous avons assez parlé pour aujourd’hui. Reviens demain.' : 'We have talked enough for today. Come back tomorrow.'); return; }
       evHideSay(); IN.s = 'invited'; IN.t = 0;
+      // S'asseoir en face d'elle = demander la séance : elle accepte tout de suite (c'est écrit à l'avance, pas besoin que son cerveau « décide »)
+      // et, si elle est ailleurs dans la maison, elle VA s'asseoir dans son fauteuil ; la séance s'ouvre dès qu'elle y est.
+      if (!inChair && !EV.steps.length) { try { evelynApi.sit(); } catch (e) { console.warn('[séance]', e); } }
       try { T.accept(); } catch (e) { console.warn('[séance]', e); }
     }
     // ═════════ SA VIE ENTRE LES SÉANCES : elle lit, écrit, s'assoit, te parle ═════════
@@ -4024,7 +4042,7 @@ function buildHouse(parent, opts) {
     } catch (e) { /* rien */ }
     // ═════════ LUI PARLER HORS SÉANCE : Entrée (ou un clic sur elle) ouvre la réponse, son IA répond. Les phrases toutes faites = seulement en panne ═════════
     const CHAT = { box: null, input: null, btn: null, busy: false, until: 0 };
-    function chatOk() { return lifeAvail() && !LIFE.fails && !talk.isOpen() && !reader.isOpen() && !evJ.isOpen() && introPhase !== 'swing' && !evSwOn && EV.mode !== 'sleep'; }
+    function chatOk() { return LIFE.on && !!(window.EvelynTherapy && window.EvelynTherapy.life) && !document.hidden && !talk.isOpen() && !reader.isOpen() && !evJ.isOpen() && introPhase !== 'swing' && !evSwOn && EV.mode !== 'sleep'; }
     function chatBuild() {
       if (CHAT.box) return;
       const css = 'position:fixed;left:50%;transform:translateX(-50%);z-index:99990;display:none;background:#050505;color:#f2f2f2;border:3px solid #f2f2f2;box-shadow:0 0 0 3px #000;font-family:"Press Start 2P",monospace;font-size:10px;line-height:1.8;padding:10px 12px;';
@@ -4042,15 +4060,28 @@ function buildHouse(parent, opts) {
       CHAT.btn.style.display = 'none'; CHAT.box.style.display = 'block'; CHAT.input.value = ''; CHAT.input.focus();
     }
     function chatClose() { if (CHAT.box) { CHAT.box.style.display = 'none'; CHAT.input.blur(); } }
+    function chatSessionAsk(text) {                                    // « faisons une séance » tapé : elle accepte pour de vrai (elle vient s'asseoir), au lieu de répondre à côté
+      if (!/s[ée]ance|session|th[ée]rapie|therapy/i.test(text) || /pas de s[ée]ance|plus de s[ée]ance|no session|not a session|arr[êe]te|stop|annule|cancel/i.test(text)) return false;
+      const T = window.EvelynTherapy; if (!T || talk.isOpen()) return false;
+      if (ST.on && (EV.mode === 'sleep' || ['start', 'bedtime', 'tuck', 'asleep'].indexOf(ST.s) >= 0)) return false;
+      if (ST.on) { ST.s = 'sess'; ST.t = 0; ST.opened = false; ST.endT = 0; EV.steps.length = 0; }
+      lifeRec('they asked you for a session and you agreed');
+      const onChair = !!(seated && seatSpot && seatSpot.talk);
+      if (onChair) introRoomOffer();
+      else { evelynApi.sit(); try { T.accept(); } catch (e) { /* rien */ } }
+      evSay(onChair ? (FR ? 'D’accord, j’arrive.' : 'Alright, I am coming.') : TXT.therapistYes, null, null, { direct: true });
+      return true;
+    }
     async function chatSend() {
       const text = CHAT.input.value.trim();
       chatClose();
       try { if (text && window.EvelynTherapy && window.EvelynTherapy.dit) window.EvelynTherapy.dit('la personne', text); } catch (e) { /* rien */ }
       if (!text || CHAT.busy) return;
+      if (chatSessionAsk(text)) return;
       CHAT.busy = true; LIFE.next = LIFE.t + 120; evSay('…', null, null, { direct: true });
       try {
         if (/l[èe]ve[- ]toi|debout|stand up/i.test(text)) evelynApi.goTo(ROOM_NODE[zone] || 'w2');     // elle se lève vraiment
-        const res = await window.EvelynTherapy.life({ perception: lifePerception('they are speaking to you') + '\nThey say to you: "' + text + '". Answer them now with do "say". Your words move nothing: never claim you did or are doing an action. ' + (FR ? 'Speak French.' : 'Speak English.') });
+        const res = await window.EvelynTherapy.life({ perception: lifePerception('they are speaking to you') + '\nThey say to you: "' + text + '". Answer them now with do "say". FIRST answer exactly what they said or asked, in their own terms. Do NOT bring up your own plans, the dream, the drawer, key words or homework unless they ask about them. If they ask for something simple, agree plainly. Your words move nothing: never claim you did or are doing an action. ' + (FR ? 'Speak French.' : 'Speak English.') });
         const say = String((res && res.say) || '').trim().slice(0, 300);
         if (!say) throw new Error('pas de réponse');
         lifeRec('they said: ' + text); lifeRec('you said: ' + say);
@@ -4059,7 +4090,7 @@ function buildHouse(parent, opts) {
       CHAT.busy = false;
     }
     function chatTick() {
-      // petit bouton Enter SOUS son texte, seulement si le Worker répond
+      // petit bouton Enter SOUS son texte, tant que le Worker répond (un échec de sa « vie » en arrière-plan ne le cache plus : si une réponse rate, des phrases de secours prennent le relais)
       const show = sayVisible() && !sayState.choices && !CHAT.busy && chatOk() && sayState.lines[0] !== CHAT.off && !(CHAT.box && CHAT.box.style.display === 'block');
       if (show) chatBuild();
       if (CHAT.btn) CHAT.btn.style.display = show ? 'inline-block' : 'none';
@@ -4115,8 +4146,29 @@ function buildHouse(parent, opts) {
       // elle se réveille d'elle-même après 10 min (sinon, endormie, elle ne pensait plus jamais)
       if (EV.mode === 'sleep' && !ST.on) { LIFE.slept = (LIFE.slept || 0) + dt; if (LIFE.slept > 600) { LIFE.slept = 0; evelynApi.wake(); } } else LIFE.slept = 0;
       if (LIFE.busy || LIFE.t < LIFE.next || LIFE.t - LIFE.lastAt < 25) return;
-      if (!lifeAvail() || !evAvatar || (ST.on && ST.s !== 'awake') || talk.isOpen() || reader.isOpen() || IN.s !== 'off' || EV.mode === 'sleep' || EV.steps.length || introPhase === 'swing' || evSwOn) { LIFE.next = LIFE.t + 10; return; }
+      const idleOk = evAvatar && !(ST.on && ST.s !== 'awake') && !talk.isOpen() && !reader.isOpen() && !evJ.isOpen() && IN.s === 'off' && EV.mode !== 'sleep' && !EV.steps.length && introPhase !== 'swing' && !evSwOn && !document.hidden;
+      if (!idleOk) { LIFE.next = LIFE.t + 10; return; }
+      if (!lifeAvail() || window.evWorkerOk === false) { offlineAct(); return; }       // Worker en panne : elle vit quand même (actions écrites à l'avance), sans tempête
       lifeThink();
+    }
+    // ═════════ SANS WORKER : elle ne reste pas plantée. Actions et phrases écrites à l'avance, une toutes les ~1 à 2 minutes ═════════
+    const OFFLINE_SAY = FR
+      ? ['Il fait calme, ici.', 'Je réfléchis un peu.', 'Assieds-toi en face de moi quand tu veux.', 'Je range quelques affaires.', 'Prends ton temps, je ne bouge pas.']
+      : ['It is quiet in here.', 'I am thinking a little.', 'Sit across from me whenever you like.', 'I am tidying a few things.', 'Take your time, I am not going anywhere.'];
+    const OFFLINE_PAGE = FR
+      ? ['Journée tranquille. J’ai pensé à ce que je pourrais proposer demain.', 'Rien de spécial à noter, sinon le calme de la maison.']
+      : ['A quiet day. I thought about what I could offer tomorrow.', 'Nothing special to note, except how calm the house is.'];
+    function offlineAct() {
+      LIFE.next = LIFE.t + 60 + Math.random() * 60;
+      let k; do { k = Math.floor(Math.random() * 5); } while (k === LIFE.offLast);
+      LIFE.offLast = k;
+      switch (k) {
+        case 0: if (!(EV.mode === 'sit' && EV.node === 'armchair')) evelynApi.sit(); break;
+        case 1: evelynApi.goTo('w2'); break;
+        case 2: evelynApi.goTo('c2'); break;
+        case 3: evelynApi.write(new Date().toLocaleDateString() + ' ' + new Date().toTimeString().slice(0, 5) + ' — ' + OFFLINE_PAGE[Math.floor(Math.random() * OFFLINE_PAGE.length)]); break;
+        default: evApproachSay(OFFLINE_SAY[Math.floor(Math.random() * OFFLINE_SAY.length)]); break;
+      }
     }
     function lifePerception(why) {
       const T = window.EvelynTherapy, name = (T.visitor && T.visitor()) || 'the visitor';
@@ -4388,7 +4440,13 @@ function buildHouse(parent, opts) {
     }
     stormDawnFn = function () { stormDawn(); };
     function stormBegin(reason, o) {
+      if (reason === 'tech') return false;                                        // un Worker en panne ne fait JAMAIS tomber la nuit : seul le cycle de 10 min (ou l'arrivée) la déclenche
       if (!stormCanBegin(reason)) return false;
+      if (reason === 'tech') {                                                    // un souci technique ne déclenche la tempête que PARFOIS
+        let last = 0; try { last = +localStorage.getItem('neige.stormlast') || 0; } catch (e) { /* rien */ }
+        if (Date.now() - last < 20 * 60000 || Math.random() > 0.3) return false;
+      }
+      try { localStorage.setItem('neige.stormlast', String(Date.now())); } catch (e) { /* rien */ }
       ST.on = true; ST.reason = reason; ST.s = 'start'; ST.t = 0; ST.nag = 0; ST.nextNag = 4; ST.shared = false; ST.hint = false; ST.morning = false; ST.retry = 0; ST.dec = 0;
       if (reason === 'tech') dayNote('A technical problem cut your session short: you do not remember how it ended. Night fell right after.');
       else if (reason === 'arrival') dayNote('You invited them into your house as night fell.');
@@ -4412,6 +4470,7 @@ function buildHouse(parent, opts) {
       EV.steps.length = 0; evHideSay();
       ST.on = false; ST.s = ''; ST.shared = false; ST.hint = false; ST.retry = 0;
       dayDawn(); dayNote('A new day began: you woke up.');
+      try { localStorage.setItem('neige.stormdone', '1'); } catch (e) { /* rien */ }      // la première nuit est passée : plus d'annonces d'office
       evelynApi.teleportToChair();
       setLight('session', true, 'evelyn'); setLight('bedroom', false, 'evelyn');
       IN.s = 'off'; introPhase = 'done'; introSave('done');
@@ -4421,9 +4480,10 @@ function buildHouse(parent, opts) {
       ST.t += dt;
       const inside = zone !== 'outside';
       if (ST.s === 'start') {
-        if (ST.reason === 'tech') { evSay(TXT.tech); ST.s = 'tech_wait'; ST.t = 0; }
+        const first = (function () { try { return !localStorage.getItem('neige.stormdone'); } catch (e) { return true; } })();
+        if (ST.reason === 'tech') { if (first) evSay(TXT.tech); ST.s = 'tech_wait'; ST.t = 0; }
         else if (ST.reason === 'arrival') { ST.s = 'tell'; ST.t = 0; }
-        else { if (inside) evSay(TXT.stormFall); ST.s = 'wait_in'; ST.t = 0; }
+        else { if (inside && first) evSay(TXT.stormFall); ST.s = 'wait_in'; ST.t = 0; }
       } else if (ST.s === 'tell') {                                              // elle vient te voir (jamais depuis une autre pièce), puis elle se présente
         const want = inside ? zone : 'waiting';
         if (!EV.steps.length) {
@@ -4439,7 +4499,7 @@ function buildHouse(parent, opts) {
       } else if (ST.s === 'diary') {                                             // dans tous les cas : elle va écrire dans son carnet, referme sa porte, elle reste verrouillée
         if (!EV.steps.length && sayIdle()) {
           sessionPage();                                           // elle décide elle-même, plus tard, si elle écrit et quoi
-          evPush(stepClose('door:bedroom'));
+          if (!bedOpen) evPush(stepClose('door:bedroom'));       // seulement la toute première nuit : une fois la chambre ouverte, elle ne referme plus sa porte
           ST.s = 'diary_wait'; ST.t = 0;
         }
       } else if (ST.s === 'diary_wait') {
@@ -4491,7 +4551,7 @@ function buildHouse(parent, opts) {
     function evActorUpdate(dt) {
       evFlow();
       try { if (ST.on) stormStep(dt); else introStep(dt); } catch (e) { if (!introStep.warned) { introStep.warned = 1; console.error('[accueil d\'Evelyn]', e); } }
-      if (!DREAM) evSavePos(dt);                         // dreamcore : on n'écrase pas la position de la vraie Evelyn
+      evSavePos(dt);                                     // position gardée à chaque instant (clé à part dans la neige)
       if (EV.steps.length) {
         // plusieurs étapes instantanées d'affilée sont jouées dans la même image
         for (let guard = 0; guard < 8 && EV.steps.length; guard++) {
@@ -4580,8 +4640,8 @@ function buildHouse(parent, opts) {
           if (ST.on || !seated || seatSpot !== sp || talk.isOpen() || reader.isOpen() || EV.mode !== 'sit' || EV.node !== 'armchair') return;
           const T = window.EvelynTherapy, S = window.BadTherapistSociety, a = S && S.registry && S.registry.actor('evelyn');
           console.warn('[séance] ne s\'ouvre pas : ' + JSON.stringify({ EvelynTherapy: !!T, accepte: T ? T.isAccepted() : null, etat: IN.s, lieuVraieEvelyn: a ? a.loc : null }));
-          if (!stormBegin('tech', {})) evSay(TXT.tech);
-        }, 3500);
+          evSay(TXT.tech);                                                         // pas de tempête : juste sa phrase
+        }, 25000);
         setTimeout(function () {
           if (seated && seatSpot === sp && !talk.isOpen() && !reader.isOpen()) talk.open();
         }, 900);
@@ -4968,10 +5028,8 @@ function buildHouse(parent, opts) {
       }
 
       // bouton « Stand up » / « Wake up » (grand, tactile)
-      if (dH < 40 && !modalOpen() && (seated || sleeping)) {
-        if (seated) pill.show('Stand up', function () { standUp(); });
-        else pill.show('Wake up', function () { if (bedSleep) bedSleep.wakeUp(); });
-      } else pill.hide();
+      if (dH < 40 && !modalOpen() && seated) pill.show('Stand up', function () { standUp(); });      // plus de bouton « Wake up » : on se réveille en quittant le mini-jeu du lit (✕ ou Échap)
+      else pill.hide();
 
       // bouton d'action : le plus proche gagne (portes, interrupteurs, cheminée, carnet, chaise)
       if (dH < 14) {

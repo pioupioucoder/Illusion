@@ -31,12 +31,17 @@ const ANIMS = {
   turnRight: [],
   getUpFast: ['Getting Up.fbx'],            // même fichier, joué vite
   getUpSlow: ['Getting Up.fbx'],            // même fichier, joué lentement
+  // ── Es est TOUCHÉE (revolver) : la réaction dépend d'où la balle l'atteint. Le 1er fichier trouvé est utilisé : mets par ex. 'Head Hit.fbx' dans avatars/Es/ pour avoir une vraie animation de coup à la tête ──
+  hitHead: ['Head Hit.fbx', 'Falling Down.fbx'],     // tête : chute lourde, lente, elle reste au sol longtemps
+  hitBody: ['Stagger.fbx', 'Falling Down.fbx'],      // torse : elle est repoussée et tombe d'un coup sec
+  hitLeg: ['Leg Hit.fbx', 'Falling Down.fbx'],       // jambes : ses genoux lâchent, chute rapide (puis elle boite)
+  getUpMid: ['Getting Up.fbx'],             // se relever à vitesse moyenne (torse)
   laugh: ['Laughing.fbx']                   // elle rit (en boucle tant que le jeu la demande)
 };
 // Vitesse de lecture fixe de certaines animations (1 = normale). Permet de tirer 2 variantes d'un seul FBX.
-const VITESSE_FIXE = { knocked: 0.8, getUpFast: 1.5, getUpSlow: 0.8 };
+const VITESSE_FIXE = { knocked: 0.8, getUpFast: 1.5, getUpSlow: 0.8, hitHead: 0.65, hitBody: 1.05, hitLeg: 1.6, getUpMid: 1.1 };
 const IDLE_PROC = true;                    // true = l'attente (idle) est fabriquée par le code. false = utilise l'animation contenue dans Es.fbx (si elle existe)
-const ONCE = ['stabLeft', 'stabRight', 'fall', 'knocked', 'turnLeft', 'turnRight', 'getUpFast', 'getUpSlow'];   // jouées une seule fois (puis figées sur la dernière image)
+const ONCE = ['stabLeft', 'stabRight', 'fall', 'knocked', 'turnLeft', 'turnRight', 'getUpFast', 'getUpSlow', 'hitHead', 'hitBody', 'hitLeg', 'getUpMid'];   // jouées une seule fois (puis figées sur la dernière image)
 // Couteau : tenu dans la main qui attaque. Si c'est la mauvaise main, inverse 'lefthand' et 'righthand' ici.
 const MAIN_ATTAQUE = { stabLeft: 'lefthand', stabRight: 'righthand' };
 const MAIN_DEFAUT = 'righthand';
@@ -94,6 +99,7 @@ const FICHIERS = {   // [nom actuel, anciens noms en secours] : le jeu essaie da
   anything: ["I I  do eanything for you, i love you more than anything Zephyr.mp3"],
   whisper: ["Zephyr.mp3", "whipsering name.mp3"]
 };
+const CRIS = ['scream1', 'scream2', 'scream3'];   // cris quand elle est touchée : scream1.mp3... (facultatifs, même dossier que les voix). Sans fichier : cri synthétisé
 const RIRES = ['shortlaugh', 'longlaugh'];   // shortlaugh.mp3 / longlaugh.mp3 : un des deux au hasard quand elle rit
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -136,6 +142,8 @@ export function createYandere(scene, opts) {
       sons[id] = a;
     });
   }
+  const sonsCri = [];
+  if (VOIX_MP3 && typeof Audio !== 'undefined') CRIS.forEach(function(id) { const a = new Audio(); a.preload = 'auto'; a.addEventListener('error', function() { a.__bad = true; }); a.src = base + encodeURIComponent(id + EXT); sonsCri.push(a); });   // pas d'avertissement s'ils manquent
   const fichier = id => { const a = sons[id]; return (a && !a.__bad) ? a : null; };   // (même si le fichier charge encore : play() démarre dès qu'il est prêt)
   const isPlaying = () => !!(courant && !courant.paused && !courant.ended);   // vrai tant qu'une réplique (ou un rire) est en cours
   function voiceLen(id) { const a = fichier(id); if (a && isFinite(a.duration) && a.duration > 0) return a.duration; return 1.3 + (LINES[id] || '').length * 0.075; }
@@ -187,6 +195,33 @@ export function createYandere(scene, opts) {
     stop();
     const a = fichier(id);
     if (a) jouer(a, function() { if (VOIX_SECOURS) tts(LINES[id]); }); else if (VOIX_SECOURS) tts(LINES[id]);
+  }
+  function criSynth(doux) {                      // cri de douleur synthétisé : fort, saturé, avec un souffle rauque (il doit s'entendre PAR-DESSUS la musique et le coup de feu)
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const t0 = ac.currentTime + 0.01, dur = 1.5, v = (doux ? 0.55 : 1) * Math.max(0.75, volume()), f0 = 520 + Math.random() * 120;
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 6; comp.connect(ac.destination);
+      const sat = ac.createWaveShaper(), curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 3.5); }
+      sat.curve = curve; sat.connect(comp);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.9 * v), t0 + 0.025); g.gain.setValueAtTime(Math.max(0.0002, 0.9 * v), t0 + 0.65); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); g.connect(sat);
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 11; lg.gain.value = 38; lfo.connect(lg); lfo.start(t0); lfo.stop(t0 + dur + 0.05);   // vibrato qui tremble
+      [['sawtooth', 1, 1000, 0.7], ['square', 1.5, 2600, 0.35], ['sawtooth', 2.01, 3400, 0.25]].forEach(function(a) {
+        const o = ac.createOscillator(), b = ac.createBiquadFilter(), og = ac.createGain(); o.type = a[0]; b.type = 'bandpass'; b.frequency.value = a[2]; b.Q.value = 2.2; og.gain.value = a[3];
+        o.frequency.setValueAtTime(f0 * a[1], t0); o.frequency.exponentialRampToValueAtTime(f0 * a[1] * 2.3, t0 + 0.18); o.frequency.exponentialRampToValueAtTime(f0 * a[1] * 1.7, t0 + 0.7); o.frequency.exponentialRampToValueAtTime(f0 * a[1] * 0.8, t0 + dur);
+        lg.connect(o.frequency); o.connect(b); b.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + 0.05);
+      });
+      const len = Math.floor(ac.sampleRate * 1.0), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);   // souffle rauque (la gorge qui déchire)
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.4);
+      const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = buf; nf.type = 'bandpass'; nf.frequency.value = 2200; nf.Q.value = 0.8; ng.gain.value = 0.55 * v;
+      ns.connect(nf); nf.connect(ng); ng.connect(sat); ns.start(t0);
+    } catch (e) { /* pas de son */ }
+  }
+  function cry(doux) {                           // elle crie. doux = vrai : une réplique est en cours, le cri est un peu plus bas mais reste NET (il ne coupe pas la voix courante)
+    const ok = sonsCri.filter(function(a) { return a && !a.__bad; });
+    if (ok.length) { const a = ok[(Math.random() * ok.length) | 0]; try { a.currentTime = 0; a.volume = Math.max(0.6, volume()) * (doux ? 0.85 : 1); const p = a.play(); if (p && p.catch) p.catch(function() { /* le synthé joue déjà */ }); } catch (e) { /* le synthé joue déjà */ } }
+    criSynth(doux);                              // toujours en plus : même avec un scream*.mp3 faible, le cri s'entend
   }
   function laugh() {
     const ok = RIRES.map(fichier).filter(Boolean);
@@ -348,10 +383,12 @@ export function createYandere(scene, opts) {
       case 'patrouille': return 'walk';
       case 'chasse': return 'run';
       case 'attaque': return (sens ? sens < 0 : (alt++ & 1)) ? 'stabLeft' : 'stabRight';
-      case 'touchee': return (sens ? sens < 0 : (alt++ & 1)) ? 'fall' : 'knocked';
+      case 'touchee': if (sens === 'head') return 'hitHead'; if (sens === 'body') return 'hitBody'; if (sens === 'leg') return 'hitLeg';   // touchée par une balle : selon la zone
+        return (sens ? sens < 0 : (alt++ & 1)) ? 'fall' : 'knocked';
       case 'tourne': return sens < 0 ? 'turnLeft' : 'turnRight';
       case 'rire': return 'laugh';
-      case 'releve': return sens ? 'getUpFast' : 'getUpSlow';      // se relever après une chute : sens vrai = vite, faux = lentement
+      case 'releve': if (sens === 'head') return 'getUpSlow'; if (sens === 'body') return 'getUpMid'; if (sens === 'leg') return 'getUpFast';   // tête : lent, torse : moyen, jambes : vite
+        return sens ? 'getUpFast' : 'getUpSlow';      // se relever après une chute : sens vrai = vite, faux = lentement
       default: return 'idle';
     }
   }
@@ -373,7 +410,7 @@ export function createYandere(scene, opts) {
     api.poseBrute(aX, aZ, camRef || { x: aX, z: aZ + 1 }, anim, 1, vitesseJeu > 0 ? vitesseJeu : (vLisse > 0.4 ? vLisse : 0));
     group.rotation.y = rotY;
   }
-  const AU_SOL = a => a === 'fall' || a === 'knocked' || a === 'getUpFast' || a === 'getUpSlow';
+  const AU_SOL = a => a === 'fall' || a === 'knocked' || a === 'getUpFast' || a === 'getUpSlow' || a === 'hitHead' || a === 'hitBody' || a === 'hitLeg' || a === 'getUpMid';
   let solY = 0; const pointOs = new THREE.Vector3();
   function poserAuSol() {                        // chute / relevé : son os le plus bas touche toujours le sol, elle ne peut pas flotter
     if (!osModele || !AU_SOL(animCourante)) { solY = 0; return; }
@@ -388,6 +425,90 @@ export function createYandere(scene, opts) {
     f.applyQuaternion(q(t.values.length - 4).multiply(q(0).invert()));
     return Math.atan2(f.x, f.z);
   }
+  // ───────── sang : des taches collées à l'os touché (tête / torse / cuisse). Elles suivent son corps quand elle tombe et ne s'effacent pas ─────────
+  // ───────── fantômes : copies rouges translucides figées dans la pose actuelle, qui s'effacent (sa course, sa disparition) ─────────
+  let SkelUtils = null, skelEssai = false, fantRaf = 0, fantT0 = 0; const FANT = [];
+  async function chargerSkel() {
+    if (skelEssai) return; skelEssai = true;
+    const urls = ['three/examples/jsm/utils/SkeletonUtils.js', 'three/addons/utils/SkeletonUtils.js', 'https://cdn.jsdelivr.net/npm/three@0.' + parseInt(THREE.REVISION, 10) + '.0/examples/jsm/utils/SkeletonUtils.js'];
+    for (let i = 0; i < urls.length && !SkelUtils; i++) { try { SkelUtils = await import(urls[i]); } catch (e) { /* suivant */ } }
+  }
+  function tickFant() {
+    const now = performance.now(), dt = Math.min(0.05, (now - fantT0) / 1000); fantT0 = now;
+    for (let i = FANT.length - 1; i >= 0; i--) {
+      const q = FANT[i]; q.age += dt; const k = q.age / q.life;
+      if (k >= 1) { if (q.obj.parent) q.obj.parent.remove(q.obj); q.mat.dispose(); FANT.splice(i, 1); continue; }
+      q.mat.opacity = q.a0 * (1 - k) * (1 - k);
+    }
+    fantRaf = FANT.length ? requestAnimationFrame(tickFant) : 0;
+  }
+  function afterimage(duree) {
+    if (!pret || !group.visible) return;
+    if (!SkelUtils) { chargerSkel(); return; }
+    if (FANT.length > 9) return;
+    try {
+      const obj = SkelUtils.clone(group), mat = new THREE.MeshBasicMaterial({ color: Math.random() < 0.25 ? 0xffd0dc : 0xff1738, transparent: true, opacity: 0.4, depthWrite: false, fog: false });
+      mat.skinning = true;
+      obj.traverse(function(o) { if (o.isSkinnedMesh) { o.material = mat; o.renderOrder = 5; o.frustumCulled = false; } else if (o.isMesh || o.isSprite || o.isLight) o.visible = false; });
+      obj.visible = true; scene.add(obj); FANT.push({ obj: obj, mat: mat, age: 0, life: duree || 0.45, a0: 0.4 });
+      if (!fantRaf) { fantT0 = performance.now(); fantRaf = requestAnimationFrame(tickFant); }
+    } catch (e) { SkelUtils = null; /* pas de fantômes, tant pis */ }
+  }
+  const sang = [], TEX_SANG = [], GOUTTES = [];
+  const OS_SANG = { head: ['head'], body: ['spine2', 'spine1', 'spine', 'chest'], leg: ['leftupleg', 'rightupleg', 'leftleg', 'rightleg'] };
+  const RAYON_SANG = { head: 0.105, body: 0.17, leg: 0.1 };      // rayon approximatif de la partie touchée (la tache est posée SUR cette surface)
+  function texSang() {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 44);
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = i ? Math.random() * 26 : 0, r = i ? 4 + Math.random() * 11 : 22 + Math.random() * 4; g.fillStyle = i % 3 ? '#9a0510' : '#c1121f'; g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, r, 0, 7); g.fill(); }
+    g.fillStyle = '#7a0008'; g.fillRect(-3, 12, 6, 20 + Math.random() * 18); g.beginPath(); g.arc(0, 34 + Math.random() * 16, 4.5, 0, 7); g.fill();   // une coulure vers le bas
+    g.fillStyle = 'rgba(255,170,170,.35)'; g.beginPath(); g.arc(-6, -8, 6, 0, 7); g.fill();   // reflet : le sang est mouillé
+    const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  let sangRaf = 0, sangT0 = 0;
+  function tickGouttes() {                       // les éclaboussures volent, retombent et disparaissent
+    const now = performance.now(), dt = Math.min(0.05, (now - sangT0) / 1000); sangT0 = now;
+    for (let i = GOUTTES.length - 1; i >= 0; i--) {
+      const q = GOUTTES[i]; q.life -= dt;
+      if (q.life <= 0 || q.sp.position.y < 0.01) { if (q.sp.parent) q.sp.parent.remove(q.sp); q.sp.material.dispose(); GOUTTES.splice(i, 1); continue; }
+      q.v.y -= 9 * dt; q.sp.position.addScaledVector(q.v, dt); q.sp.material.opacity = Math.min(1, q.life * 3);
+    }
+    sangRaf = GOUTTES.length ? requestAnimationFrame(tickGouttes) : 0;
+  }
+  function marquerSang(zone, x, y, z, dir) {     // (x, y, z) : le point touché (monde) ; dir : direction de la balle
+    if (!osModele) return;
+    const liste = OS_SANG[zone] || OS_SANG.body, dep = zone === 'leg' && Math.random() < 0.5 ? 1 : 0; let os = null;
+    for (let i = 0; i < liste.length && !os; i++) os = osModele.get(liste[(dep + i) % liste.length]);
+    if (!os) return;
+    if (!TEX_SANG.length) for (let i = 0; i < 4; i++) TEX_SANG.push(texSang());
+    group.updateMatrixWorld(true);
+    const R = RAYON_SANG[zone] || 0.15, bw = new THREE.Vector3(); os.getWorldPosition(bw);
+    const C = zone === 'head' ? new THREE.Vector3(bw.x, bw.y + 0.09, bw.z) : new THREE.Vector3(bw.x, y, bw.z);   // centre de la partie touchée
+    const n = new THREE.Vector3(x - C.x, zone === 'head' ? y - C.y : 0, z - C.z); if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();   // direction « vers le tireur » = là où la balle est entrée
+    const up = Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), t1 = new THREE.Vector3().crossVectors(n, up).normalize(), t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
+    const nb = zone === 'head' ? 6 : 4;
+    for (let k = 0; k < nb; k++) {                // une grosse tache au point d'impact + des taches autour, toutes à plat SUR la peau
+      const j = k === 0 ? 0 : 0.45 + Math.random() * 0.5, a = Math.random() * 6.28;
+      const nn = n.clone().addScaledVector(t1, Math.cos(a) * j * 0.55).addScaledVector(t2, Math.sin(a) * j * 0.55).normalize();
+      const P = C.clone().addScaledVector(nn, R * 1.04);
+      const m = new THREE.MeshBasicMaterial({ map: TEX_SANG[(Math.random() * TEX_SANG.length) | 0], transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      m.color.setScalar(0.85);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m), r = k === 0 ? (zone === 'head' ? 0.26 : 0.3) : 0.1 + Math.random() * 0.11;
+      pl.scale.set(r, r, 1); pl.renderOrder = 6; pl.position.copy(P); scene.add(pl); pl.lookAt(P.clone().add(nn)); pl.rotateZ((Math.random() - 0.5) * 1.2);
+      pl.updateMatrixWorld(true); os.attach(pl); sang.push(pl);   // attach : garde la position dans le monde, puis suit l'os (elle tombe, la tache la suit)
+    }
+    const d = dir ? dir.clone().normalize() : n.clone().negate();   // éclaboussures : un jet part derrière elle, quelques gouttes reviennent vers toi
+    const P0 = C.clone().addScaledVector(n, R);
+    for (let k = 0; k < 16; k++) {
+      const m = new THREE.SpriteMaterial({ map: TEX_SANG[(Math.random() * TEX_SANG.length) | 0], transparent: true, depthWrite: false, fog: false }); m.color.setScalar(0.9);
+      const sp = new THREE.Sprite(m), r = 0.04 + Math.random() * 0.07; sp.scale.set(r, r, 1); sp.renderOrder = 7; sp.position.copy(P0);
+      const back = k < 11 ? 1 : -0.5, sp1 = 1.5 + Math.random() * 3.5;
+      scene.add(sp); GOUTTES.push({ sp: sp, life: 0.5 + Math.random() * 0.6, v: new THREE.Vector3(d.x * back * sp1 + (Math.random() - 0.5) * 2, d.y * back * sp1 + Math.random() * 2, d.z * back * sp1 + (Math.random() - 0.5) * 2) });
+    }
+    if (!sangRaf) { sangT0 = performance.now(); sangRaf = requestAnimationFrame(tickGouttes); }
+    while (sang.length > 60) { const o = sang.shift(); if (o.parent) o.parent.remove(o); o.material.dispose(); }
+  }
+  function effacerSang() { while (sang.length) { const o = sang.pop(); if (o.parent) o.parent.remove(o); o.material.dispose(); } while (GOUTTES.length) { const q = GOUTTES.pop(); if (q.sp.parent) q.sp.parent.remove(q.sp); q.sp.material.dispose(); } }
+
   // ───────── pose « à la main » (scène du rêve) : le jeu place lui-même les os, sans animation FBX ─────────
   // Tout est calculé en coordonnées du MONDE (os visé vers une direction + IK à 2 segments) : ça marche quelle que soit l'orientation des os du FBX.
   const HP = new THREE.Vector3(), HW = new THREE.Vector3(), FD = new THREE.Vector3(), FWD = new THREE.Vector3(), LAT = new THREE.Vector3(), OUT = new THREE.Vector3(), HUP = new THREE.Vector3();
@@ -550,6 +671,7 @@ export function createYandere(scene, opts) {
     regard: null,
     duree: function(nom) { if (ATTAQUE_PROC && /^stab/.test(nom)) return DUREE_ATTAQUE; const a = actions[nom]; return a ? a.getClip().duration / (a.timeScale || 1) : 0; },   // durée (s) d'une animation, 0 si elle n'est pas chargée
     animPour: animPour, rejouer: function() { forcer = true; },   // rejouer() : permet de relancer la même attaque/chute deux fois de suite
+    cry: cry, marquerSang: marquerSang, effacerSang: effacerSang, afterimage: afterimage,
     lines: lines, has: function(id) { return !!fichier(id); }, say: say, stop: stop, laugh: laugh, voiceLen: voiceLen, isPlaying: isPlaying, group: group,
     progress: function() { const a = courant; return (a && !a.paused && !a.ended && isFinite(a.duration) && a.duration > 0) ? a.currentTime / a.duration : -1; },   // avancement (0..1) de la réplique en cours, -1 si rien ne joue
     get ready() { return pret; },
@@ -567,7 +689,7 @@ export function createYandere(scene, opts) {
       const mdx = x - lx, mdz = z - lz, mv = Math.hypot(mdx, mdz); lx = x; lz = z;
       let cap = Math.atan2(cam.x - x, cam.z - z);                                  // au repos : face à la caméra
       if (LOCO.indexOf(anim) >= 0 && mv > 0.004 && mv < 3) cap = Math.atan2(mdx, mdz);   // en marche / course : elle regarde où elle va (pas de marche à reculons)
-      if (anim === 'fall' || anim === 'knocked' || anim === 'getUpFast' || anim === 'getUpSlow') cap = rotB;   // au sol : elle ne pivote pas vers toi
+      if (AU_SOL(anim)) cap = rotB;   // au sol : elle ne pivote pas vers toi
       if (api.regard !== null) cap = api.regard;                                    // le jeu dit où elle regarde
       if (rotInit) { let df = cap - rotB; df = Math.atan2(Math.sin(df), Math.cos(df)); rotB += df * 0.2; } else { rotB = cap; rotInit = true; }
       group.position.set(x, AU_SOL(anim) ? solY : 0, z); group.rotation.y = rotB;

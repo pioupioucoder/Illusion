@@ -1,7 +1,8 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="icon" type="image/png" href="logo.png">
+<link rel="icon" type="image/png" href="../../images/logo.png?v=2">
 <title>Eternal</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
  
 :root{--bg:#000;box-sizing:border-box}
@@ -11,19 +12,74 @@ canvas{display:block}
 #j,#k{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);opacity:.45;display:none;pointer-events:none}
 #j i,#k i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45)}
 
-#ld{position:fixed;inset:0;z-index:10;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1.4s ease}
+#ld{position:fixed;inset:0;z-index:10;overflow:hidden;color:#ffe3b8;font-family:'Press Start 2P',monospace;background:radial-gradient(ellipse at center,#2a1b0e 0%,#150d06 48%,#060302 100%);transition:opacity 1.4s ease}
 #ld.off{opacity:0;pointer-events:none}
-#ld b{font:italic 600 clamp(34px,7vw,64px)/1 Georgia,"Times New Roman",serif;letter-spacing:.18em;color:#ffe3b8;text-shadow:0 0 26px rgba(255,190,105,.6);animation:ldb 2.4s ease-in-out infinite}
-#ld u{display:block;margin-top:26px;width:120px;height:2px;background:rgba(255,220,160,.15);overflow:hidden;position:relative;text-decoration:none}
-#ld u::after{content:"";position:absolute;top:0;left:0;height:100%;width:40%;background:#ffd9a0;animation:ldi 1.3s ease-in-out infinite}
-@keyframes ldb{50%{opacity:.45}}
-@keyframes ldi{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#ld .grid{position:absolute;inset:0;opacity:.18;background-image:linear-gradient(rgba(255,220,160,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,220,160,.04) 1px,transparent 1px);background-size:32px 32px}
+#ld .scan{position:absolute;inset:0;pointer-events:none;opacity:.12;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.65) 3px,rgba(0,0,0,.65) 4px)}
+#ld .roll{position:absolute;left:0;right:0;height:16%;top:-20%;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(255,220,160,.05),transparent);animation:ldroll 7s linear infinite}
+@keyframes ldroll{to{top:110%}}
+#ld .frame{position:absolute;inset:15px;border:1px solid rgba(255,217,160,.14);pointer-events:none}
+#ld .frame::before,#ld .frame::after{content:"";position:absolute;width:13px;height:13px;border:0 solid #c9a672}
+#ld .frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+#ld .frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+#ld .ctr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,80vw);text-align:center}
+#ld canvas{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:30px}
+#ld .cells{display:flex;gap:3px}
+#ld .cells i{flex:1;height:10px;background:#2a1d10;box-shadow:0 0 0 1px #140d06}
+#ld .cells i.on{background:#ffd9a0;box-shadow:0 0 8px rgba(255,190,105,.4)}
+#ld .cells i.cur{background:#a67c46;animation:ldblink .5s steps(2) infinite}
+@keyframes ldblink{50%{background:#2a1d10}}
+#ld .spin{width:30px;height:30px;margin:26px auto 0;border:4px solid #3a2916;border-top-color:#ffd9a0;border-radius:50%;animation:ldspin .9s linear infinite;will-change:transform}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+#ld .msg{margin-top:14px;font-family:'VT323',monospace;font-size:clamp(15px,2.6vw,19px);letter-spacing:.25em;color:#8a6a44;min-height:1.3em}
+
+#home{position:fixed;z-index:6;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:46px;height:46px;display:grid;place-items:center;background:rgba(24,16,8,.62);border:2px solid rgba(255,217,160,.5);box-shadow:3px 3px 0 rgba(0,0,0,.55);color:#ffd9a0;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:.15s ease}
+#home svg{width:24px;height:24px;display:block;shape-rendering:crispEdges;filter:drop-shadow(0 0 5px rgba(255,190,105,.55))}
+#home:hover{background:rgba(52,34,16,.78);border-color:#ffe3b8;transform:translate(-2px,-2px);box-shadow:5px 5px 0 rgba(0,0,0,.55)}
+#home:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(0,0,0,.55)}
 </style>
 <script src="../../save-data.js"></script></head><body>
-<div id="ld"><b>Eternal</b><u></u></div>
+<div id="ld"><div class="grid"></div><div class="scan"></div><div class="roll"></div><div class="frame"></div>
+<div class="ctr"><canvas></canvas><div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="spin"></div><div class="msg"></div></div></div>
 <script>
-var ldT0=performance.now();
-function hideLoader(){var el=document.getElementById("ld");if(!el)return;var w=Math.max(0,1400-(performance.now()-ldT0));setTimeout(function(){el.classList.add("off");setTimeout(function(){el.remove()},1500)},w)}
+var ldT0=performance.now(),ldTarget=.08,ldShown=0,ldDone=false;
+function ldSet(v){if(v>ldTarget)ldTarget=Math.min(v,1)}
+addEventListener("load",function(){ldSet(.2)});
+(function(){
+var root=document.getElementById("ld"),cv=root.querySelector("canvas"),cells=[].slice.call(root.querySelectorAll(".cells i")),msg=root.querySelector(".msg"),N=cells.length;
+var TW=420,TH=96,src=document.createElement("canvas"),sm=document.createElement("canvas");
+src.width=cv.width=TW;src.height=cv.height=TH;
+var sx=src.getContext("2d"),smx=sm.getContext("2d"),cx=cv.getContext("2d");
+function paint(){sx.clearRect(0,0,TW,TH);sx.font="44px 'Press Start 2P',monospace";sx.textAlign="center";sx.textBaseline="middle";
+ var t="ETERNAL",x=TW/2-4,y=TH/2-4;
+ sx.fillStyle="rgba(0,0,0,.8)";sx.fillText(t,x+6,y+6);sx.fillStyle="#6a4a26";sx.fillText(t,x+3,y+3);sx.fillStyle="#ffe3b8";sx.fillText(t,x,y)}
+paint();
+try{if(document.fonts&&document.fonts.load)document.fonts.load("44px 'Press Start 2P'").then(paint,function(){})}catch(e){}
+function draw(p){
+ var q=Math.max(0,Math.min(1,p)),bl=q>=.995?1:Math.max(1,Math.round(40*Math.pow(1-q,1.7))),w=Math.ceil(TW/bl),h=Math.ceil(TH/bl);
+ sm.width=w;sm.height=h;smx.imageSmoothingEnabled=true;smx.drawImage(src,0,0,w,h);
+ cx.clearRect(0,0,TW,TH);cx.imageSmoothingEnabled=false;cx.drawImage(sm,0,0,w,h,0,0,w*bl,h*bl);
+ var bad=1-q;
+ if(bad>.01&&Math.random()<.05+bad*.3){var hb=3+Math.floor(Math.random()*12),yy=Math.floor(Math.random()*(TH-hb)),dx=Math.round((Math.random()-.5)*(8+bad*40));cx.drawImage(cv,0,yy,TW,hb,dx,yy,TW,hb)}
+ var n=Math.floor(bad*bad*320);
+ for(var i=0;i<n;i++){var g=90+Math.floor(Math.random()*150);cx.fillStyle="rgba("+g+","+(g*.85|0)+","+(g*.6|0)+","+(.25+Math.random()*.5).toFixed(2)+")";cx.fillRect(Math.floor(Math.random()*TW),Math.floor(Math.random()*TH),2+Math.floor(Math.random()*3),2)}
+}
+draw(0);
+var last=performance.now(),lastCells=-1,lastDraw=0;
+function frame(now){
+ if(!document.getElementById("ld"))return;
+ requestAnimationFrame(frame);
+ var dt=Math.min(.1,(now-last)/1000);last=now;
+ ldShown=Math.min(ldTarget,ldShown+dt*.6);
+ var p=ldShown,c=Math.floor(p*N);
+ if(c!==lastCells){cells.forEach(function(n,i){n.className=i<c?"on":(i===c&&p<.999?"cur":"")});lastCells=c}
+ if(now-lastDraw>45){draw(p);lastDraw=now}
+ msg.textContent=(!ldDone&&now-ldT0>25000)?"TAKING A WHILE, PLEASE WAIT":"";
+}
+requestAnimationFrame(frame);
+})();
+function hideLoader(){var el=document.getElementById("ld");if(!el||ldDone)return;ldDone=true;ldTarget=1;
+ (function w(){if(ldShown<.999){setTimeout(w,50);return}setTimeout(function(){el.classList.add("off");setTimeout(function(){el.remove()},1500)},400)})()}
 </script>
 
 
@@ -45,10 +101,12 @@ function startMusic(){
 MEV.forEach(ev=>addEventListener(ev,startMusic,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicOn)bgMusic.play().catch(()=>{})});
 </script>
+<a id="home" href="../../index.html" title="Menu" aria-label="Menu"><svg viewBox="0 0 12 12" aria-hidden="true"><g fill="currentColor"><rect x="8" y="0" width="1" height="2"/><rect x="5" y="0" width="2" height="1"/><rect x="4" y="1" width="4" height="1"/><rect x="3" y="2" width="6" height="1"/><rect x="2" y="3" width="8" height="1"/><rect x="1" y="4" width="10" height="1"/><rect x="0" y="5" width="12" height="1"/><rect x="2" y="6" width="8" height="5"/></g><rect x="3" y="8" width="2" height="3" fill="#1a120a"/><rect x="7" y="7" width="2" height="2" fill="#ff9d4d"/></svg></a>
 <div id="v"></div><div id="j"><i></i></div><div id="k"><i></i></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 function boot(){
+ldSet(.3);
 const R=(()=>{let s=11;return()=>(s=(s*16807)%2147483647)/2147483647})(),rr=(a,b)=>a+(b-a)*R();
 const M=THREE.MathUtils,ss=(x,a,b)=>M.smoothstep(x,a,b);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -374,24 +432,30 @@ addEventListener('storage',e=>{if(e.key===null||(e.key===SAVE_KEY&&e.newValue===
 
 const keys={};addEventListener('keydown',e=>{keys[e.code]=1;if(e.code=='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
 const look=(dx,dy)=>{P.yaw-=dx;P.pitch=M.clamp(P.pitch-dy,-1.45,1.45)};
-let drag=0;const cvs=renderer.domElement;
-cvs.addEventListener('click',()=>{if(cvs.requestPointerLock)cvs.requestPointerLock()});
-cvs.addEventListener('mousedown',()=>drag=1);addEventListener('mouseup',()=>drag=0);
-addEventListener('mousemove',e=>{if(document.pointerLockElement||drag)look(e.movementX*.0022,e.movementY*.0022)});
-const isT=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+const onHome=e=>!!(e.target&&e.target.closest&&e.target.closest('#home'));let lastT=0;
 const mk=id=>({el:document.getElementById(id),id:null,c:{x:0,y:0},v:{x:0,y:0}});
 const SL=mk('j'),SR=mk('k'),jv=SL.v,lv=SR.v;
 const place=(s,x,y)=>{s.el.style.left=x+'px';s.el.style.top=y+'px'};
 const def=s=>{place(s,s==SL?100:innerWidth-100,innerHeight-120);s.el.style.opacity=.45;s.el.firstElementChild.style.transform=''},defJ=()=>{def(SL);def(SR)};
-if(isT){SL.el.style.display=SR.el.style.display='block'}
-addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){
+SL.el.style.display=SR.el.style.display='block';   // joysticks visibles sur PC comme sur mobile
+addEventListener('touchstart',e=>{lastT=performance.now();if(onHome(e))return;e.preventDefault();for(const t of e.changedTouches){
  
  const s=t.clientX<innerWidth*.5?SL:SR;if(s.id!=null)continue;
  s.id=t.identifier;s.c={x:t.clientX,y:t.clientY};place(s,s.c.x,s.c.y);s.el.style.opacity=.85}},{passive:false});
-addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)for(const s of[SL,SR])if(t.identifier==s.id){
+addEventListener('touchmove',e=>{if(onHome(e))return;e.preventDefault();for(const t of e.changedTouches)for(const s of[SL,SR])if(t.identifier==s.id){
  const dx=t.clientX-s.c.x,dy=t.clientY-s.c.y,l=Math.hypot(dx,dy)||1,m=Math.min(l,50)/50;s.v.x=dx/l*m;s.v.y=dy/l*m;s.el.firstElementChild.style.transform=`translate(${s.v.x*50}px,${s.v.y*50}px)`}},{passive:false});
-const end=e=>{for(const t of e.changedTouches)for(const s of[SL,SR])if(t.identifier==s.id){s.id=null;s.v.x=s.v.y=0;def(s)}};
+const end=e=>{lastT=performance.now();for(const t of e.changedTouches)for(const s of[SL,SR])if(t.identifier==s.id){s.id=null;s.v.x=s.v.y=0;def(s)}};
 addEventListener('touchend',end);addEventListener('touchcancel',end);
+// Souris (PC) : mêmes joysticks que sur mobile. Moitié gauche = se déplacer, moitié droite = regarder. Aucun verrouillage du curseur, pas besoin d'Échap.
+let ms=null;
+addEventListener('mousedown',e=>{if(e.button||onHome(e)||performance.now()-lastT<800)return;
+ const s=e.clientX<innerWidth*.5?SL:SR;if(s.id!=null)return;
+ s.id='m';s.c={x:e.clientX,y:e.clientY};place(s,s.c.x,s.c.y);s.el.style.opacity=.85;ms=s});
+addEventListener('mousemove',e=>{if(!ms)return;
+ const dx=e.clientX-ms.c.x,dy=e.clientY-ms.c.y,l=Math.hypot(dx,dy)||1,m=Math.min(l,50)/50;ms.v.x=dx/l*m;ms.v.y=dy/l*m;ms.el.firstElementChild.style.transform=`translate(${ms.v.x*50}px,${ms.v.y*50}px)`});
+const msEnd=()=>{if(!ms)return;ms.id=null;ms.v.x=ms.v.y=0;def(ms);ms=null};
+addEventListener('mouseup',msEnd);addEventListener('blur',msEnd);
+
 
 function step(dt){
  let mx=0,mz=0,run=keys.ShiftLeft||keys.ShiftRight;
@@ -462,9 +526,9 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
  rayM.uniforms.c0.value.set(a0[0],a0[1]);rayM.uniforms.c1.value.set(a1[0],a1[1]);rayM.uniforms.v.value.set(a0[2]*u2,a1[2]*u2*.7);
  renderer.setRenderTarget(rtB);fq.material=rayM;renderer.render(fs,fc);
  renderer.setRenderTarget(null);fq.material=compM;renderer.render(fs,fc);
- if(readyN<3&&++readyN===3)hideLoader();
+ if(readyN<3){++readyN;ldSet(.7+.09*readyN);if(readyN===3)hideLoader()}
 }
-requestAnimationFrame(loop);
+ldSet(.7);requestAnimationFrame(loop);
 }
 requestAnimationFrame(function(){setTimeout(function(){try{boot()}catch(e){console.error("[Eternal]",e);hideLoader()}},60)});
 </script></body></html>

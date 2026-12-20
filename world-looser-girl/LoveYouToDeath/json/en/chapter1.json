@@ -1,0 +1,1938 @@
+[
+  {
+    "id": "chapter1_1",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "A shiver runs through me.",
+    "typeSpeed": 22,
+    "music": "music/eyes.mp3",
+    "eyesEffect": true,
+    "next": "chapter1_2"
+  },
+  {
+    "id": "chapter1_2",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "That feeling again.",
+    "typeSpeed": 22,
+    "music": "music/eyes.mp3",
+    "eyesEffect": true,
+    "next": "chapter1_3"
+  },
+  {
+    "id": "chapter1_3",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "As if someone were watching me.",
+    "typeSpeed": 22,
+    "music": "music/eyes.mp3",
+    "eyesEffect": true,
+    "next": "chapter1_4"
+  },
+  {
+    "id": "chapter1_4",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Even when I sleep, I can't seem to shake it.",
+    "typeSpeed": 22,
+    "music": "music/eyes.mp3",
+    "eyesEffect": true,
+    "next": "chapter1_5"
+  },
+  {
+    "id": "chapter1_5",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "Sunlight streams through the large windows of the school, spilling across the hallway. ",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_6"
+  },
+  {
+    "id": "chapter1_6",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I walk quickly toward my locker, glancing around every now and then without really knowing why.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_7"
+  },
+  {
+    "id": "chapter1_7",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I notice a piece of paper sticking out of my locker. I slow down.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_8"
+  },
+  {
+    "id": "chapter1_8",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I don't remember leaving anything here.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_9"
+  },
+  {
+    "id": "chapter1_9",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I gently pull the paper out.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_10"
+  },
+  {
+    "id": "chapter1_10",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "overlayImg": "images/objects/confession.png",
+    "speaker": null,
+    "text": "",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_11"
+  },
+  {
+    "id": "chapter1_11",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "No signature.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_12"
+  },
+  {
+    "id": "chapter1_12",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I read the few lines again, not really sure what to make of them.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+     "choices": [
+      {
+        "text": "This is… beautiful. Whoever wrote this really touched me.",
+        "next": "chapter1_12_nice",
+        "affinityChange": 1,
+        "affinityEffect": "increase"
+      },
+      {
+        "text": "Ugh. What kind of creepy loser writes this kind of crap?",
+        "next": "chapter1_12_mean",
+        "affinityChange": -1,
+        "affinityEffect": "decrease"
+      }
+    ]
+  },
+    {
+    "id": "chapter1_12_nice",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": "Me",
+    "text": "This is… beautiful. Whoever wrote this really touched me.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_13"
+  },
+  {
+    "id": "chapter1_12_mean",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": "Me",
+    "text": "Ugh. What kind of creepy loser writes this kind of crap?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_13"
+  },
+  {
+    "id": "chapter1_13",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "Who could have left this?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_14"
+  },
+  {
+    "id": "chapter1_14",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "And more importantly… should I really go to this meeting?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_15"
+  },
+  {
+    "id": "chapter1_15",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "I could simply not go. What if it's just a prank?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_16"
+  },
+  {
+    "id": "chapter1_16",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Hi!",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_17"
+  },
+  {
+    "id": "chapter1_17",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumscared.png",
+    "speaker": "Me",
+    "text": "Haaa!",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_18"
+  },
+  {
+    "id": "chapter1_18",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumscared.png",
+    "speaker": null,
+    "text": "I jump and quickly turn around.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_19"
+  },
+  {
+    "id": "chapter1_19",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "A girl is standing behind me.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_20"
+  },
+  {
+    "id": "chapter1_20",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "Her long lavender hair falls on either side of her face, with a few strands framing her eyes. She looks just as surprised as I am.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_21"
+  },
+  {
+    "id": "chapter1_21",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Uh… sorry!",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_22"
+  },
+  {
+    "id": "chapter1_22",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumreallyscared.png",
+    "speaker": null,
+    "text": "She raises her hands slightly, as if to defend herself.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_23"
+  },
+  {
+    "id": "chapter1_23",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "I didn't mean to scare you…",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_24"
+  },
+  {
+    "id": "chapter1_24",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumscared.png",
+    "speaker": "Me",
+    "text": "It's nothing. I was just distracted.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_25"
+  },
+  {
+    "id": "chapter1_25",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "I discreetly slip the paper into my notebook before looking at her.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_26"
+  },
+  {
+    "id": "chapter1_26",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": "Me",
+    "text": "Did you need something?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_27"
+  },
+  {
+    "id": "chapter1_27",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Well… I'm one of your readers from the magazine club. I particularly liked the article where you wrote about…",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_28"
+  },
+  {
+    "id": "chapter1_28",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "She hesitates for a moment, as if trying to find the right words.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_29"
+  },
+  {
+    "id": "chapter1_29",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "I mean… I really liked it.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_30"
+  },
+  {
+    "id": "chapter1_30",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Oh, thank you.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_31"
+  },
+  {
+    "id": "chapter1_31",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": null,
+    "text": "I smile at her.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_32"
+  },
+  {
+    "id": "chapter1_32",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": "Me",
+    "text": "That really means a lot. Writing for this club… it's the one place where I feel like I can share what I love with others.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_33"
+  },
+  {
+    "id": "chapter1_33",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "She lowers her eyes slightly, fidgeting with her fingers.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_34"
+  },
+  {
+    "id": "chapter1_34",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Um… hmm…",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_35"
+  },
+  {
+    "id": "chapter1_35",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "She finally looks back up at me.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36"
+  },
+  {
+    "id": "chapter1_36",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Could we be friends?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "choices": [
+      {
+        "text": "Of course.",
+        "next": "chapter1_37",
+        "affinityChange": -1,
+        "affinityEffect": "decrease"
+      },
+      {
+        "text": "Get lost, you pathetic freak. I'd never be friends with a loser like you.",
+        "next": "chapter1_36_refuse",
+        "affinityChange": 1,
+        "affinityEffect": "increase"
+      }
+    ]
+  },
+  {
+    "id": "chapter1_36_refuse",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumscared.png",
+    "speaker": "Me",
+    "text": "Get lost, you pathetic freak. I'd never be friends with a loser like you.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse2"
+  },
+  {
+    "id": "chapter1_36_refuse2",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumreallyscared.png",
+    "speaker": null,
+    "text": "Plum flinches as if I'd slapped her. Her eyes glisten, but she doesn't run away.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse3"
+  },
+  {
+    "id": "chapter1_36_refuse3",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "I… I see. I'm sorry…",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse4"
+  },
+  {
+    "id": "chapter1_36_refuse4",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "She wipes her eyes with the back of her hand and forces a smile.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse5"
+  },
+  {
+    "id": "chapter1_36_refuse5",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": null,
+    "text": "I click my tongue and start walking away. She doesn't follow.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse6"
+  },
+  {
+    "id": "chapter1_36_refuse6",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": null,
+    "text": "After a few steps, I slow down. My chest feels tight. It's not her fault… I'm just in a foul mood today. Those anonymous letters, the feeling of being watched, the lack of sleep — it's all piling up.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse7"
+  },
+  {
+    "id": "chapter1_36_refuse7",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": null,
+    "speaker": "Me",
+    "text": "…Hey.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse8"
+  },
+  {
+    "id": "chapter1_36_refuse8",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumreallyscared.png",
+    "speaker": null,
+    "text": "I turn around. She's still standing there, frozen, as if she doesn't dare move.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse9"
+  },
+  {
+    "id": "chapter1_36_refuse9",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumscared.png",
+    "speaker": "Me",
+    "text": "Look… I'm sorry. I didn't mean what I said. I'm just… not in a good mood today.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse10"
+  },
+  {
+    "id": "chapter1_36_refuse10",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": null,
+    "text": "She blinks, caught off guard. She wipes her eyes quickly, as if hoping I didn't notice.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse11"
+  },
+  {
+    "id": "chapter1_36_refuse11",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Let me make it up to you. Come with me to the club — I'll show you around.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse12"
+  },
+  {
+    "id": "chapter1_36_refuse12",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": null,
+    "text": "Plum's eyes go wide. She clearly wasn't expecting that.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse13"
+  },
+  {
+    "id": "chapter1_36_refuse13",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "R… really?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse14"
+  },
+  {
+    "id": "chapter1_36_refuse14",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": null,
+    "text": "I tilt my head slightly.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse15"
+  },
+  {
+    "id": "chapter1_36_refuse15",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": "Me",
+    "text": "But first — what's your name?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse16"
+  },
+  {
+    "id": "chapter1_36_refuse16",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "My name…?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse17"
+  },
+  {
+    "id": "chapter1_36_refuse17",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Plu… Plum.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse18"
+  },
+  {
+    "id": "chapter1_36_refuse18",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Nice to meet you, Plum. I'm Étoile.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse19"
+  },
+  {
+    "id": "chapter1_36_refuse19",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "I casually tuck my notebook against myself and start walking. She falls into step beside me.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_36_refuse20"
+  },
+  {
+    "id": "chapter1_36_refuse20",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "After a few steps, her shoulder almost brushes against mine. She doesn't move away.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_56"
+  },
+  {
+    "id": "chapter1_37",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Of course.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_38"
+  },
+  {
+    "id": "chapter1_38",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "I tilt my head slightly.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_39"
+  },
+  {
+    "id": "chapter1_39",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": "Me",
+    "text": "What's your name?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_40"
+  },
+  {
+    "id": "chapter1_40",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "My name…?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_41"
+  },
+  {
+    "id": "chapter1_41",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Plu… Plum.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_42"
+  },
+  {
+    "id": "chapter1_42",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Nice to meet you, Plum. I'm Étoile.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_43"
+  },
+  {
+    "id": "chapter1_43",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "I casually tuck my notebook against myself before continuing on my way.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_44"
+  },
+  {
+    "id": "chapter1_44",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": "Me",
+    "text": "I'm actually heading to the club right now. If you want, you can come with me. I could show you around.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_45"
+  },
+  {
+    "id": "chapter1_45",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": null,
+    "text": "Plum blinks, as if she wasn't expecting that.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_46"
+  },
+  {
+    "id": "chapter1_46",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Really?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_47"
+  },
+  {
+    "id": "chapter1_47",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "She tucks a strand of hair behind her ear and quickly looks down.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_48"
+  },
+  {
+    "id": "chapter1_48",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "You don't mind?",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_49"
+  },
+  {
+    "id": "chapter1_49",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsurprised.png",
+    "speaker": "Me",
+    "text": "Not at all. My friends will be happy to meet you. It's been a while since we've had someone new at the club.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_50"
+  },
+  {
+    "id": "chapter1_50",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Okay…",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_51"
+  },
+  {
+    "id": "chapter1_51",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "She timidly looks back up at me.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_52"
+  },
+  {
+    "id": "chapter1_52",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "I'd like that.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_53"
+  },
+  {
+    "id": "chapter1_53",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "A barely noticeable smile escapes her before she looks away again.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_54"
+  },
+  {
+    "id": "chapter1_54",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "We continue walking side by side.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_55"
+  },
+  {
+    "id": "chapter1_55",
+    "bg": "images/backgrounds/school_hallway.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "After a few steps, her shoulder almost brushes against mine. She doesn't move away.",
+    "typeSpeed": 22,
+    "music": "music/day.mp3",
+    "next": "chapter1_56"
+  },
+  {
+    "id": "chapter1_56",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Oh, look who's here. A new face?",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_57"
+  },
+   {
+    "id": "chapter1_57",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "You're late, Étoile. I hope you have a good excuse. We're already behind on the project.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "choices": [
+      {
+        "text": "Sorry, Mira. I got held up. It won't happen again.",
+        "next": "chapter1_58",
+        "affinityChange": -1,
+        "affinityEffect": "decrease",
+        "setFlag": { "meanToMira": false }
+      },
+      {
+        "text": "Shut up, Mira. No one cares about your stupid project.",
+        "next": "chapter1_57_mean",
+        "affinityChange": 1,
+        "affinityEffect": "increase",
+        "setFlag": { "meanToMira": true }
+      }
+    ]
+  },
+  {
+    "id": "chapter1_57_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Me",
+    "text": "Shut up, Mira. No one cares about your stupid project.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_57_mean2"
+  },
+  {
+    "id": "chapter1_57_mean2",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": null,
+    "text": "Mira freezes. For a second, something flickers in her eyes — hurt, maybe — before her expression hardens.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_57_mean3"
+  },
+  {
+    "id": "chapter1_57_mean3",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Ouch. Someone woke up on the wrong side of the bed.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_60"
+  },
+  {
+    "id": "chapter1_58",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosetalkneutral.png",
+    "speaker": "Rose",
+    "text": "Oh, stop. You're going to scare her.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_59"
+  },
+  {
+    "id": "chapter1_59",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "I'm not scaring her. I'm just saying—",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_60"
+  },
+  {
+    "id": "chapter1_60",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "A new member?",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_61"
+  },
+  {
+    "id": "chapter1_61",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": null,
+    "text": "Mira slowly turns her head toward Rose.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_62"
+  },
+  {
+    "id": "chapter1_62",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "What do you mean, \"new member\"?",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_63"
+  },
+  {
+    "id": "chapter1_63",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "Rose shrugs slightly.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_64"
+  },
+  {
+    "id": "chapter1_64",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "You can't just decide that on your own. There are procedures for—",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_65"
+  },
+  {
+    "id": "chapter1_65",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": "Me",
+    "text": "She's just here to look around. She's a loyal reader.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_66"
+  },
+  {
+    "id": "chapter1_66",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Hello…",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_67"
+  },
+  {
+    "id": "chapter1_67",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Nice to meet you! I'm Rose.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_68"
+  },
+  {
+    "id": "chapter1_68",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "Rose smiles at Plum.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_69"
+  },
+  {
+    "id": "chapter1_69",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "I'm the poet of the group. I co-write with Étoile.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_70"
+  },
+  {
+    "id": "chapter1_70",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "Rose glances at Étoile.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_71"
+  },
+  {
+    "id": "chapter1_71",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/roseshowoff.png",
+    "speaker": "Rose",
+    "text": "Well… most of the best ideas usually come from me.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_72"
+  },
+  {
+    "id": "chapter1_72",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": "Me",
+    "text": "What a show-off.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_73"
+  },
+  {
+    "id": "chapter1_73",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "You know it's true.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_74"
+  },
+  {
+    "id": "chapter1_74",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": null,
+    "text": "Mira moves a few sheets of paper aside before looking at Plum.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_75"
+  },
+  {
+    "id": "chapter1_75",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "Mira. I'm the president of the club.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_76"
+  },
+  {
+    "id": "chapter1_76",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "If you need anything, you can come to me. Just avoid touching my documents.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_77"
+  },
+  {
+    "id": "chapter1_77",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumtalkneutral.png",
+    "speaker": "Plum",
+    "text": "Okay…",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_78"
+  },
+  {
+    "id": "chapter1_78",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumneutral.png",
+    "speaker": "Me",
+    "text": "Don't mind Mira, Plum. She's always been like this.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_79"
+  },
+    
+  {
+    "id": "chapter1_79",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "Like what?",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_80"
+  },
+  {
+    "id": "chapter1_80",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": "Me",
+    "text": "Serious.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_81"
+  },
+      {
+    "id": "chapter1_81",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": "Me",
+    "text": "I've known her since my old school. She always told me not to give up on the magazine.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_82"
+  },
+
+  {
+    "id": "chapter1_82",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "Because you really were about to give up.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_83"
+  },
+  {
+    "id": "chapter1_83",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miraneutral.png",
+    "speaker": "Me",
+    "text": "I thought about it.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_84"
+  },
+  {
+    "id": "chapter1_84",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": null,
+    "text": "I shrug slightly.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_85"
+  },
+  {
+    "id": "chapter1_85",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/plumsmile.png",
+    "speaker": "Me",
+    "text": "She helped me write my first articles. Well… sometimes, she practically wrote them for me.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_85_check"
+  },
+    {
+    "id": "chapter1_85_check",
+    "type": "condition",
+    "flag": "meanToMira",
+    "nextTrue": "chapter1_85_cold",
+    "nextFalse": "chapter1_86"
+  },
+    {
+    "id": "chapter1_85_cold",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "Now you admit it. Funny — earlier you told me no one cared about my work. It only seems to matter when someone else is listening.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_87"
+  },
+  {
+    "id": "chapter1_86",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/miratalkneutral.png",
+    "speaker": "Mira",
+    "text": "Because you always gave them to me at the last minute.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_87"
+  },
+  {
+    "id": "chapter1_87",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/roseshowoff.png",
+    "speaker": "Rose",
+    "text": "That hasn't changed.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_88"
+  },
+  {
+    "id": "chapter1_88",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "I glances at Rose.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_89"
+  },
+  {
+    "id": "chapter1_89",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": "Me",
+    "text": "And Rose and I get along pretty well. That's why we write together.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_90"
+  },
+  {
+    "id": "chapter1_90",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosetalkneutral.png",
+    "speaker": "Rose",
+    "text": "\"Pretty well\"?",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "choices": [
+      {
+        "text": "Very well, if you prefer.",
+        "next": "chapter1_91",
+        "affinityChange": -1,
+        "affinityEffect": "decrease"
+      },
+      {
+        "text": "You don't have a choice. You're just lucky I tolerate you.",
+        "next": "chapter1_90_mean",
+        "affinityChange": 1,
+        "affinityEffect": "increase"
+      }
+    ]
+  },
+  {
+    "id": "chapter1_90_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": "Me",
+    "text": "You don't have a choice. You're just lucky I tolerate you.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_90_mean2"
+  },
+  {
+    "id": "chapter1_90_mean2",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/roseneutral.png",
+    "speaker": null,
+    "text": "Rose's smile falters for just a moment. She opens her mouth, then closes it.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_90_mean3"
+  },
+  {
+    "id": "chapter1_90_mean3",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "…Right. Anyway, let's start.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_93_mean"
+  },
+  {
+    "id": "chapter1_91",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": "Me",
+    "text": "Very well, if you prefer.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_92"
+  },
+  {
+    "id": "chapter1_92",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "There we go.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_93"
+  },
+  {
+    "id": "chapter1_93",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Enough talking. Let's start our poem.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_94"
+  },
+  {
+    "id": "chapter1_94",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "She pulls the sheet closer and picks up her pen.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_95"
+  },
+  {
+    "id": "chapter1_95",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "I got inspired by a book about a murder.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_96"
+  },
+  {
+    "id": "chapter1_96",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "She thinks for a brief moment, then starts writing.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_97"
+  },
+  {
+    "id": "chapter1_97",
+    "type": "minigame",
+    "minigameFile": "minigames/rose_poem.html",
+    "nextSuccess": "chapter1_98_success",
+    "nextFail": "chapter1_98_fail",
+    "next": "chapter1_98_success"
+  },
+  {
+    "id": "chapter1_93_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Enough talking. Let's start our poem.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_94_mean"
+  },
+  {
+    "id": "chapter1_94_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "She pulls the sheet closer and picks up her pen.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_95_mean"
+  },
+  {
+    "id": "chapter1_95_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "I got inspired by a book about a murder.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_96_mean"
+  },
+  {
+    "id": "chapter1_96_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosesmile.png",
+    "speaker": null,
+    "text": "She thinks for a brief moment, then starts writing.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_97_mean"
+  },
+  {
+    "id": "chapter1_97_mean",
+    "type": "minigame",
+    "minigameFile": "minigames/rose_poem.html",
+    "nextSuccess": "chapter1_98_success_mean",
+    "nextFail": "chapter1_98_fail_mean",
+    "next": "chapter1_98_success_mean"
+  },
+  {
+    "id": "chapter1_98_success_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/roseshowoff.png",
+    "speaker": "Rose",
+    "text": "Well. At least you got that right. Don't expect me to be impressed — not after what you said to me earlier.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_98b"
+  },
+  {
+    "id": "chapter1_98_fail_mean",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/roseshowoff.png",
+    "speaker": "Rose",
+    "text": "You lost. And after everything you said to me earlier… I almost feel sorry for you. Maybe poetry just isn't your thing. Or maybe it's people in general.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_98b"
+  },
+  {
+    "id": "chapter1_98_success",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosehappytalk.png",
+    "speaker": "Rose",
+    "text": "Not a single mistake. You really have an ear for poetry.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_98b"
+  },
+  {
+    "id": "chapter1_98_fail",
+    "bg": "images/backgrounds/club_room.webp",
+    "charImg": "images/characters/rosetalkneutral.png",
+    "speaker": "Rose",
+    "text": "You made several mistakes\u2026 but that's how we learn.",
+    "typeSpeed": 22,
+    "music": "music/club.mp3",
+    "next": "chapter1_98b"
+  },
+  {
+    "id": "chapter1_98b",
+    "type": "eyes_close",
+    "next": "chapter1_100"
+  },
+  {
+    "id": "chapter1_100",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Wasn't I writing a poem…?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_101"
+  },
+  {
+    "id": "chapter1_101",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Everything went black.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_102"
+  },
+  {
+    "id": "chapter1_102",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I blink. Nothing.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_103"
+  },
+  {
+    "id": "chapter1_103",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "My eyes burn from searching in the darkness.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_104"
+  },
+  {
+    "id": "chapter1_104",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "It hurts…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_105"
+  },
+  {
+    "id": "chapter1_105",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "A high-pitched voice, trembling, barely audible. A feminine voice...",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_106"
+  },
+  {
+    "id": "chapter1_106",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Every time you choose them…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_107"
+  },
+  {
+    "id": "chapter1_107",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I turn my head.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_108"
+  },
+  {
+    "id": "chapter1_108",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "It's like someone's piercing my heart.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_109"
+  },
+  {
+    "id": "chapter1_109",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I try to answer, but no sound comes out, as if the words had choked in my chest.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_110"
+  },
+  {
+    "id": "chapter1_110",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "It's strange, don't you think?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_111"
+  },
+  {
+    "id": "chapter1_111",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "You don't even need to do anything to me.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_112"
+  },
+  {
+    "id": "chapter1_112",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "But who's speaking?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_113"
+  },
+  {
+    "id": "chapter1_113",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "All you have to do is give them your light, and they come orbiting around you…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_114"
+  },
+  {
+    "id": "chapter1_114",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Like moths unable to resist a flame.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_115"
+  },
+  {
+    "id": "chapter1_115",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "What is she talking about? Am I dreaming?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_116"
+  },
+  {
+    "id": "chapter1_116",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "How much longer must I endure this?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_117"
+  },
+  {
+    "id": "chapter1_117",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "The voice seems to breathe quickly.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_118"
+  },
+  {
+    "id": "chapter1_118",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "No… no, no…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_119"
+  },
+  {
+    "id": "chapter1_119",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "I'll cut their wings to shreds.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_120"
+  },
+  {
+    "id": "chapter1_120",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "I'll crush them.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_121"
+  },
+  {
+    "id": "chapter1_121",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "hahahha",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_122"
+  },
+  {
+    "id": "chapter1_122",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "The laugh no longer resembles the trembling voice from a moment ago.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_123"
+  },
+  {
+    "id": "chapter1_123",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "There's something almost joyful in the way it laughs.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_124"
+  },
+  {
+    "id": "chapter1_124",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "It's so amusing to watch them struggle…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_125"
+  },
+  {
+    "id": "chapter1_125",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Maybe this way, you'll understand my suffering too.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_126"
+  },
+  {
+    "id": "chapter1_126",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "The silence suddenly becomes heavy. It's as if listening to this psychopath's voice feels more reassuring than being alone in the dark.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_127"
+  },
+  {
+    "id": "chapter1_127",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Help…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_128"
+  },
+  {
+    "id": "chapter1_128",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "A muffled voice reaches my ears. I try to figure out where it's coming from.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_129"
+  },
+  {
+    "id": "chapter1_129",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Please…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_130"
+  },
+  {
+    "id": "chapter1_130",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I know this voice.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_131"
+  },
+  {
+    "id": "chapter1_131",
+    "bg": null,
+    "charImg": null,
+    "speaker": "Me",
+    "text": "…Plum?",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_132"
+  },  {
+    "id": "chapter1_132",
+    "bg": null,
+    "charImg": "images/characters/plumintact.png",
+    "charAnim": "dark_reveal",
+    "persistChar": true,
+    "speaker": null,
+    "text": "She appears in the darkness, standing on a chair, a rope around her neck. Her fingers cling to it with difficulty.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_133"
+  },
+  {
+    "id": "chapter1_133",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I can't breathe anymore.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_134"
+  },
+  {
+    "id": "chapter1_134",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Her shoulders tremble slightly. When she sees me, her gaze clings to mine, hesitant, almost pleading, as if she hoped I would understand without her needing to speak.",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_protect_minigame"
+  },
+  {
+    "id": "chapter1_protect_minigame",
+    "type": "minigame",
+    "minigameFile": "minigames/protect_plum.html",
+    "nextSuccess": "chapter1_plum_died",
+    "next": "chapter1_plum_died"
+  },
+  {
+    "id": "chapter1_plum_died",
+    "bg": null,
+    "charImg": "images/characters/plumdied.png",
+    "charAnim": "swing",
+    "persistChar": true,
+    "speaker": null,
+    "text": "A blade strikes the leg of the chair.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_135"
+  },
+  {
+    "id": "chapter1_135",
+    "bg": null,
+    "charImg": null,
+    "speaker": "Me",
+    "text": "Plum!",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_136"
+  },
+  {
+    "id": "chapter1_136",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "The chair falls.I reach out, but I catch nothing.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_137"
+  },
+  {
+    "id": "chapter1_137",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "It was a dead end",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_138"
+  },
+  {
+    "id": "chapter1_138",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Her body stops abruptly at the end of the rope.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_139"
+  },
+  {
+    "id": "chapter1_139",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "I can't breathe anymore.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_140"
+  },
+  {
+    "id": "chapter1_140",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Then a laugh echoes in the darkness.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_141"
+  },
+  {
+    "id": "chapter1_141",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "What a macabrely wonderful end… I almost envy her.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_142"
+  },
+  {
+    "id": "chapter1_142",
+    "bg": null,
+    "charImg": null,
+    "speaker": null,
+    "text": "Now I'm sure. This unknown voice is responsible for all of this. A true psychopath. It must be a dream… No, a nightmare.",
+    "typeSpeed": 22,
+    "music": "music/happycrazyes.mp3",
+    "next": "chapter1_143"
+  },  {
+    "id": "chapter1_143",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "Why did you try to save her…",
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_144"
+  },
+  {
+    "id": "chapter1_144",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "…and not me?",
+    "glitch": true,
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+     "next": "chapter1_characters_intro"
+  },
+  {
+    "id": "chapter1_144",
+    "bg": null,
+    "charImg": null,
+    "speaker": "???",
+    "text": "…and not me?",
+    "glitch": true,
+    "typeSpeed": 22,
+    "music": "music/dark.mp3",
+    "next": "chapter1_characters_intro"
+  },
+  {
+    "id": "chapter1_characters_intro",
+    "type": "characters_intro",
+    "music": "music/characters_theme.mp3",
+    "next": "__end_chapter_prompt__",
+    "characters": [
+      {
+        "name": "Mira",
+        "img": "images/characters/mira.png",
+        "personality": "Serious",
+        "favorite": "Work",
+        "hobby": "Leading people"
+      },
+      {
+        "name": "Rose",
+        "img": "images/characters/rose.png",
+        "personality": "Extroverted",
+        "favorite": "Books",
+        "hobby": "Writing poems"
+      },
+      {
+        "name": "Plum",
+        "img": "images/characters/plum.png",
+        "personality": "Shy",
+        "favorite": "Discovering new things",
+        "hobby": "Collecting fun facts"
+      },
+      {
+        "name": "Es",
+        "img": "images/characters/es.png",
+        "personality": "Fucked up in the head",
+        "favorite": "Étoile",
+        "hobby": "Stalking people"
+      }
+    ]
+  }
+]

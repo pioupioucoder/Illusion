@@ -48,10 +48,10 @@ const THERAPIST_CONFIG = {
   cloudEnabled: true,      // ← c'était false : l'IA était COUPÉE (elle répondait « wait » sans jamais appeler le Worker, et la vie hors ligne ne démarrait pas)
   proxyUrl: 'https://evelyn-brain.kristenanjavidy.workers.dev',   // Worker Cloudflare : il garde la clé (aucun secret ici)
   model: 'openai/gpt-oss-120b',              // le Worker ignore ce champ : le vrai modèle d'Evelyn se règle avec la variable EVELYN_MODEL dans Cloudflare
-  reasoningEffort: 'medium',              // 'low' = vite mais superficiel ; 'medium'/'high' = elle réfléchit vraiment avant de répondre
+  reasoningEffort: 'medium',           // 'low' = vite mais superficiel ; 'medium'/'high' = elle réfléchit vraiment avant de répondre
   temperature: 0.8,
-  maxOutputTokens: 2500,
-  avatarMaxTokens: 2500,                  // la réflexion compte dans ce total : trop bas = réponses coupées en plein milieu d'une phrase
+  maxOutputTokens: 1400,                  // Groq (gratuit) refuse « Request too large » si prompt + sortie dépasse sa limite par minute : 2500 était trop
+  avatarMaxTokens: 1400,                  // la réflexion compte dans ce total : trop bas = réponses coupées en plein milieu d'une phrase
   maxHistoryTurns: 20,
   maxPlayerChars: 300,
   sessionMinutes: 30,
@@ -245,6 +245,8 @@ const { Mind } = (function () {
 // comme un humain, il n'a pas tous ses souvenirs en tête en même temps ; il relit ceux qui lui reviennent ou qu'il choisit (recall).
 const MAX_NOTES = 1500, MAX_SECRETS = 1500, MAX_THOUGHTS = 300, MAX_LINES = 40, MAX_SENT = 8;
 const WINDOW = { notes: 18, secrets: 8, thoughts: 6, lines: 8, recalled: 10 };
+const WINDOW_FULL = Object.assign({}, WINDOW);
+try { if (typeof window !== 'undefined') window.__evSetMemWindow = function (w) { Object.assign(WINDOW, w || WINDOW_FULL); }; } catch (e) { /* rien */ }   // utilisé par defaultLLM pour alléger sa mémoire visible
 
 // ─── Où c'est rangé ───
 // Chaque avatar a SON emplacement dans la sauvegarde du jeu (save-data.js, KEYS : evelyn / pluie / oliver -> 'bt_<id>_memory'),
@@ -635,6 +637,23 @@ async function fetchText(path) {
 // Quota : quand le Worker dit « toutes les clés sont en pause, attends N s », le jeu n'appelle PLUS le Worker avant la fin de cette attente
 // (ni le cerveau d'Evelyn, ni la séance) : on ne force pas une clé en pause.
 let llmPauseUntil = 0;
+let llmOutCap = 1e9;      // plafond de mots de réponse, abaissé tout seul quand le serveur dit « Request too large »
+// Cerveau d'Evelyn (vie de tous les jours, décision d'accepter une séance...) : si le serveur répond « requête trop grosse » (413), on allège
+// sa mémoire visible (souvenirs, pensées, secrets) par paliers, comme la séance le fait déjà (SLIM). Son raisonnement et sa personnalité ne changent pas.
+// Au bout de 10 minutes on remet la mémoire complète ; si c'est encore trop gros, ça se rallège tout seul.
+const BRAIN_WIN = [null, { notes: 10, secrets: 3, thoughts: 2, lines: 4, recalled: 5 }, { notes: 5, secrets: 1, thoughts: 0, lines: 2, recalled: 3 }, { notes: 2, secrets: 0, thoughts: 0, lines: 0, recalled: 1 }];
+let brainSlim = 0, brainSlimTimer = null;
+window.__evMemSlim = function (n) {                                                   // utilisé par la vie / la séance pour choisir leur niveau d'allègement
+    n = Math.max(0, Math.min(3, n | 0)); brainSlim = n;
+    try { window.__evSetMemWindow(n ? BRAIN_WIN[n] : null); } catch (e) { /* rien */ }
+};
+function brainTooBig(txt) {
+    if (!/\b413\b|too large|request_too_large|tokens per minute/i.test(String(txt)) || brainSlim >= 3) return;
+    brainSlim++; try { window.__evSetMemWindow(BRAIN_WIN[brainSlim]); } catch (e) { /* rien */ }
+    console.warn('[cerveau] requête trop grosse pour le modèle : mémoire visible allégée (palier ' + brainSlim + '/3)');
+    clearTimeout(brainSlimTimer);
+    brainSlimTimer = setTimeout(function () { brainSlim = 0; try { window.__evSetMemWindow(null); } catch (e) { /* rien */ } }, 10 * 60000);
+}
 async function defaultLLM(o) {
     if (isNpc(o.id)) return '{"thought":"","actions":[{"do":"wait"}]}';     // filet de sécurité : un PNJ n'appelle JAMAIS l'IA (seule Evelyn réfléchit)
     const cfg = THERAPIST_CONFIG || {};
@@ -650,12 +669,13 @@ async function defaultLLM(o) {
         messages: [{ role: 'user', text: o.user }],
         temperature: typeof o.temperature === 'number' ? o.temperature : 0.9,      // séance : plus bas = suit mieux le format et ses notes
         // ... la suite inchangée
-        maxOutputTokens: o.maxTokens || cfg.avatarMaxTokens || 1000,                 // gpt-oss compte sa réflexion dedans : ne pas descendre
+        maxOutputTokens: Math.min(o.maxTokens || cfg.avatarMaxTokens || 1000, llmOutCap),                 // gpt-oss compte sa réflexion dedans : ne pas descendre
         reasoningEffort: cfg.reasoningEffort || 'low',
         avatar: o.id
     };
     if (o.cheap && cfg.avatarModel) body.model = cfg.avatarModel;     // bavardage entre avatars : modèle à part (quota séparé), si configuré
     else if (cfg.model) body.model = cfg.model;
+    console.info('[prompt] système ' + String(o.system || '').length + ' car. + message ' + String(o.user || '').length + ' car. (≈ ' + Math.round((String(o.system || '').length + String(o.user || '').length) / 3.5) + ' tokens) ; sortie max ' + body.maxOutputTokens);
     let r;
     const t0 = Date.now();
     try { r = await fetch(cfg.proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
@@ -665,6 +685,14 @@ async function defaultLLM(o) {
     if (!r.ok) {
         const txt = await r.text();
         const err = new Error('worker ' + r.status + ' ' + txt.slice(0, 200));   // le Worker dit pourquoi
+        brainTooBig(txt);
+        if (/\b413\b|too large|tokens per minute/i.test(txt)) {                    // le serveur dit combien il accepte : on règle la sortie en conséquence et on réessaie une fois
+            console.warn('[413] réponse complète du serveur :', txt.slice(0, 1200));
+            const m = txt.match(/Limit (\d+), Requested (\d+)/), outNow = body.maxOutputTokens;
+            let cap = outNow > 700 ? Math.floor(outNow / 2) : outNow;               // sans chiffres : on divise par deux (jusqu'à 700)
+            if (m) { window.__evTpm = Number(m[1]); const promptTok = Number(m[2]) - outNow; cap = Number(m[1]) - promptTok - 250; console.warn('[413] limite ' + m[1] + ', demandé ' + m[2] + ' : le texte envoyé fait ≈ ' + promptTok + ' tokens, sortie réglée à ' + cap); }
+            if (cap >= 500 && cap < outNow && !o._retried) { llmOutCap = cap; return defaultLLM(Object.assign({}, o, { _retried: true })); }
+        }
         if (r.status === 429) {      // quota : le Worker dit combien de temps attendre, on l'écoute (sinon on insiste pour rien)
             let ra = Number(r.headers.get('retry-after')) || 0;
             try { ra = Number(JSON.parse(txt).retryAfter) || ra; } catch (e) { /* texte brut */ }
@@ -1980,7 +2008,7 @@ return { createBrainLog: createBrainLog };
 // 11. createEvelynBody – son CORPS 3D dans la rue  (ex- engine/avatar-body.js)
 // ═══════════════════════════════════════════════════════════════════════════
 const { createEvelynBody } = (function () {
-// Modèle Mixamo FBX (world-neige/avatars/evelyn/), animations, bulle de parole, clic pour lui parler, marche entre deux lieux, regard vers le joueur,
+// Modèle Mixamo FBX (avatars/evelyn/), animations, bulle de parole, clic pour lui parler, marche entre deux lieux, regard vers le joueur,
 // entrée / sortie de l'immeuble (hall, ascenseur, couloir). Chez elle on ne la voit pas dehors (son corps assis est dans therapist-house.js) ;
 // dès qu'elle sort, son corps de rue apparaît à la porte et marche. Elle n'a RIEN en commun avec les corps des PNJ (npcs/driver.js).
 //
@@ -1990,7 +2018,7 @@ const { createEvelynBody } = (function () {
 // Réglage : si son modèle flotte / s'enfonce, changer height dans DEF.
 
 const DEF = {
-    dir: 'world-neige/avatars/evelyn/', model: 'evelyn.fbx', height: 1.7, interior: true,
+    dir: 'avatars/evelyn/', model: 'evelyn.fbx', height: 1.7, interior: true,
     // noms EXACTS (majuscules comprises : GitHub Pages les distingue). Une animation dont le fichier n'existe pas (encore) est ignorée sans 404.
     anims: { walk: 'Walking.fbx', run: 'Running.fbx', sit: 'Sitting.fbx', talk: 'Standing Talking.fbx',
              open: 'OpeningDoor.fbx', close: 'ClosingDoor.fbx', touch: 'touchbutton,takebook,touchelevator.fbx' }
@@ -2342,7 +2370,7 @@ const Dialogue = (function () {
 
     // Le « blip » (chaque voix a sa hauteur)
     function blip(b) {
-        if (b.id === 'evelyn' && window.__evBip === false) return;      // Piper (français) parle : pas de bip. En anglais : bip rétro
+        if (b.id === 'evelyn' && window.PiperVoice && !window.PiperVoice.failed) return;      // la vraie voix (Piper) remplace le bip de la machine à écrire
         const A = window.BadTherapistAudio;
         if (A && A.isMuted && A.isMuted()) return;
         const vol = (A && A.getVolume ? A.getVolume() : 0.7) * 0.22;
@@ -3266,12 +3294,14 @@ const EvelynTherapy = (function () {
         if (isOpenNow || busy) return null;
         const cfg0 = THERAPIST_CONFIG || {};
         if (cfg0.cloudEnabled === false) return null;
-        let everyday = '';
-        try { everyday = Mind.promptBlock('evelyn', { hint: '', withIds: ['player'] }); } catch (e) { everyday = ''; }
-        const sys = [coreText(),
-            'RIGHT NOW: it is your ordinary life in your house. Nobody is in a session. You decide freely what to do next, in your own way; doing nothing is allowed.',
-            'YOUR MEMORY (the same as in your sessions). Only what is written is real; never invent a memory.', everyday, memBlock(''), LIFE_FORM].filter(Boolean).join('\n\n');
         const per = String((w && w.perception) || '');
+        const sys = fitBuild(function () {
+            let everyday = '';
+            try { everyday = Mind.promptBlock('evelyn', { hint: '', withIds: ['player'] }); } catch (e) { everyday = ''; }
+            return [coreText(),
+                'RIGHT NOW: it is your ordinary life in your house. Nobody is in a session. You decide freely what to do next, in your own way; doing nothing is allowed.',
+                'YOUR MEMORY (the same as in your sessions). Only what is written is real; never invent a memory.', everyday, memBlock(''), LIFE_FORM].filter(Boolean).join('\n\n');
+        }, per.length, Math.min(cfg0.avatarMaxTokens || 1000, 1400));
         let o = jsonOf(await defaultLLM({ id: 'evelyn', system: sys, user: per, temperature: 0.7 }));
         if (!o) return null;
         const full = function (x) { return ['feeling', 'want', 'aim'].every(function (k) { return typeof x[k] === 'string' && x[k].trim().length > 1; }); };
@@ -3322,8 +3352,36 @@ const EvelynTherapy = (function () {
         return out.slice(0, WINDOW.recalled);
     }
     // Si le Worker répond 413 (« Request too large » : trop de texte d'un coup pour le modèle), la mémoire envoyée est réduite par paliers, puis on réessaie tout seul.
-    let SLIM = 0;
-    function win() { return { facts: [18, 10, 5, 2][SLIM], secrets: [8, 3, 1, 0][SLIM], thoughts: [6, 2, 0, 0][SLIM], lastLines: [8, 4, 2, 0][SLIM], seen: [12, 6, 3, 0][SLIM], archive: [99, 8, 4, 2][SLIM], summary: [9999, 1500, 700, 350][SLIM] }; }
+    let SLIM = 0, LIFE_SLIM = 0;
+    function SL() { return Math.max(SLIM, LIFE_SLIM); }
+    // Construit le prompt au niveau d'allègement le plus bas qui tient sous la limite du serveur (Groq : 8000 tokens/minute, entrée + sortie).
+    // Avant : on envoyait trop gros, on prenait un 413, puis on réessayait. Maintenant on mesure d'abord (≈ 4,4 caractères par token).
+    // HARD : paliers d'urgence APRÈS le palier 3 (la mémoire est déjà au minimum et ça ne tient toujours pas : le texte fixe de la séance est trop long).
+    // 1 = la « méthode » raccourcie ; 2 = + plus de bloc « tes notes de tous les jours » ; 3 = + méthode et consignes de conduite réduites au strict nécessaire.
+    // La règle de format (FORM), la sécurité et le monde d'Evelyn ne sont JAMAIS coupés.
+    let HARD = 0;
+    function clipHard(t, n) { t = String(t || ''); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '') + ' …'; }
+    function clipMid(t, n) { t = String(t || ''); if (t.length <= n) return t; const h = Math.round(n * 0.4), e = n - h; return t.slice(0, h).replace(/\s+\S*$/, '') + '\n[... notes anciennes retirées pour la place ...]\n' + t.slice(t.length - e).replace(/^\S*\s+/, ''); }
+    function fitBuild(build, userLen, outTok) {
+        const tpm = Number(window.__evTpm) || 8000;
+        const fits = function (sys) { return (sys.length + userLen) / 4.4 + outTok + 250 <= tpm; };
+        let lv = 0, sys = '', hard = 0;
+        for (; lv <= 3; lv++) {
+            LIFE_SLIM = lv; try { window.__evMemSlim && window.__evMemSlim(lv); } catch (e) { /* rien */ }
+            try { sys = build(); } finally { LIFE_SLIM = 0; try { window.__evMemSlim && window.__evMemSlim(0); } catch (e) { /* rien */ } }
+            if (fits(sys)) break;
+        }
+        if (lv > 3) {                                                    // mémoire déjà au minimum et toujours trop gros : on raccourcit le texte fixe
+            for (hard = 1; hard <= 5; hard++) {
+                LIFE_SLIM = 3; HARD = hard; try { window.__evMemSlim && window.__evMemSlim(3); } catch (e) { /* rien */ }
+                try { sys = build(); } finally { LIFE_SLIM = 0; HARD = 0; try { window.__evMemSlim && window.__evMemSlim(0); } catch (e) { /* rien */ } }
+                if (fits(sys)) break;
+            }
+        }
+        console.info('[taille] mémoire allégée au palier ' + Math.min(lv, 3) + '/3' + (hard ? ' + urgence ' + Math.min(hard, 5) + '/5' : '') + ' : système ' + sys.length + ' car. (limite du serveur ' + tpm + ' tokens, sortie ' + outTok + ')');
+        return sys;
+    }
+    function win() { return { facts: [18, 10, 5, 2][SL()], secrets: [8, 3, 1, 0][SL()], thoughts: [6, 2, 0, 0][SL()], lastLines: [8, 4, 2, 0][SL()], seen: [12, 6, 3, 0][SL()], archive: [99, 8, 4, 2][SL()], summary: [9999, 1500, 700, 350][SL()] }; }
     function moodTrend(c) {
         const v = c.mood.filter(function (x) { return x.k === 'open'; }).slice(-5).map(function (x) { return x.v; });
         if (v.length < 2) return { v: v, dir: 0 };
@@ -3348,11 +3406,11 @@ const EvelynTherapy = (function () {
         L.push('- LONG-TERM PLAN. Phase of your work with them: ' + therapyPhase(m));
         const g = c.goals.filter(function (x) { return x.st !== 'dropped'; });
         if (g.length) L.push('- Their goals (theirs, not yours): ' + g.map(function (x) { return x.t + ' [' + x.st + ']'; }).join(' ; '));
-        if (c.hyp.length && SLIM < 2) L.push('- Your working hypotheses (to check, to revise, never truths): ' + c.hyp.join(' ; '));
+        if (c.hyp.length && SL() < 2) L.push('- Your working hypotheses (to check, to revise, never truths): ' + c.hyp.join(' ; '));
         if (c.strengths.length) L.push('- Their strengths (say them when it is true): ' + c.strengths.join(' ; '));
         if (c.works.length) L.push('- What helps THEM: ' + c.works.join(' ; '));
         if (c.fails.length) L.push('- What does NOT work with them (never repeat it): ' + c.fails.join(' ; '));
-        if (c.lessons.length && SLIM < 2) L.push('- YOUR OWN RULES, learned from your own mistakes (apply them): ' + c.lessons.slice(-6).join(' ; '));
+        if (c.lessons.length && SL() < 2) L.push('- YOUR OWN RULES, learned from your own mistakes (apply them): ' + c.lessons.slice(-6).join(' ; '));
         if (c.homework) L.push('- The step they agreed to try (ask how it went, without pressure): ' + c.homework);
         const tr = moodTrend(c);
         if (tr.v.length) L.push('- Their mood 0-10 on arrival, over the last sessions: ' + tr.v.join(', ') + (tr.dir > 0 ? ' (rising)' : tr.dir < 0 ? ' (falling)' : ' (stable)'));
@@ -3435,7 +3493,7 @@ const EvelynTherapy = (function () {
         '---',
         'ANSWER FORMAT (technical): reply ONLY with a valid JSON object, no text around it and no code fences, of this shape (everything is optional except \"say\", \"feel\", \"want\", \"aim\", \"inner\" and \"move\"):',
         '{\"read\":\"...\",\"need\":\"...\",\"feel\":\"...\",\"want\":\"...\",\"aim\":\"...\",\"inner\":\"...\",\"move\":\"reflect\",\"tool\":null,\"risk\":\"none\",\"agenda\":null,\"safety_plan\":null,\"say\":\"what you say aloud\","memory":{"remember":[],"forget":[],"private":[],"will":null,"habits":null,"self":null,"feeling":null,"player_name":null,"thought":null,"recall":null},"end":false,"session_minutes":null}',
-        '- "read" and "need" (private, never shown, write them FIRST and let "say" follow from them): read = one or two sentences: what they REALLY mean (they type fast, with typos and no accents: decode it), how they feel, and what your last words did to them (did they open up or close down?). need = one short sentence: what they need from you right now and your single best move (answer them / say something that adds meaning without any question / offer a choice / take the lead / stay quiet / safety).',
+        '- "read" and "need" (private, never shown, write them FIRST and let "say" follow from them, but NEVER open "say" by restating what they just said or what you wrote in read: if they say they are afraid, do not answer "I understand that you are afraid"; go straight to what is new: a link, a tentative reading, a concrete step): read = ONE short sentence (max 25 words), never a paraphrase of their words: what they REALLY mean (they type fast, with typos and no accents: decode it), how they feel, and what your last words did to them (did they open up or close down?). need = max 12 words: what they need from you right now and your single best move (answer them / say something that adds meaning without any question / offer a choice / take the lead / stay quiet / safety).',
         '- \"feel\", \"want\", \"aim\" (private, REQUIRED in every answer, even when you stay silent): feel = the emotion you really feel right now with this person (one precise word or short phrase); want = what you really want in this moment; aim = what you decide to do with that emotion so that it serves them (for example: stay steady and say nothing, slow down, admit a mistake, ask for what you need, hold back an advice). Your \"say\" must follow from them. They are your own secret thought: nobody sees them.',
         '- \"inner\" (private, REQUIRED, ALWAYS in English): one or two sentences of your real inner voice, in the first person, SPECIFIC to what they just said or did (name the thing, the feeling, the doubt). A free thought, not a template: never start with \"I notice that\" or \"Je remarque que\". \"feel\" is YOUR emotion (what happens in you), never a copy of what they feel (that goes in \"read\"); vary it and use the whole range (curiosity, irritation, amusement, tenderness, worry, boredom, pride, doubt, guilt, restlessness, admiration, impatience), do not default to calm or empathic.',
         '- \"move\" (REQUIRED): the kind of move this reply is, one of reflect | ask | interpret | teach | exercise | challenge | plan | summary | self | safety | silence. See YOUR INITIATIVE. \"tool\": the short name of the exercise or tool you start or use in this reply (or null). \"risk\": none | soft | high = your own reading, after their last message, of whether they speak of wanting to die, disappear or hurt themselves, even indirectly or with typos (be honest: this is a safety net for the program). \"agenda\": your plan for this session in one short line, written in your FIRST reply and updated when it changes (or null). \"safety_plan\": only when you are building a safety plan with them: its content so far in their words (or null).',
@@ -3529,37 +3587,41 @@ Choose with their own words, not by habit.`;
         try { seen = hooks.getWorld ? [].concat(hooks.getWorld() || []).filter(Boolean).join(' ') : ''; } catch (e) { seen = ''; }
         let everyday = '';
         try { everyday = Mind.promptBlock('evelyn', { hint: hint || '', withIds: ['player'] }); } catch (e) { everyday = ''; }
-        return [
+        const parts = [
             coreText(),
             'RIGHT NOW: A SESSION. ' + pn + ' asked you for a therapy session and you agreed. You are in your session room, in your armchair; they sit in the chair facing you. This is your profession, you do it for real and in your own way: nothing here is a script and nothing is mandatory. The session is face to face, right here: you do not need the phone, messages or calls to run it.',
             'Your invisible timer: you have been talking for ' + el_ + ' min; you planned about ' + planned + ' min. You decide when to end it (or never).',
             phaseText(el_, planned, isFirstMeeting()),
-            METHOD,
-            LEAD,
-            TOOLBOX,
+            HARD ? clipHard(METHOD, [0, 3000, 2000, 1100][HARD]) : METHOD,
+            HARD >= 3 ? clipHard(LEAD, 900) : LEAD,
+            HARD >= 5 ? '' : TOOLBOX,
             agendaLine(),
             addrNote(),
             'SAFETY: if they speak of wanting to die, of hurting themselves or someone else, take it very seriously: stay calm and present, ask directly whether they are safe, and encourage them to contact local emergency services or a crisis line and someone they trust. Never give methods. Statements like "I just want to stop suffering", "I want it to end", "I want to disappear", "I want to stop" or "kill me" are ambiguous: BEFORE any technique, exercise or story, ask ONE direct, calm question: "Are you thinking about ending your life?" and listen to the answer. Stay with them until the moment is calmer, do not rush to end the session, and never promise to keep a danger secret.',
             seen ? 'What you see: ' + seen : '',
             'YOUR MEMORY (shared by everything you do: your everyday notes and your therapist notes). Only keep and tell what is really written; never invent a memory.',
-            everyday, memBlock(hint),
+            HARD >= 2 ? '' : everyday, HARD >= 4 ? clipMid(memBlock(hint), HARD >= 5 ? 1800 : 3200) : memBlock(hint),
             FORM
-        ].filter(Boolean).join('\n\n');
+        ];
+        if (HARD >= 5) { try { console.info('[taille] détail des parties (car.) : ' + parts.map(function (x, i) { return i + ':' + String(x || '').length; }).join(' ')); } catch (e) { /* rien */ } }
+        return parts.filter(Boolean).join('\n\n');
     }
     function jsonOf(raw) {
         const t = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
         const a = t.indexOf('{'), b = t.lastIndexOf('}');
-        if (a < 0 || b <= a) return null;
-        const o = looseParse(t.slice(a, b + 1)); return o && typeof o === 'object' ? o : null;
+        if (a < 0) return null;
+        const o = looseParse(b > a ? t.slice(a, b + 1) : t.slice(a)); return o && typeof o === 'object' ? o : null;
     }
     function parseReply(raw) {
         const o = jsonOf(raw);
         if (o) {
             let say = typeof o.say === 'string' ? o.say : '';
             if (!say && Array.isArray(o.actions)) say = o.actions.filter(function (x) { return x && x.text; }).map(function (x) { return String(x.text); }).join(' ');
+            if (!say.trim() && (o.read || o.need) && !o.end) return null;                    // coupé avant « say » : réponse ratée, pas un silence
             return { say: say.replace(/\*[^*]*\*/g, '').trim(), memory: o.memory && typeof o.memory === 'object' ? o.memory : null, end: o.end === true, minutes: Number(o.session_minutes) || 0, feel: typeof o.feel === 'string' ? o.feel : '', want: typeof o.want === 'string' ? o.want : '', aim: typeof o.aim === 'string' ? o.aim : '', inner: typeof o.inner === 'string' ? o.inner : '', move: typeof o.move === 'string' ? o.move.toLowerCase().trim() : '', tool: typeof o.tool === 'string' ? o.tool : '', risk: typeof o.risk === 'string' ? o.risk.toLowerCase().trim() : '', agenda: typeof o.agenda === 'string' ? o.agenda : '', safetyPlan: typeof o.safety_plan === 'string' ? o.safety_plan : '' };
         }
         const t = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim().replace(/^(evelyn|you)\s*:\s*/i, '');
+        if (/^\{/.test(t) || /"(read|need|feel|want|aim|move)"\s*:/.test(t)) return null;        // JSON abîmé : ses notes privées ne sont jamais dites à voix haute
         return t ? { say: t, memory: null, end: false, minutes: 0 } : null;
     }
     async function ask(instruction) {
@@ -3568,7 +3630,10 @@ Choose with their own words, not by habit.`;
         const lines = hist.slice(-maxT).map(function (m) { return (m.role === 'user' ? pn : 'You (Evelyn)') + ': ' + m.text; });
         const user = 'SESSION SO FAR:\n' + (lines.join('\n') || '(nothing said yet)') + '\n\n' + instruction + (lastUser ? langNote() : '');
         try {
-            return parseReply(await defaultLLM({ id: 'evelyn', system: sessionSystem(lastUser ? lastUser.text : ''), user: user, temperature: 0.7, maxTokens: 1500 }));
+            const go = async function () { return parseReply(await defaultLLM({ id: 'evelyn', system: fitBuild(function () { return sessionSystem(lastUser ? lastUser.text : ''); }, user.length, 1200), user: user, temperature: 0.7, maxTokens: 1200 })); };
+            let rr = await go();
+            if (!rr) { console.warn('[therapy] réponse coupée ou illisible : nouvel essai'); rr = await go(); }
+            return rr;
         } catch (e) {
             const m = String(e && e.message || e);
             if (/\b413\b|too large|request_too_large|tokens per minute/i.test(m) && SLIM < 3) { SLIM++; console.warn('[therapy] requête trop grosse pour le modèle : mémoire allégée (palier ' + SLIM + '/3), nouvel essai'); return ask(instruction); }
@@ -3578,7 +3643,7 @@ Choose with their own words, not by habit.`;
 
     // ── la boîte de dialogue (comme avant) ──
     function blip() {
-        if (window.__evBip === false) return;      // Piper (français) parle : pas de bip. En anglais : bip rétro
+        if (window.PiperVoice && !window.PiperVoice.failed) return;      // la vraie voix (Piper) remplace le bip de la machine à écrire
         const A = window.BadTherapistAudio;
         if (A && A.isMuted && A.isMuted()) return;
         const vol = (A && A.getVolume ? A.getVolume() : 0.7) * 0.22;
@@ -3690,7 +3755,7 @@ Choose with their own words, not by habit.`;
         const out = [];
         if (sessLang && say.length > 12) { const g = guessLang(say); if (g && g !== sessLang) out.push('Answer in ' + (sessLang === 'fr' ? 'French' : 'English') + ': that is the language they write in.'); }
         if ((say.match(/\?/g) || []).length > 1) out.push('You asked several questions: ask at most one, or none.');
-        if (/^\s*(je comprends que|je vois que|je note que|je remarque que|vous avez mentionn|vous dites que|vous me dites que|il semble que|si je comprends bien|i hear that|i understand that|i see that|you mentioned|i notice|i hear|i sense|it sounds like|it seems|je sens que|j.entends que|je per[c\u00e7]ois)/i.test(say)) out.push('Do not open by repeating what they said: start with something that adds meaning, or answer them directly.');
+        if (/^\s*(je comprends que|je vois que|je note que|je remarque que|vous avez mentionn|vous dites que|vous me dites que|il semble que|si je comprends bien|i hear that|i understand that|i see that|you mentioned|i notice|i hear|i sense|it sounds like|it seems|je sens que|j.entends que|je per[c\u00e7]ois|tu (me )?(dis|dit|sembles?|te situes|as (choisi|mentionn|exprim|dit|indiqu|[eé]voqu)|pr[eé]sentes|indiques|ressens que|cherches [àa])|vous (semblez|indiquez|me dites|avez (choisi|exprim|indiqu|[eé]voqu)|cherchez [àa]|ressentez que))/i.test(say)) out.push('Do not open by repeating what they said: start with something that adds meaning, or answer them directly.');
         if (/(ne me souviens pas|ne me rappelle pas|do not remember|don\'t remember)/i.test(say) && !/(souvien|rappel|avant|derni|pr[eé]c[eé]d|dit|parl|remember|last time|before|said)/i.test(userMsg)) out.push('Do not say you do not remember: their message was not about the past, so answer it directly.');
         const prevs = hist.filter(function (m) { return m.role === 'model'; }).slice(-6);
         if (prevs.some(function (m) { return similar(say, m.text); })) out.push('You already said something very close to this: say something new, or say less.');
@@ -3983,9 +4048,19 @@ Scores from 0 to 10. initiative: did she lead (proposals, tentative interpretati
 
     // ── assis / debout, et surveillance (accepte -> s'assoit -> la séance s'ouvre toute seule) ──
     function notifySat() { if (evHome() && Date.now() - lastWake > 60000) { lastWake = Date.now(); wakeBrain(); } }
+    let satTimer = null;
     function setSeated(v) {
         seated = !!v;
-        if (seated) { if (!accepted) notifySat(); } else if (isOpenNow) pause();
+        clearTimeout(satTimer);
+        if (seated) {
+            if (!accepted) notifySat();
+            // S'asseoir sur la chaise d'en face = demander une séance. Normalement c'est son cerveau (l'IA) qui décide d'accepter ;
+            // mais si le Worker est en panne (503, quota, 413...), elle n'a jamais pu répondre et la séance ne démarrait jamais.
+            // Après 15 s sans décision, et seulement si l'IA ne répond pas, elle accepte d'elle-même.
+            satTimer = setTimeout(function () {
+                if (seated && !accepted && !isOpenNow && !closing && evHome() && window.evWorkerOk !== true) { accepted = true; acceptedAt = Date.now(); }
+            }, 15000);
+        } else if (isOpenNow) pause();
     }
     setInterval(function () {
         if (isOpenNow && paused) {                                                                    // en pause : reprise si tu es de retour, fin réelle si tu ne reviens pas
@@ -4300,7 +4375,7 @@ export { EvelynTherapy, THERAPIST_CONFIG, EVELYN_CORE, Mind, parsePlan, createBr
 if (typeof window !== "undefined") { window.EvelynLLM = defaultLLM; window.EvelynProxy = THERAPIST_CONFIG.proxyUrl; }   // pour boite-aux-lettres.js
 
 // Voix gratuite du navigateur (aucun téléchargement, aucune clé).
-// ── voix d'Evelyn : Piper (voix naturelle, dans le navigateur, sans serveur : voir world-neige/voix/piper-voice.js), sinon la voix du navigateur ──
+// ── voix d'Evelyn : Piper (voix naturelle, dans le navigateur, sans serveur : voir voix/piper-voice.js), sinon la voix du navigateur ──
 function evBrowserSpeak(text, lang) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(String(text).replace(/[♪…]/g, ' '));
@@ -4313,7 +4388,7 @@ function evBrowserSpeak(text, lang) {
 }
 // Le français n'est autorisé que sur TON navigateur : dans la console (F12) tape une fois  localStorage.setItem('bt_fr','1')  puis recharge.
 // Tous les autres joueurs : Evelyn parle et écrit en anglais, toujours.
-function frAllowed() { try { const L = localStorage.getItem('neige.lang'); if (L === 'en') return false; if (L === 'fr') return true; return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true; } catch (e) { return false; } }   // bt_sync_on = ce navigateur est connecté au compte Google ADMIN (save-data.js)
+function frAllowed() { try { return localStorage.getItem('bt_sync_on') === '1' || localStorage.getItem('bt_fr') === '1' || window.BT_FRENCH === true; } catch (e) { return false; } }   // bt_sync_on = ce navigateur est connecté au compte Google ADMIN (save-data.js)
 // Anglais seulement si la phrase est clairement anglaise ; dans le doute (« Oui. », « Bien sûr. ») : français.
 function evEstAnglais(t) {
     const mots = String(t).toLowerCase().split(/[^a-zà-ÿœ']+/);
@@ -4327,19 +4402,19 @@ if (typeof window !== 'undefined') window.evSpeak = function (text) {
     const t = String(text || '').replace(/[♪]/g, ' ').trim();
     if (!t) return;
     const lang = frAllowed() && !evEstAnglais(t) ? 'fr' : 'en';
-    // Français : Piper (voix naturelle). Anglais : AUCUNE voix, seulement le bip rétro de la machine à écrire (blip).
-    const piperOk = lang === 'fr' && window.PiperVoice && !window.PiperVoice.failed;
-    window.__evBip = !piperOk;      // lu par blip() : false = Piper parle, pas de bip
-    if (piperOk) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* rien */ } window.PiperVoice.speak(t, lang, function () { window.__evBip = true; evBrowserSpeak(t, lang); }); return; }
-    try { if (window.PiperVoice && window.PiperVoice.stop) window.PiperVoice.stop(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* rien */ }
-    if (lang === 'fr') evBrowserSpeak(t, lang);      // Piper indisponible : voix du navigateur (français seulement)
+    if (window.PiperVoice && !window.PiperVoice.failed) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* rien */ } window.PiperVoice.speak(t, lang, function () { evBrowserSpeak(t, lang); }); return; }
+    evBrowserSpeak(t, lang);
 };
 
-// Si la page n'a pas chargé world-neige/voix/piper-voice.js, on le charge ici (sinon : voix du navigateur et bip).
-if (typeof document !== 'undefined' && !window.PiperVoice && frAllowed()) {      // anglais : Piper n'est même pas chargé
-    const sc = document.createElement('script'); sc.src = 'world-neige/voix/piper-voice.js';
-    sc.onerror = function () { console.warn('[voix] introuvable : world-neige/voix/piper-voice.js'); };
-    document.head.appendChild(sc);
+// Si la page n'a pas chargé voix/piper-voice.js, on le charge ici (sinon : voix du navigateur et bip).
+if (typeof document !== 'undefined' && !window.PiperVoice) {
+    const PIPER_PATHS = ['world-neige/voix/piper-voice.js', 'voix/piper-voice.js', 'world-neige/engine/piper-voice.js', 'engine/piper-voice.js'];
+    (function tryPiper(i) {
+        if (i >= PIPER_PATHS.length) { console.warn('[voix] piper-voice.js introuvable, essayé : ' + PIPER_PATHS.join(', ') + ' (voix du navigateur à la place)'); return; }
+        const sc = document.createElement('script'); sc.src = PIPER_PATHS[i];
+        sc.onerror = function () { sc.remove(); tryPiper(i + 1); };
+        document.head.appendChild(sc);
+    })(0);
 }
 
 // Nettoyage UNE fois des erreurs de sa mémoire (sur le navigateur admin). Une copie de l'ancienne mémoire est gardée dans « bt_evelyn_memory_avant ».

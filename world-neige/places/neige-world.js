@@ -24,6 +24,13 @@ export function buildWorld(scene, ctx) {
 
   // Rendu comme dans l'ancien dreamcore.js : aucune correction de couleurs (tone mapping), sinon la brume grise devient plus sombre / délavée.
   try { renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 1; } catch (e) { /* rien */ }
+  // world_base.html met renderer.outputEncoding = sRGBEncoding pour ses autres mondes (three r128). La neige a été réglée sans ça :
+  // avec sRGB, la brume 0x464948, le sol et les murs sont éclaircis / délavés, et la couleur de fond (setClearColor, non convertie) ne
+  // colle plus avec le brouillard à l'horizon. On remet l'encodage linéaire pour ce monde, puis on force les matériaux à se recompiler.
+  try {
+    renderer.outputEncoding = THREE.LinearEncoding;
+    N.scene.traverse(function (o) { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); });
+  } catch (e) { /* rien */ }
   console.log('[Neige] rendu :', { toneMapping: renderer.toneMapping, colorSpace: renderer.outputColorSpace, pixelRatio: renderer.getPixelRatio(), autoClear: renderer.autoClear, fov: camera.fov, near: camera.near, far: camera.far });
   window.NEIGE_DEBUG = N;                                  // test dans la console (F12) : NEIGE_DEBUG.scene.fog
   console.log('[Neige] brouillard de la scène :', N.scene.fog ? N.scene.fog.constructor.name + ' densité/portée ' + (N.scene.fog.density != null ? N.scene.fog.density : N.scene.fog.near + '→' + N.scene.fog.far) : 'AUCUN', '| N.fog =', N.fog);
