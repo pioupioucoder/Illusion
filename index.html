@@ -11,7 +11,9 @@
 
 <script>if (window.top !== window) window.top.location.replace(location.href);</script>
 <script src="save-data.js"></script>
+<script src="last-game.js"></script>
 <script src="loader.js"></script>
+<script src="intro.js"></script>
 
 <script src="audio-manager.js" defer></script>
 
@@ -311,88 +313,16 @@ nav a:hover::before {
     opacity: 1;
 }
 
-/* Entry question */
-#entry-screen {
-    position: fixed;
-    inset: 0;
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 25px;
-    text-align: center;
-    background: transparent;
-    animation: entry-appear .8s ease both;
-}
-
-@keyframes entry-appear {
-    from {
-        opacity: 0;
-        filter: blur(4px);
-    }
-    to {
-        opacity: 1;
-        filter: blur(0);
-    }
-}
-
-#entry-screen.hidden {
+nav a[hidden] {
     display: none;
 }
 
-.entry-question {
-    font-family: 'Press Start 2P', monospace;
-    font-size: clamp(15px, 3vw, 23px);
-    line-height: 1.9;
-    max-width: 600px;
-    margin-bottom: 38px;
-    text-shadow: 3px 3px 0 #333;
+nav a small {
+    display: block;
+    margin-top: 8px;
+    font: 17px 'VT323', monospace;
+    color: #777;
 }
-
-.entry-buttons {
-    display: flex;
-    gap: 18px;
-    flex-wrap: wrap;
-    justify-content: center;
-}
-
-.entry-buttons button {
-    width: 150px;
-    padding: 15px;
-    font-family: 'Press Start 2P', monospace;
-    font-size: 11px;
-    color: #aaa;
-    background: #171717;
-    border: 2px solid #555;
-    box-shadow: 4px 4px 0 #050505;
-    cursor: pointer;
-    transition: .15s ease;
-}
-
-.entry-buttons button:hover {
-    color: #fff;
-    background: #353535;
-    border-color: #ddd;
-    transform: translate(-2px,-2px);
-}
-
-.entry-buttons button:active {
-    transform: translate(2px,2px);
-}
-
-#pass {
-    width: 190px;
-    padding: 13px;
-    text-align: center;
-    font-family: 'Press Start 2P', monospace;
-    font-size: 16px;
-    color: #fff;
-    background: #171717;
-    border: 2px solid #555;
-}
-
-#pass-error { font-size: 22px; min-height: 1.3em; color: #aaa; }
 
 /* Hidden until entry is accepted */
 #game-menu.hidden {
@@ -416,10 +346,6 @@ nav a:hover::before {
         width: 90vw;
         max-height: 65svh;
     }
-
-    .entry-buttons button {
-        width: 125px;
-    }
 }
 
 </style>
@@ -441,17 +367,6 @@ nav a:hover::before {
 
 <audio id="intro-music" src="audio/intro.mp3" loop preload="auto"></audio>
 
-<!-- First screen : password -->
-<section id="entry-screen">
-    <p class="entry-question">Enter the password</p>
-
-    <form id="pass-form" class="entry-buttons">
-        <input id="pass" type="password" inputmode="numeric" autocomplete="off" aria-label="Password">
-        <button type="submit">ENTER</button>
-    </form>
-    <p id="pass-error" role="alert"></p>
-</section>
-
 <!-- Main menu -->
 <main id="game-menu" class="hidden">
     <div class="menu-content">
@@ -461,8 +376,8 @@ nav a:hover::before {
         <div class="divider"></div>
 
         <nav>
-            <a id="play-link" href="world_base.html?launch=1">PLAY</a>
-            <a href="world.html">WORLD</a>
+            <a id="load-link" href="#" hidden>LOAD GAME<small id="load-name"></small></a>
+            <a href="world.html">WORLDS</a>
             <a href="settings.html">SETTINGS</a>
         </nav>
 
@@ -471,31 +386,34 @@ nav a:hover::before {
 
 <script>
 (() => {
-    const entryScreen = document.getElementById('entry-screen');
     const gameMenu = document.getElementById('game-menu');
-    const pass = document.getElementById('pass');
     const ACCEPTED_KEY = 'bt_intro_accepted';     // same flag as audio-manager.js
+    const covers = 'world-looser-girl/images/';
+    const FILES = ['images/intro.png', 'images/logo.png?v=2',
+        'audio/intro.mp3', 'audio/loader.mp3', 'audio/Abnormal.mp3', 'audio/sweetkindofglee.mp3', 'audio/thethingsthatiwoulddo.mp3',
+        ...['looser-girl.jpg', 'eternal.png', 'finally-mine.png', 'home.png', 'LYTD.png'].map(f => covers + f)];
+    const showMenu = () => gameMenu.classList.remove('hidden');
 
-    function showMenu() {
-        entryScreen.classList.add('hidden');
-        gameMenu.classList.remove('hidden');
-    }
+    // LOAD GAME : visible seulement si un jeu (ou sous-jeu) a déjà été joué.
+    const showLoad = () => {
+        const game = window.LastGame && LastGame.get();
+        const link = document.getElementById('load-link');
+        link.hidden = !game;
+        if (!game) return;
+        link.href = game.url;
+        document.getElementById('load-name').textContent = game.name;
+    };
+    showLoad();
+    window.addEventListener('pageshow', showLoad);   // retour avec le bouton « précédent »
 
-    // Password already entered in this tab (back from the game or settings): straight to the menu.
-    if (sessionStorage.getItem(ACCEPTED_KEY) === '1') showMenu();
+    // Already entered in this tab (back from the game or settings): straight to the menu.
+    if (Intro.seen(ACCEPTED_KEY)) { Intro.close(); showMenu(); return; }
 
-    document.getElementById('pass-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (pass.value !== '1709') {
-            document.getElementById('pass-error').textContent = 'Wrong password';
-            pass.value = '';
-            return;
-        }
-        sessionStorage.setItem(ACCEPTED_KEY, '1');
-        showMenu();
-        if (window.IllusionAudio) window.IllusionAudio.start();     // menu music starts only now
+    Intro.gate(() => {
+        Intro.remember(ACCEPTED_KEY);
+        if (window.IllusionAudio) window.IllusionAudio.start();     // the click allows the music
+        Intro.load(FILES, showMenu);
     });
-    // PLAY is a normal link: the loading screen appears in the game itself.
 })();
 </script>
 

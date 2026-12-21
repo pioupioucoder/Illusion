@@ -62,6 +62,25 @@
 
   // Même écran que loader.js (grille, lignes de scan, bande qui descend, cadre à coins, barre en carrés, rond qui tourne),
   // mais aux couleurs de l'asile d'Es : noir, rouge sombre et rose. Le titre est celui du monde, pas « Looser Girl ».
+  // ── Musique du loader : joue pendant le chargement, s'arrête en fondu quand l'écran part ──
+  var loadMusic = (function () {
+    var a = new Audio('audio/Abnormal.mp3'), done = false, EV = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], vol = 0.7;
+    a.loop = true;
+    try { var v = parseFloat(localStorage.getItem('lmtd_volume')); if (isFinite(v)) vol = Math.min(1, Math.max(0, v)); a.muted = localStorage.getItem('lmtd_muted') === '1'; } catch (e) { /* tant pis */ }
+    a.volume = vol;
+    function off() { EV.forEach(function (n) { removeEventListener(n, play, true); }); }
+    function play() {   // si le navigateur bloque le son automatique, il démarre au premier toucher
+      if (done) return;
+      var p = a.play();
+      if (p && p.then) p.then(function () { if (done) a.pause(); else off(); }, function () { });
+    }
+    EV.forEach(function (n) { addEventListener(n, play, true); });
+    play();
+    return { stop: function () {
+      if (done) return; done = true; off();
+      var k = 0, iv = setInterval(function () { a.volume = Math.max(0, a.volume - vol / 10); if (++k >= 10) { clearInterval(iv); a.pause(); } }, 80);
+    } };
+  })();
   function build() {
     if (root) return;
     if (!document.querySelector('link[href*="Press+Start+2P"]')) {
@@ -93,7 +112,7 @@
     (document.head || document.documentElement).appendChild(css);
     root = document.createElement('div'); root.id = 'fm-load';
     root.innerHTML = '<div class="grid"></div><div class="scan"></div><div class="roll"></div><div class="frame"></div>' +
-      '<div class="center"><div class="title">Finally mine</div>' +
+      '<div class="center"><div class="title">Loveit</div>' +
       '<div class="cells">' + new Array(CELLS + 1).join('<i></i>') + '</div><div class="spin"></div><div class="msg">Loading…</div></div>';
     document.documentElement.appendChild(root);
     cells = Array.prototype.slice.call(root.querySelectorAll('.cells i')); msg = root.querySelector('.msg');
@@ -109,7 +128,7 @@
     if (msg && k > 0.6) msg.textContent = 'Waking up…';
   }
   function close() {
-    if (!active) return; active = false;
+    if (!active) return; active = false; loadMusic.stop();
     setCells(1);
     if (root) { root.style.opacity = '0'; root.style.pointerEvents = 'none'; setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); }, 1000); }
     queue.splice(0).forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });

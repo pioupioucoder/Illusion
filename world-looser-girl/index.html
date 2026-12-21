@@ -4,51 +4,76 @@
 <meta charset="utf-8">
 <title>Abnormal Es</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
-  html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#1a0309 0%,#050001 70%) fixed;color:#ffe3e8;font-family:Georgia,"Times New Roman",serif}
-  header{position:relative;max-width:1060px;min-height:440px;margin:56px auto 0;display:flex;align-items:flex-end;justify-content:center;text-align:center;background:#12040a center/cover no-repeat;border:1px solid #3a0a14;border-radius:3px;overflow:hidden}
-  header::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(5,0,1,.94))}
-  .intro{position:relative;z-index:1;padding:28px 20px}
-  h1{margin:0;font:italic 600 clamp(32px,6vw,60px)/1.1 Georgia,serif;letter-spacing:.08em;color:#ffd6de;text-shadow:0 0 22px #ff2a55}
-  .bio{max-width:560px;margin:14px auto 0;font:italic 16px/1.55 Georgia,serif;text-shadow:0 0 8px #000}
-  .sub{margin-top:18px;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a}
-  .back{position:fixed;left:16px;top:14px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#a7606d;text-decoration:none}
-  .back:hover{color:#ffd6de}
-  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;max-width:1100px;margin:34px auto;padding:0 20px 50px}
-  .card{position:relative;aspect-ratio:3/4;border:1px solid #3a0a14;border-radius:3px;overflow:hidden;background:#12040a center/cover no-repeat;display:flex;align-items:flex-end;text-decoration:none;color:inherit;opacity:0;transform:translateY(16px);animation:in .7s ease forwards}
-  .card::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(5,0,1,.92))}
-  .card .name{position:relative;z-index:1;padding:18px;font:italic 600 22px/1.1 Georgia,serif;letter-spacing:.04em;text-shadow:0 0 10px #000;width:100%}
-  .card small{display:block;margin-top:6px;font:600 11px Georgia,serif;letter-spacing:.28em;text-transform:uppercase;color:#c9788a}
-  a.card:hover{border-color:#ff2a55;box-shadow:0 0 28px rgba(255,42,85,.35)}
-  .card.soon{filter:grayscale(1) brightness(.55);cursor:default}
-  @media (max-width:600px){
-    header{margin:48px 12px 0;min-height:0;aspect-ratio:3/4}
-    main{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 12px 40px;margin:22px auto}
-    .card .name{padding:12px;font-size:17px;overflow-wrap:anywhere}
-    .card small{font-size:10px}
-  }
-  .card .bg{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(14px) brightness(.7)}
-  .card .lock{position:absolute;z-index:1;top:0;left:0;right:0;bottom:30%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#ffd6de;text-shadow:0 0 8px #000}
-  .lock svg{width:40px;height:40px;filter:drop-shadow(0 0 8px #ff2a55)}
-  dialog{width:min(280px,80vw);padding:26px 22px;text-align:center;background:#12040a;color:#ffe3e8;border:1px solid #ff2a55;border-radius:4px;box-shadow:0 0 34px rgba(255,42,85,.35);font-family:Georgia,serif}
-  dialog::backdrop{background:rgba(5,0,1,.85)}
-  dialog p{margin:0 0 16px;font-size:12px;letter-spacing:.28em;text-transform:uppercase}
-  dialog input{box-sizing:border-box;width:100%;padding:10px;text-align:center;font:24px Georgia,serif;letter-spacing:.4em;background:#050001;color:#ffd6de;border:1px solid #3a0a14;border-radius:3px}
-  dialog .err{min-height:18px;margin:8px 0;font-size:13px;color:#ff6b85}
-  dialog button{font:12px Georgia,serif;letter-spacing:.2em;text-transform:uppercase;padding:10px 16px;margin:0 4px;background:none;color:#ffd6de;border:1px solid #3a0a14;border-radius:3px;cursor:pointer}
+  *{box-sizing:border-box}
+  html{background:#080405}
+  body{margin:0;min-height:100svh;padding:88px 30px 52px;color:#d6c8c9;font-family:'VT323',monospace}
+  .background{position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#1f0b0e 0%,#110609 48%,#070304 100%)}
+  .background::before{content:"";position:absolute;inset:0;opacity:.3;background-image:linear-gradient(rgba(150,40,55,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(150,40,55,.1) 1px,transparent 1px);background-size:32px 32px}
+  .scanlines{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:.12;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.65) 3px 4px)}
+  .frame{position:fixed;inset:15px;z-index:3;pointer-events:none;border:1px solid rgba(140,45,60,.28)}
+  .frame::before,.frame::after{content:"";position:absolute;width:13px;height:13px;border:0 solid #8e2b38}
+  .frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+  .frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+  .back{position:fixed;z-index:6;top:26px;left:26px;width:44px;height:44px;padding:10px;color:#b77a80;background:#12080a;border:2px solid #3b151b;box-shadow:4px 4px 0 #050001}
+  .back svg,.share svg,.play svg{display:block;width:100%;height:100%}
+  .back:hover,.back:focus-visible{color:#fff;border-color:#8e2b38}
+  header{position:relative;max-width:960px;min-height:420px;margin:0 auto;display:flex;align-items:flex-end;justify-content:center;text-align:center;background:#12080a url("images/looser-girl.jpg") center/cover;border:2px solid #3b151b;box-shadow:4px 4px 0 #050001}
+  header::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(9,2,3,.95))}
+  .intro{position:relative;z-index:1;padding:28px 16px}
+  h1{margin:0;font:400 clamp(20px,5vw,40px)/1.6 'Press Start 2P',monospace;text-shadow:3px 3px 0 #4a0d15,6px 6px 0 rgba(0,0,0,.8)}
+  .bio{max-width:560px;margin:14px auto 0;font-size:22px;line-height:1.2}
+  .sub{margin-top:18px;font-size:19px;color:#b0606a}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:26px;max-width:960px;margin:40px auto 0}
   .tile{position:relative;display:grid}
-  .share{position:absolute;z-index:2;top:10px;right:10px;width:40px;height:40px;padding:9px;border-radius:50%;background:rgba(5,0,1,.65);border:1px solid #6b1526;color:#ffd6de;cursor:pointer}
-  .share:hover,.share:focus-visible{border-color:#ff2a55;box-shadow:0 0 14px rgba(255,42,85,.5)}
-  .share svg,.play svg{display:block;width:100%;height:100%}
-  .card small.desc{display:flex;align-items:center;gap:8px;letter-spacing:.06em;text-transform:none;font:italic 13px/1.3 Georgia,serif}
-  .play{flex:none;width:24px;height:24px;color:#ffd6de;filter:drop-shadow(0 0 6px #ff2a55)}
-  #toast{position:fixed;z-index:5;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;white-space:nowrap;font-size:13px;background:#12040a;border:1px solid #ff2a55;border-radius:3px}
+  .card{position:relative;aspect-ratio:3/4;overflow:hidden;display:flex;align-items:flex-end;color:inherit;text-decoration:none;background:#12080a center/cover no-repeat;border:2px solid #3b151b;box-shadow:4px 4px 0 #050001;opacity:0;animation:in .7s ease forwards}
+  .card::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(9,2,3,.95))}
+  a.card:hover,a.card:focus-visible{border-color:#8e2b38;box-shadow:4px 4px 0 #4a0d15}
+  .card .name{position:relative;z-index:1;width:100%;padding:14px;font:400 12px/1.7 'Press Start 2P',monospace;overflow-wrap:anywhere}
+  .card small{display:block;margin-top:8px;font:19px/1.15 'VT323',monospace;color:#b77a80}
+  .card small.desc{display:flex;align-items:center;gap:8px}
+  .play{flex:none;width:22px;height:22px}
+  .card.soon{filter:grayscale(1) brightness(.55)}
+  .card .bg{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(14px) brightness(.7)}
+  .card .lock{position:absolute;z-index:1;inset:0 0 30% 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:20px}
+  .lock svg{width:40px;height:40px;filter:drop-shadow(0 0 8px #8e2b38)}
+  .share{position:absolute;z-index:2;top:10px;right:10px;width:40px;height:40px;padding:9px;background:#12080a;border:2px solid #5e1f29;color:#d9c3c5;cursor:pointer;box-shadow:3px 3px 0 #050001}
+  .share:hover,.share:focus-visible{border-color:#8e2b38;background:#1f0b0e}
+  dialog{width:min(300px,85vw);padding:26px 22px;text-align:center;background:#12080a;color:#d6c8c9;border:2px solid #8e2b38;box-shadow:6px 6px 0 #050001;font-family:'VT323',monospace}
+  dialog::backdrop{background:rgba(9,2,3,.85)}
+  dialog p{margin:0 0 16px;font-size:24px}
+  dialog input{width:100%;padding:10px;text-align:center;font:24px 'VT323',monospace;letter-spacing:.4em;background:#070304;color:#d9c3c5;border:2px solid #3b151b}
+  dialog .err{min-height:20px;margin:8px 0;font-size:18px;color:#b0606a}
+  dialog button{font:20px 'VT323',monospace;padding:8px 18px;margin:0 4px;background:none;color:#d9c3c5;border:2px solid #3b151b;cursor:pointer}
+  #toast{position:fixed;z-index:5;left:50%;bottom:28px;transform:translateX(-50%);padding:8px 16px;white-space:nowrap;font-size:20px;background:#12080a;border:2px solid #8e2b38}
   #toast:empty{display:none}
-  @keyframes in{to{opacity:1;transform:none}}
+  @keyframes in{to{opacity:1}}
+  @media (max-width:600px){
+    header{min-height:0;aspect-ratio:3/4}
+    main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .card .name{padding:10px;font-size:10px}
+  }
+
+  /* fil rouge */
+  main{margin-top:62px;row-gap:44px}
+  .tile{background:#c9bcb4;padding:7px 7px 22px;box-shadow:5px 7px 0 rgba(0,0,0,.55);transform:rotate(-1.6deg);transition:transform .25s}
+  .tile:nth-child(even){transform:rotate(1.8deg)}
+  .tile:hover,.tile:focus-within{transform:rotate(0)}
+  .tile .card{border-width:0;box-shadow:none}
+  a.card:focus-visible{outline:3px solid #8e2b38}
+  .tile::before{content:"";position:absolute;left:-18px;right:-18px;top:-13px;height:2px;background:#7a1f2b}
+  .tile::after{content:"";position:absolute;z-index:3;left:50%;top:-20px;width:18px;height:16px;margin-left:-9px;background:#8e2b38;clip-path:polygon(11% 0,39% 0,50% 18%,61% 0,89% 0,100% 18%,100% 45%,50% 100%,0 45%,0 18%)}
+  .share{top:15px;right:15px}
+  @media (max-width:600px){main{row-gap:36px}}
+  @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 </style>
+<script src="../intro.js"></script>
+<script src="../last-game.js"></script>
 </head>
 <body>
-<a class="back" href="../index.html">← Back</a>
+<div class="background"></div><div class="frame"></div><div class="scanlines"></div>
+<a class="back" href="../index.html" aria-label="Home"><svg viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M7 1h2v1h1v1h1v1h1v1h1v1h1v1h1v2h-2v6H9v-4H7v4H3V8H1V6h1V5h1V4h1V3h1V2h1V1z"/></svg></a>
 <header id="cover"><button type="button" class="share" id="sharePage" aria-label="Share Abnormal Es"></button><div class="intro">
   <h1>Abnormal Es</h1>
   <p class="bio">Es's psyche is a living hell, yet she still holds on to the tiny memory that keeps her pain alive.</p>
@@ -72,15 +97,10 @@ const WORLDS = [
   { id: 'home', name: 'Memory', private: true, code: '1203', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
   { id: 'lytd', name: 'LYTD', private: true, image: 'images/LYTD', url: 'LoveYouToDeath/index.html' }
 ];
-// Couverture du haut : la même image que la carte de l'accueil (images/looser-girl.jpg, png ou webp)
-(function try_(exts) {
-  if (!exts.length) return;
-  const im = new Image(); im.onload = function () { document.getElementById('cover').style.backgroundImage = 'url("' + im.src + '")'; };
-  im.onerror = function () { try_(exts.slice(1)); }; im.src = 'images/looser-girl.' + exts[0];
-})(['jpg', 'png', 'webp']);
 const list = document.getElementById('list');
 const gate = document.getElementById('gate'), input = document.getElementById('code'), err = document.getElementById('err');
 let locked = null;
+const SITE = 'https://pioupioucoder.github.io/Illusion/world-looser-girl/index.html';   // adresse publique, utilisée pour les liens partagés
 const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
 const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>';
 let toastTimer;
@@ -95,7 +115,7 @@ function copy(url) {
 }
 const sharePage = document.getElementById('sharePage');
 sharePage.innerHTML = SHARE_ICON;
-sharePage.addEventListener('click', function () { share('Abnormal Es', location.href.split('#')[0]); });
+sharePage.addEventListener('click', function () { share('Abnormal Es', SITE); });
 document.getElementById('form').addEventListener('submit', function (e) {
   e.preventDefault();
   if (input.value === locked.code) { gate.close(); location.href = locked.url; }
@@ -120,11 +140,14 @@ WORLDS.forEach(function (w, i) {
   if (w.code) c.addEventListener('click', function (e) {  // code demandé avant le loader
     e.preventDefault(); locked = w; input.value = ''; err.textContent = ''; gate.showModal(); input.focus();
   });
+  if (w.url && w.url.indexOf('world_base.html') < 0) c.addEventListener('click', function () {   // les autres jeux sont notés par world_base.html
+    if (window.LastGame) LastGame.save(w.id);
+  });
   const tile = document.createElement('div'); tile.className = 'tile'; tile.appendChild(c);
   if (w.share) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'share'; b.innerHTML = SHARE_ICON;
     b.setAttribute('aria-label', 'Share ' + w.name);
-    b.addEventListener('click', function () { share(w.name + ' · Abnormal Es', new URL(w.url, location.href).href); });
+    b.addEventListener('click', function () { share(w.name + ' · Abnormal Es', new URL(w.url, SITE).href); });
     tile.appendChild(b);
   }
   list.appendChild(tile);
@@ -132,8 +155,13 @@ WORLDS.forEach(function (w, i) {
     if (!exts.length) return;
     const im = new Image(); im.onload = function () { art.style.backgroundImage = 'url("' + im.src + '")'; };
     im.onerror = function () { try_(exts.slice(1)); }; im.src = w.image + '.' + exts[0];
-  })(['jpg', 'png', 'webp']);
+  })(['png', 'jpg', 'webp']);
 });
+
+// Chargement des images à l'arrivée (une fois par onglet)
+if (Intro.seen('ab_loaded')) Intro.close();
+else Intro.load(['looser-girl.jpg', 'eternal.png', 'finally-mine.png', 'home.png', 'LYTD.png'].map(function (f) { return 'world-looser-girl/images/' + f; }),
+  function () { Intro.remember('ab_loaded'); });
 </script>
 </body>
 </html>

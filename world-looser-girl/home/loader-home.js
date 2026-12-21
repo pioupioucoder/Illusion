@@ -106,6 +106,25 @@
     return out;
   }
 
+  // ── Musique du loader : joue pendant le chargement, s'arrête en fondu quand l'écran part ──
+  var loadMusic = (function () {
+    var a = new Audio('audio/Abnormal.mp3'), done = false, EV = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], vol = 0.7;
+    a.loop = true;
+    try { var v = parseFloat(localStorage.getItem('lmtd_volume')); if (isFinite(v)) vol = Math.min(1, Math.max(0, v)); a.muted = localStorage.getItem('lmtd_muted') === '1'; } catch (e) { /* tant pis */ }
+    a.volume = vol;
+    function off() { EV.forEach(function (n) { removeEventListener(n, play, true); }); }
+    function play() {   // si le navigateur bloque le son automatique, il démarre au premier toucher
+      if (done) return;
+      var p = a.play();
+      if (p && p.then) p.then(function () { if (done) a.pause(); else off(); }, function () { });
+    }
+    EV.forEach(function (n) { addEventListener(n, play, true); });
+    play();
+    return { stop: function () {
+      if (done) return; done = true; off();
+      var k = 0, iv = setInterval(function () { a.volume = Math.max(0, a.volume - vol / 10); if (++k >= 10) { clearInterval(iv); a.pause(); } }, 80);
+    } };
+  })();
   function build() {
     if (root) return;
     if (!document.querySelector('link[href*="IM+Fell"]')) {
@@ -119,7 +138,7 @@
       '<div class="hud"><span class="rec"><i></i>Rec</span><span class="tc">00:00:00</span></div>' +
       '<div class="center"><div class="frame"><div class="photo">' +
       '<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg"><path d="M10 118 L10 62 L100 12 L190 62 L190 118 Z" fill="#0d0703"/><rect x="38" y="70" width="22" height="26" fill="#f0b968"/><rect x="140" y="70" width="22" height="26" fill="#f0b968" opacity=".55"/><rect x="88" y="84" width="24" height="34" fill="#1d1109"/></svg>' +
-      '<b>Memory</b></div><div class="cap">Looser Girl</div></div>' +
+      '<b>Memory</b></div><div class="cap">Abnormal Es</div></div>' +
       '<div class="strip">' + new Array(CELLS + 1).join('<i></i>') + '</div><div class="msg">developing…</div></div>';
     document.documentElement.appendChild(root);
     ui.photo = root.querySelector('.photo'); ui.cells = [].slice.call(root.querySelectorAll('.strip i'));
@@ -150,7 +169,7 @@
   }
 
   function close() {
-    if (!active) return; active = false;
+    if (!active) return; active = false; loadMusic.stop();
     cancelAnimationFrame(raf); clearInterval(grainTimer); clearInterval(scratchTimer);
     if (root) { root.className = 'off'; setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); }, 1100); }
     try { window.dispatchEvent(new Event('bt-ready')); } catch (e) { /* tant pis */ }
