@@ -154,7 +154,7 @@ export function buildAsile(env) {
   const GUN_SVG = '<svg viewBox="0 0 56 56"><g stroke="#15171a" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="26" y="14" width="26" height="6" rx="1.5" fill="#7b828b"/><rect x="26" y="20" width="22" height="3" rx="1" fill="#4a4f57"/><rect x="48.5" y="10.5" width="2.6" height="4" fill="#ff6a3c"/><rect x="11" y="11" width="16" height="4" rx="1" fill="#59606a"/><rect x="11" y="7.5" width="2.5" height="4" fill="#15171a"/><path d="M8 22 L15 22 L15 30 L8 30Z" fill="#4a4f57"/><rect x="15" y="13" width="3" height="19" rx="1" fill="#59606a"/><rect x="26" y="13" width="3" height="19" rx="1" fill="#59606a"/><rect x="18" y="15" width="8" height="4" fill="#c9962f"/><rect x="18" y="20.5" width="8" height="4" fill="#c9962f"/><rect x="18" y="26" width="8" height="4" fill="#c9962f"/><path d="M8 29 L17 29 L12 50 Q11 52 8 51 L3 49 Q3 47 4 45Z" fill="#6b4426"/><path d="M17 34 Q23 42 29 34" fill="none"/></g></svg>';
   const slotEl = mk('position:absolute;right:3%;top:3.5%;width:68px;height:68px;box-sizing:border-box;padding:6px;border:2px solid rgba(255,220,225,.35);border-radius:10px;background:rgba(20,0,6,.55);pointer-events:auto;cursor:pointer;z-index:9;display:none;opacity:0;transition:opacity .25s ease,border-color .2s ease,background .2s ease;touch-action:none;user-select:none');
   slotEl.innerHTML = GUN_SVG;
-  function slotStyle() { slotEl.style.display = st.gun ? 'block' : 'none'; slotEl.style.borderColor = st.held ? '#ff4a6a' : 'rgba(255,220,225,.35)'; slotEl.style.background = st.held ? 'rgba(120,0,20,.6)' : 'rgba(20,0,6,.55)'; }
+  function slotStyle() { slotEl.style.display = 'none'; }                     // plus d'icône en haut de l'écran : le revolver est seulement dans l'inventaire
   function toggleGun() { if (!st.gun || st.down > 0 || st.intro > 0 || st.mode === 'end') return; st.held = !st.held; sfx.click(); slotStyle(); }
   slotEl.addEventListener('pointerdown', function(e) { e.preventDefault(); e.stopPropagation(); toggleGun(); });
   addEventListener('keydown', function(e) { if (e.code === 'Digit1' || e.code === 'Numpad1') toggleGun(); });
@@ -584,7 +584,7 @@ export function buildAsile(env) {
   // Géométrie sans aucun recouvrement : chaque pan de mur est UN quad par face visible (jamais une face tournée vers l'intérieur du bloc plein),
   // et les coins sont des poteaux séparés. Avant, les murs étaient des boîtes qui se chevauchaient aux jonctions → faces coplanaires qui clignotaient.
   const st = { mode: 'cell', t: 0, unlocked: false, doorOpen: false, doorShut: false, doorA: 0, doorTarget: 0, line: 0, rattleT: 0, flipped: 0, lift: 0, huntAt: 0, deaths: 0, endT: 0, fastT: 0, flash: 0, shake: 0, musicOn: false, attT: 0, respT: 0, gaveHint: false, idleSay: 0, nextAt: 0, unlockAt: 0, laughAt: 0, flk: 0, dip: 0, placed: false, gun: false, held: false, ammo: 0, kick: 0, shotCd: 0, stepT: 0, hinted: false };
-  const chunks = new Map(), ckey = (a, b) => a + ',' + b;
+  const chunks = new Map(), ckey = (a, b) => a + ',' + b, roomPillars = new Set();   // roomPillars : poteaux qui dépasseraient dans la chambre blanche
   const newG = () => ({ p: [], u: [], i: [] });
   function quad(G, a, b, c, d) {
     const n = G.p.length / 3; G.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
@@ -605,7 +605,7 @@ export function buildAsile(env) {
   const drawW = (i, j) => wallW(i, j) && !(solid(i, j) && solid(i - 1, j));
   const tk = (i, j, f) => (hh(i, j, 40 + f) * NT) | 0;                                  // quelle texture pour quelle face
   function buildChunk(ci, cj) {
-    const B = [], PG = newG(), grp = new THREE.Group(); for (let k = 0; k < NT; k++) B.push(newG());
+    const B = [], PG = newG(), PR = newG(), grp = new THREE.Group(); for (let k = 0; k < NT; k++) B.push(newG());
     for (let i = ci * CHK; i < ci * CHK + CHK; i++) for (let j = cj * CHK; j < cj * CHK + CHK; j++) {
       const x = cxOf(i), z = czOf(j), hw = WT / 2;
       if (drawN(i, j)) {
@@ -618,15 +618,16 @@ export function buildAsile(env) {
         if (!solid(i - 1, j)) quad(B[tk(i, j, 2)], [x0 - hw, 0, z1], [x0 - hw, 0, z2], [x0 - hw, WH, z2], [x0 - hw, WH, z1]);      // face ouest
         if (!solid(i, j)) quad(B[tk(i, j, 3)], [x0 + hw, 0, z2], [x0 + hw, 0, z1], [x0 + hw, WH, z1], [x0 + hw, WH, z2]);          // face est
       }
-      if (drawN(i, j) || drawN(i - 1, j) || drawW(i, j) || drawW(i, j - 1)) pillar(PG, x - CS / 2, z - CS / 2);                    // poteau au coin nord-ouest de la cellule
+      if (drawN(i, j) || drawN(i - 1, j) || drawW(i, j) || drawW(i, j - 1)) pillar(Math.abs(x - CS / 2) < RX + WT && z - CS / 2 > RZN - WT && z - CS / 2 < RZS + WT ? PR : PG, x - CS / 2, z - CS / 2);                    // poteau au coin nord-ouest de la cellule
     }
     for (let k = 0; k < NT; k++) if (B[k].p.length) grp.add(new THREE.Mesh(toGeo(B[k]), wallMats[k]));
     if (PG.p.length) grp.add(new THREE.Mesh(toGeo(PG), pillarMat));
+    if (PR.p.length) { const m = new THREE.Mesh(toGeo(PR), pillarMat); m.visible = !room.visible; grp.add(m); roomPillars.add(m); }
     // les ampoules rouges du mini tunnel (train fantôme)
     if (ci === 0 && (cj === -1 || cj === 0)) for (let j = -5; j <= 0; j++) if (Math.floor(j / CHK) === cj) { const s = new THREE.Sprite(bulbMat); s.position.set(0, WH - 0.35, czOf(j)); s.scale.set(1.1, 1.1, 1); grp.add(s); }
     S.add(grp); chunks.set(ckey(ci, cj), grp); return grp;
   }
-  function dropChunk(k) { const grp = chunks.get(k); if (!grp) return; grp.children.forEach(function(m) { if (m.isMesh && m.geometry) m.geometry.dispose(); }); S.remove(grp); chunks.delete(k); }
+  function dropChunk(k) { const grp = chunks.get(k); if (!grp) return; grp.children.forEach(function(m) { if (m.isMesh && m.geometry) m.geometry.dispose(); roomPillars.delete(m); }); S.remove(grp); chunks.delete(k); }
   function ensureChunks(px, pz, all) {
     const c = cellOf(px, pz), ci = Math.floor(c[0] / CHK), cj = Math.floor(c[1] / CHK), need = [];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!chunks.has(ckey(ci + a, cj + b))) need.push([ci + a, cj + b, Math.abs(a) + Math.abs(b)]);
@@ -890,7 +891,7 @@ export function buildAsile(env) {
       });
       return;
     }
-    st.gun = true; st.held = false; st.ammo = 6; sfx.pick(); flyGun();
+    st.gun = true; st.held = true; st.ammo = 6; sfx.pick();                          // sans items.js : directement en main
   }
   let lastHit = null;                                                                  // le point touché sur Es (monde), pour le sang
   function clearShot(o, px, pz, y) {                                                   // rien entre toi et le point touché ?
@@ -957,7 +958,7 @@ export function buildAsile(env) {
     const run = es.state === 'chase' && es.spd > 2.2, walk = (es.state === 'search' || es.state === 'flee') && es.spd > 0.6;
     if (!run && !walk) { st.stepT = 0.15; return; }
     st.stepT -= dt; if (st.stepT > 0) return;
-    const d = Math.hypot(p.x - es.x, p.z - es.z); if (d > 22) { st.stepT = 0.4; return; }
+    const d = Math.hypot(p.x - es.x, p.z - es.z); if (d > 22 || es.sneak > 0 || (es.state === 'search' && d > 6)) { st.stepT = 0.4; return; }   // furtive : on ne l'entend que de tout près
     st.stepT = run ? clampv(1.15 / es.spd, 0.13, 0.4) : 0.58;
     let v = clampv(1.05 - d / 22, 0.08, 1) * (run ? 1 : 0.45); if (!los(p.x, p.z, es.x, es.z)) v *= 0.55;   // à travers un mur : étouffé
     sfx.step(v);
@@ -1203,6 +1204,20 @@ export function buildAsile(env) {
     es.route = null; es.state = 'chase'; es.pathT = 0; es.calm = 0; es.last = cellOf(p.x, p.z);
   }
 
+  function gunAimed(p, dist) {                                                        // le revolver est en main ET pointé vers elle, sans mur entre
+    const IT = itemsAPI(), hi = IT && IT.heldInfo && IT.heldInfo();
+    if (!(IT ? hi && hi.id === 'pistol' : st.held)) return false;
+    const dot = (-Math.sin(p.yaw) * (es.x - p.x) - Math.cos(p.yaw) * (es.z - p.z)) / (dist || 1);
+    return dot > 0.97 && los(p.x, p.z, es.x, es.z);
+  }
+  function startDodge(p, dist) {                                                      // glissade de côté, du côté où il y a la place
+    const first = Math.random() < 0.5 ? 1 : -1;
+    for (const sd of [first, -first]) {
+      const px = -(p.z - es.z) / dist * sd, pz = (p.x - es.x) / dist * sd, x = es.x + px * 1.5, z = es.z + pz * 1.5, c = cellOf(x, z);
+      if (solid(c[0], c[1]) || !los(es.x, es.z, x, z)) continue;
+      es.dg = 0.24; es.dgX = px; es.dgZ = pz; es.dgCd = 1.1 + Math.random(); try { core.afterimage(0.45); } catch (e) { /* rien */ } return;
+    }
+  }
   function esUpdate(dt, p, t) {
     if (es.happy > 0) es.happy -= dt; if (es.limp > 0) es.limp -= dt; if (es.frenzy > 0) es.frenzy -= dt;
     es.bt -= dt; if (es.bt <= 0) { es.blink = 0.16; es.bt = 2.5 + Math.random() * 4; } if (es.blink > 0) es.blink -= dt;
@@ -1212,6 +1227,15 @@ export function buildAsile(env) {
     if (es.calm > 0) es.calm -= dt; if (st.stCd > 0) st.stCd -= dt;
     if (st.ppx !== undefined && dt > 0) st.pv = (st.pv || 0) + (Math.min(12, Math.hypot(p.x - st.ppx, p.z - st.ppz) / dt) - (st.pv || 0)) * Math.min(1, dt * 3);   // ta vitesse réelle : elle s'y adapte
     st.ppx = p.x; st.ppz = p.z;
+    // elle sent le revolver braqué sur elle : pas de côté rapide en pleine course, ou elle file se cacher sans bruit
+    if (es.dgCd > 0) es.dgCd -= dt;
+    const aim = active && st.down <= 0 && dist > 2.2 && dist < 16 && gunAimed(p, dist);
+    es.aimT = aim ? (es.aimT || 0) + dt : 0;
+    if (es.aimT > 0.18 && !(es.dgCd > 0)) {
+      if (es.state === 'chase') startDodge(p, dist);
+      else if (es.state === 'search' && !(es.fadeT > 0)) { const c = pickHidden(p); if (c && routeTo(c)) { es.sneak = 1.4; es.dgCd = 2.5; es.stare = 0; } }
+    }
+    if (es.dg > 0) { es.dg -= dt; if (es.state === 'chase') { es.x += es.dgX * 7 * dt; es.z += es.dgZ * 7 * dt; wallPush(es); } }
     switch (es.state) {
       case 'flee': if (follow(dt, 3.6)) { es.state = 'search'; es.route = null; es.pause = 1; } break;
       case 'search':
@@ -1222,6 +1246,7 @@ export function buildAsile(env) {
           if (follow(dt, 1.3)) es.pause = 0.8 + Math.random();
           break;
         }
+        if (es.sneak > 0) { es.sneak -= dt; if (follow(dt, 6)) es.sneak = 0; break; }   // repli furtif vers une cachette
         if (es.fadeT > 0) { es.fadeT -= dt; es.vis = clampv(es.fadeT / 0.3, 0, 1); if (es.fadeT <= 0) vanishNow(p); break; }   // elle s'efface sous tes yeux
         if (st.huntT > 0) st.huntT -= dt;
         if (st.peekAt === undefined) st.peekAt = 4 + Math.random() * 2.5;
@@ -1571,6 +1596,7 @@ export function buildAsile(env) {
     reset() { resetAll(); },
     // ── sauvegarde : tout ce que tu as fait dans l'asile ──
     getSave() {
+      if (st.endShown) return { st: { v: 2 }, fmEnded: true, song: 0 };       // page Home / Retry affichée : on y reste tant que Retry n'est pas cliqué
       const lostEnd = (st.mode === 'end' || st.endShown) && (st.caught || 0) >= CATCH_END;
       if (lostEnd && checkpoint) {                                                   // vaincue : on sauvegarde l'avant-coup final, sans pistolet
         let c; try { c = JSON.parse(JSON.stringify(checkpoint)); } catch (e) { c = { st: Object.assign({}, checkpoint.st), es: Object.assign({}, checkpoint.es), song: checkpoint.song, pos: checkpoint.pos }; } Object.assign(c.st, { gun: false, held: false, gunTaken: true, ammo: 0, caught: Math.min(c.st.caught || 0, CATCH_END - 1) }); return c;
@@ -1581,8 +1607,10 @@ export function buildAsile(env) {
       return d;
     },
     setSave(d) {                                                  // à appeler juste après reset()
+      if (d && d.fmEnded) { st.mode = 'end'; st.endT = 0; st.l1 = st.l2 = st.l3 = true; st.tW = 0; st.fmEndLog = 1; st.mf = true; showEnd(); return; }   // revenu après la fin : directement la page Home / Retry
       if (!d || !d.st || d.st.v !== 2) return;                    // ancienne sauvegarde (interrupteurs) : on recommence proprement
       Object.assign(st, d.st, { flash: 0, shake: 0, rattleT: 0, nr: -1, musicOn: false, mf: false, placed: true, dip: 0, endArgs: null, endPose: false, endShown: false, ghost: null });
+      const IT = itemsAPI(); if (IT && st.gun) { st.gun = st.held = false; st.gunTaken = true; try { if (!IT.count('pistol')) { IT.add('pistol', 1); IT.add('pistol_ammo', 12); } } catch (e) { FM_LOG('revolver -> inventaire', e); } }   // ancienne sauvegarde : il passe dans l'inventaire
       if (d.pos) st.restorePos = { x: d.pos.x, z: d.pos.z, yaw: d.pos.yaw };      // on te remet là où tu étais
       st.said = st.said || {}; SLEEP.forEach(function(id) { st.said[id] = true; }); if (st.doorShut) st.said.asylum = true;
       if (d.es) Object.assign(es, d.es, { pt: 0, spd: 0 });
@@ -1661,6 +1689,7 @@ export function buildAsile(env) {
       st.doorA += (st.doorTarget - st.doorA) * Math.min(1, dt * (st.doorShut ? 14 : 3.4));
       doorPivot.rotation.y = st.doorA + (st.rattleT > 0 ? Math.sin(t * 60) * 0.012 : 0);
       if (st.doorShut && room.visible && st.doorA < 0.04) room.visible = false;
+      roomPillars.forEach(function(m) { m.visible = !room.visible; });             // ils ne réapparaissent qu'une fois la chambre disparue
       const inTunnel = st.doorOpen && (st.mode !== 'cell' || p.z < RZN - 1.0); floorM.visible = ceilM.visible = inTunnel;
 
       if (st.mode === 'cell') {

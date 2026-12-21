@@ -605,10 +605,11 @@ export function createYandere(scene, opts) {
     if (arm) {
       wp(arm, SH); const s1 = ((SH.x - HW.x) * LAT.x + (SH.z - HW.z) * LAT.z) >= 0 ? 1 : -1; OUT.copy(LAT).multiplyScalar(s1);
       DCV.subVectors(CAMV, SH).normalize(); PW.set(0, 0, 0);
+      const devant = DCV.dot(FWD); if (devant < 0.5) DCV.addScaledVector(FWD, 0.5 - devant).normalize();   // le bras ne vise jamais derrière elle
       V1.copy(SH).addScaledVector(OUT, 0.2).addScaledVector(UPV, -0.5).addScaledVector(FWD, 0.15); PW.addScaledVector(V1, neu);
-      V1.copy(SH).addScaledVector(OUT, 0.12).addScaledVector(UPV, 0.52).addScaledVector(FWD, -0.04);   // couteau levé AU-DESSUS de la tête if (hold) { V1.x += Math.sin(pas * 41) * 0.006; V1.y += Math.sin(pas * 37) * 0.006; } PW.addScaledVector(V1, wnd);
+      V1.copy(SH).addScaledVector(OUT, 0.18).addScaledVector(UPV, 0.45).addScaledVector(FWD, 0.16);   // couteau levé AU-DESSUS de la tête if (hold) { V1.x += Math.sin(pas * 41) * 0.006; V1.y += Math.sin(pas * 37) * 0.006; } PW.addScaledVector(V1, wnd);
       V1.copy(SH).addScaledVector(DCV, 0.62).addScaledVector(UPV, Math.sin(thr * Math.PI) * 0.3); PW.addScaledVector(V1, thr);   // le bras passe par le haut puis s'abat sur toi (coup de haut en bas, pas un simple coup droit)
-      POLE.copy(OUT).multiplyScalar(0.6).addScaledVector(UPV, -0.8);
+      POLE.copy(OUT).multiplyScalar(0.8).addScaledVector(FWD, 0.45).addScaledVector(UPV, -0.35);       // coude dehors et vers l'avant : il ne peut plus basculer dans le dos
       membre(side + 'arm', side + 'forearm', side + 'hand', PW, POLE);
       V1.copy(UPV).multiplyScalar(-0.7).addScaledVector(FWD, 0.5); HDV.copy(V1).multiplyScalar(neu);       // la lame suit : vers le bas, puis vers le haut, puis vers toi
       V1.copy(UPV).multiplyScalar(0.9).addScaledVector(FWD, 0.2); HDV.addScaledVector(V1, wnd); HDV.addScaledVector(DCV, thr);
@@ -618,7 +619,7 @@ export function createYandere(scene, opts) {
     const oa = osK(other + 'arm');
     if (oa) {
       wp(oa, V3); const s2 = ((V3.x - HW.x) * LAT.x + (V3.z - HW.z) * LAT.z) >= 0 ? 1 : -1; OUT.copy(LAT).multiplyScalar(s2);
-      ATG.copy(V3).addScaledVector(OUT, 0.18).addScaledVector(UPV, -0.52).addScaledVector(FWD, 0.2 - 0.35 * thr);
+      ATG.copy(V3).addScaledVector(OUT, 0.18).addScaledVector(UPV, -0.52).addScaledVector(FWD, 0.2 - 0.12 * thr);
       POLE.copy(OUT).multiplyScalar(0.5).addScaledVector(UPV, -0.7);
       membre(other + 'arm', other + 'forearm', other + 'hand', ATG, POLE);
     }

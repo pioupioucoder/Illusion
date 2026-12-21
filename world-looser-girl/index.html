@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Looser Girl</title>
+<title>Abnormal Es</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#1a0309 0%,#050001 70%) fixed;color:#ffe3e8;font-family:Georgia,"Times New Roman",serif}
-  header{text-align:center;padding:42px 16px 10px}
-  h1{margin:0;font:italic 600 clamp(32px,6vw,60px)/1 Georgia,serif;letter-spacing:.08em;color:#ffd6de;text-shadow:0 0 22px #ff2a55}
-  .sub{margin-top:10px;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a}
+  header{position:relative;max-width:1060px;min-height:440px;margin:56px auto 0;display:flex;align-items:flex-end;justify-content:center;text-align:center;background:#12040a center/cover no-repeat;border:1px solid #3a0a14;border-radius:3px;overflow:hidden}
+  header::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(5,0,1,.94))}
+  .intro{position:relative;z-index:1;padding:28px 20px}
+  h1{margin:0;font:italic 600 clamp(32px,6vw,60px)/1.1 Georgia,serif;letter-spacing:.08em;color:#ffd6de;text-shadow:0 0 22px #ff2a55}
+  .bio{max-width:560px;margin:14px auto 0;font:italic 16px/1.55 Georgia,serif;text-shadow:0 0 8px #000}
+  .sub{margin-top:18px;font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#c9788a}
   .back{position:fixed;left:16px;top:14px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#a7606d;text-decoration:none}
   .back:hover{color:#ffd6de}
   main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;max-width:1100px;margin:34px auto;padding:0 20px 50px}
@@ -18,24 +21,87 @@
   .card small{display:block;margin-top:6px;font:600 11px Georgia,serif;letter-spacing:.28em;text-transform:uppercase;color:#c9788a}
   a.card:hover{border-color:#ff2a55;box-shadow:0 0 28px rgba(255,42,85,.35)}
   .card.soon{filter:grayscale(1) brightness(.55);cursor:default}
+  @media (max-width:600px){
+    header{margin:48px 12px 0;min-height:0;aspect-ratio:3/4}
+    main{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 12px 40px;margin:22px auto}
+    .card .name{padding:12px;font-size:17px;overflow-wrap:anywhere}
+    .card small{font-size:10px}
+  }
+  .card .bg{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(14px) brightness(.7)}
+  .card .lock{position:absolute;z-index:1;top:0;left:0;right:0;bottom:30%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#ffd6de;text-shadow:0 0 8px #000}
+  .lock svg{width:40px;height:40px;filter:drop-shadow(0 0 8px #ff2a55)}
+  dialog{width:min(280px,80vw);padding:26px 22px;text-align:center;background:#12040a;color:#ffe3e8;border:1px solid #ff2a55;border-radius:4px;box-shadow:0 0 34px rgba(255,42,85,.35);font-family:Georgia,serif}
+  dialog::backdrop{background:rgba(5,0,1,.85)}
+  dialog p{margin:0 0 16px;font-size:12px;letter-spacing:.28em;text-transform:uppercase}
+  dialog input{box-sizing:border-box;width:100%;padding:10px;text-align:center;font:24px Georgia,serif;letter-spacing:.4em;background:#050001;color:#ffd6de;border:1px solid #3a0a14;border-radius:3px}
+  dialog .err{min-height:18px;margin:8px 0;font-size:13px;color:#ff6b85}
+  dialog button{font:12px Georgia,serif;letter-spacing:.2em;text-transform:uppercase;padding:10px 16px;margin:0 4px;background:none;color:#ffd6de;border:1px solid #3a0a14;border-radius:3px;cursor:pointer}
+  .tile{position:relative;display:grid}
+  .share{position:absolute;z-index:2;top:10px;right:10px;width:40px;height:40px;padding:9px;border-radius:50%;background:rgba(5,0,1,.65);border:1px solid #6b1526;color:#ffd6de;cursor:pointer}
+  .share:hover,.share:focus-visible{border-color:#ff2a55;box-shadow:0 0 14px rgba(255,42,85,.5)}
+  .share svg,.play svg{display:block;width:100%;height:100%}
+  .card small.desc{display:flex;align-items:center;gap:8px;letter-spacing:.06em;text-transform:none;font:italic 13px/1.3 Georgia,serif}
+  .play{flex:none;width:24px;height:24px;color:#ffd6de;filter:drop-shadow(0 0 6px #ff2a55)}
+  #toast{position:fixed;z-index:5;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;white-space:nowrap;font-size:13px;background:#12040a;border:1px solid #ff2a55;border-radius:3px}
+  #toast:empty{display:none}
   @keyframes in{to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
 <a class="back" href="../index.html">← Back</a>
-<header><h1>Looser Girl</h1><div class="sub">Choose a world</div></header>
+<header id="cover"><button type="button" class="share" id="sharePage" aria-label="Share Abnormal Es"></button><div class="intro">
+  <h1>Abnormal Es</h1>
+  <p class="bio">Es's psyche is a living hell, yet she still holds on to the tiny memory that keeps her pain alive.</p>
+  <div class="sub">Choose a world</div>
+</div></header>
 <main id="list"></main>
+<div id="toast" role="status"></div>
+<dialog id="gate"><form id="form" novalidate>
+  <p>Private world</p>
+  <input id="code" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code">
+  <div class="err" id="err" role="alert"></div>
+  <button type="button" id="cancel">Back</button><button type="submit">Enter</button>
+</form></dialog>
 <script>
-// Liste des mondes de Looser Girl. Pour en ajouter un : remplace une carte « soon » (url: null) par son nom, son image et son url.
+// Liste des mondes de Abnormal Es. Pour en ajouter un : remplace une carte « soon » (url: null) par son nom, son image et son url.
 // image : image dans world-looser-girl/images/ (jpg, png ou webp : la page essaie les trois ; si rien, fond sombre)
 // url   : page lancée au clic (null = pas encore jouable : carte grisée « SOON »)
 const WORLDS = [
-  { id: 'finally-mine', name: 'Finally mine', image: 'images/finally-mine', url: '../world_base.html?launch=1&world=finally-mine.js' },
-  { id: 'eternal', name: 'Eternal', image: 'images/eternal', url: 'eternal/index.html' },
-  { id: 'home', name: 'Memory', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
-  { id: 'lytd', name: 'LYTD', image: 'images/LYTD', url: 'LoveYouToDeath/index.html' }
+  { id: 'finally-mine', name: 'Loveit', share: true, text: 'You can\'t escape Es', image: 'images/finally-mine', url: '../world_base.html?launch=1&world=finally-mine.js' },
+  { id: 'eternal', name: 'Eternal', share: true, text: 'Time goes by', image: 'images/eternal', url: 'eternal/index.html' },
+  { id: 'home', name: 'Memory', private: true, code: '1203', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
+  { id: 'lytd', name: 'LYTD', private: true, image: 'images/LYTD', url: 'LoveYouToDeath/index.html' }
 ];
+// Couverture du haut : la même image que la carte de l'accueil (images/looser-girl.jpg, png ou webp)
+(function try_(exts) {
+  if (!exts.length) return;
+  const im = new Image(); im.onload = function () { document.getElementById('cover').style.backgroundImage = 'url("' + im.src + '")'; };
+  im.onerror = function () { try_(exts.slice(1)); }; im.src = 'images/looser-girl.' + exts[0];
+})(['jpg', 'png', 'webp']);
 const list = document.getElementById('list');
+const gate = document.getElementById('gate'), input = document.getElementById('code'), err = document.getElementById('err');
+let locked = null;
+const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>';
+let toastTimer;
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.textContent = ''; }, 2200); }
+function share(title, url) {                             // menu de partage du téléphone, sinon copie du lien
+  if (navigator.share) { navigator.share({ title: title, url: url }).catch(function (e) { if (e.name !== 'AbortError') copy(url); }); }
+  else copy(url);
+}
+function copy(url) {
+  if (!navigator.clipboard) { prompt('Copy this link', url); return; }
+  navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { prompt('Copy this link', url); });
+}
+const sharePage = document.getElementById('sharePage');
+sharePage.innerHTML = SHARE_ICON;
+sharePage.addEventListener('click', function () { share('Abnormal Es', location.href.split('#')[0]); });
+document.getElementById('form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (input.value === locked.code) { gate.close(); location.href = locked.url; }
+  else { err.textContent = 'Wrong code'; input.value = ''; input.focus(); }
+});
+document.getElementById('cancel').addEventListener('click', function () { gate.close(); });
 WORLDS.forEach(function (w, i) {
   const c = document.createElement(w.url ? 'a' : 'div');
   c.className = 'card' + (w.url ? '' : ' soon'); c.style.animationDelay = (0.15 + i * 0.2) + 's';   // affichés l'un après l'autre
@@ -43,10 +109,28 @@ WORLDS.forEach(function (w, i) {
   c.innerHTML = '<div class="name"></div>';
   c.querySelector('.name').textContent = w.name;
   const s = document.createElement('small'); s.textContent = w.url ? 'Play' : 'Soon'; c.querySelector('.name').appendChild(s);
-  list.appendChild(c);
+  if (w.text) {                                          // icône play + phrase du jeu
+    s.className = 'desc'; s.innerHTML = '<span class="play">' + PLAY_ICON + '</span><span></span>'; s.lastChild.textContent = w.text;
+  }
+  let art = c;                                          // élément qui reçoit l'image
+  if (w.private) {
+    art = document.createElement('div'); art.className = 'bg'; c.prepend(art);
+    c.insertAdjacentHTML('beforeend', '<div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private world</div>');
+  }
+  if (w.code) c.addEventListener('click', function (e) {  // code demandé avant le loader
+    e.preventDefault(); locked = w; input.value = ''; err.textContent = ''; gate.showModal(); input.focus();
+  });
+  const tile = document.createElement('div'); tile.className = 'tile'; tile.appendChild(c);
+  if (w.share) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'share'; b.innerHTML = SHARE_ICON;
+    b.setAttribute('aria-label', 'Share ' + w.name);
+    b.addEventListener('click', function () { share(w.name + ' · Abnormal Es', new URL(w.url, location.href).href); });
+    tile.appendChild(b);
+  }
+  list.appendChild(tile);
   (function try_(exts) {                                // cherche l'image de la couverture
     if (!exts.length) return;
-    const im = new Image(); im.onload = function () { c.style.backgroundImage = 'url("' + im.src + '")'; };
+    const im = new Image(); im.onload = function () { art.style.backgroundImage = 'url("' + im.src + '")'; };
     im.onerror = function () { try_(exts.slice(1)); }; im.src = w.image + '.' + exts[0];
   })(['jpg', 'png', 'webp']);
 });

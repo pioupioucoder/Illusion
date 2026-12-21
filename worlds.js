@@ -12,7 +12,7 @@ window.WORLDS = [
     image: 'world-neige/images/snowbound_house.png',
     url: 'world_base.html?launch=1&world=neige.js' },
 
-  { id: 'looser-girl', name: 'Looser Girl',
+  { id: 'looser-girl', name: 'Abnormal Es',
     image: 'world-looser-girl/images/looser-girl.jpg',   // à créer (si absente : fond sombre)
     url: 'world-looser-girl/index.html' }   // page à part : elle liste les 4 mondes de Looser Girl (Finally mine, puis 3 bientôt)
 ];
