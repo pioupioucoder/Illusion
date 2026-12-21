@@ -10,6 +10,7 @@
 // Effets dans les textes : {wave:...} {shake:...} {gold:...} {pink:...} {blue:...}   et | = petite pause.
 // ==========================================================================
 import * as THREE from 'three';
+import { createStory } from './cat-story.js';
 import { createDreamcore } from '../places/dreamcore.js';
 
 const CAT_SCALE = 1.15, KEY = 'dreamcore.cat', LOOK_UP = 0.6;
@@ -253,8 +254,44 @@ function makeNav(boxes) {
 }
 
 // ─── LE CHAT ────────────────────────────────────────────────────────────
+// UNE seule marche pour tous les mondes : il suit tes pas (escaliers, fenêtre, sauts), sans jamais se téléporter
+export function makeWalker() {
+  let trail = [], pos = null, prev = null, going = false, clock = 0, f = 0, hx = 0, hz = -1;
+  return function (p, floor, dt, goal) {
+    if (!pos) pos = { x: p.x + 0.9, y: floor, z: p.z - 1.2 };
+    if (prev) { const mx = p.x - prev.x, mz = p.z - prev.z, m = Math.hypot(mx, mz); if (m > 0.005 && m < 1) { hx = mx / m; hz = mz / m; } }
+    if (prev && Math.hypot(p.x - prev.x, p.z - prev.z) > 1.5) {          // le monde se recale : le chat se recale avec toi
+      const dx = p.x - prev.x, dy = floor - prev.y, dz = p.z - prev.z;
+      trail.concat(pos).forEach(q => { q.x += dx; q.y += dy; q.z += dz; });
+    }
+    prev = { x: p.x, y: floor, z: p.z };
+    const last = trail[trail.length - 1] || pos;
+    if (Math.hypot(p.x - last.x, floor - last.y, p.z - last.z) > 0.2) trail.push({ x: p.x, y: floor, z: p.z });
+    const gap = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (gap > 2.1) going = true; else if (gap < 1.3) going = false;          // marge : il ne hoquette plus
+    let left = going ? dt * Math.min(5, 1.6 + trail.length * 0.15) : 0, moved = 0, yaw = null;
+    while (left > 0 && trail.length) {
+      const q = trail[0], dx = q.x - pos.x, dy = q.y - pos.y, dz = q.z - pos.z, d = Math.hypot(dx, dy, dz);
+      if (dx || dz) yaw = Math.atan2(dx, dz);
+      if (d <= left) { pos.x = q.x; pos.y = q.y; pos.z = q.z; trail.shift(); left -= d; moved += d; }
+      else { pos.x += dx / d * left; pos.y += dy / d * left; pos.z += dz / d * left; moved += left; left = 0; }
+    }
+    if (goal) {                                   // il a quelque chose à faire : il part devant, sans te semer
+      pos.x -= 0; const gx = goal.x - pos.x, gz = goal.z - pos.z, gd = Math.hypot(gx, gz);
+      if (gap < 7 && gd > 0.15) { const s = Math.min(gd, 2 * dt); pos.x += gx / gd * s; pos.z += gz / gd * s; pos.y += (floor - pos.y) * Math.min(1, dt * 3); moved = s; yaw = Math.atan2(gx, gz); }
+      else { moved = 0; yaw = null; }
+      if (gap < 9) trail.length = 0;
+    }
+    clock = (clock + dt) % 40;
+    f += ((clock > 34 ? 1 : 0) - f) * Math.min(1, dt * 2);
+    return { x: pos.x, y: pos.y + f * (0.35 + Math.sin(clock * 3) * 0.08), z: pos.z, moved: moved,
+      yaw: moved < 0.002 || yaw === null ? Math.atan2(p.x - pos.x, p.z - pos.z) : yaw };
+  };
+}
+
 export function createGuardianCat(ctx) {
-  const scene = ctx.scene, camera = ctx.camera, renderer = ctx.renderer, outside = ctx.outside || NO_OUTSIDE, floor6 = ctx.floor6 || null;
+  let scene = ctx.scene, camera = ctx.camera;
+  const renderer = ctx.renderer, outside = ctx.outside || NO_OUTSIDE, floor6 = ctx.floor6 || null;
   const DREAM_ONLY = !ctx.outside;                 // vrai dans le monde Dreamcore : pas de maison autour de lui
   const canvasEl = renderer && renderer.domElement;
   const nav = makeNav(ctx.boxes || []);
@@ -408,7 +445,7 @@ export function createGuardianCat(ctx) {
           choicesEl.appendChild(b);
         });
         choicesEl.style.display = 'flex';
-        function key(e) { const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); e.stopImmediatePropagation(); done(n - 1); } }
+        function key(e) { if (/^(Arrow|Key[WASDZQ]|Space)/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; } const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); e.stopImmediatePropagation(); done(n - 1); } }
         window.addEventListener('keydown', key, true);
         function done(i) {
           window.removeEventListener('keydown', key, true);
@@ -506,7 +543,7 @@ export function createGuardianCat(ctx) {
     if (!TOPICS[id] || react(id) || tNow - (lastTouchAt[id] || -99) < 6) return;     // pas de rafale si on clique sans arrêt
     lastTouchAt[id] = tNow; enqueue(() => say(topicLine(id)), true);
   }
-  async function catMenu() { meow(0.3); await say(mode === 'dream' ? dream.line('pet') : chatter('pet')); }
+  async function catMenu() { meow(0.3); if (mode !== 'dream') await say(chatter('pet')); }
   // ─── detection : clic (toucher) et approche ───
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmpV = new THREE.Vector3();
   let downX = 0, downY = 0;
@@ -616,12 +653,21 @@ export function createGuardianCat(ctx) {
     } catch (e) { return true; }
   }
   function placeBubble(dt) {
-    if (!bubbleVisible) return;
+    const asking = choicesEl.style.display === 'flex';
+    if (!bubbleVisible && !asking) return;
     model.head.getWorldPosition(headW);
     const v = headW.clone().project(camera);
     let show = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && camera.position.distanceTo(headW) < 9;
     if (show && (seeT -= dt) <= 0) { seeT = 0.2; seen = canSee(v); }
     show = show && seen;
+    if (asking) {                       // réponses + question collées à sa tête (gardées à l'écran pour ne pas te bloquer)
+      const a = headW.clone(); a.y += 0.29 * CAT_SCALE; a.project(camera);
+      const W = window.innerWidth, H = window.innerHeight, cw = choicesEl.offsetWidth, chh = choicesEl.offsetHeight, qh = bubble.offsetHeight;
+      const cx = a.z < 1 ? (a.x * 0.5 + 0.5) * W : W / 2, top = clamp((a.z < 1 ? (-a.y * 0.5 + 0.5) * H : H / 2) - chh - 6, qh + 12, Math.max(qh + 12, H - chh - 6));
+      Object.assign(choicesEl.style, { transform: 'none', bottom: 'auto', top: top + 'px', left: clamp(cx - cw / 2, 6, W - cw - 6) + 'px' });
+      bubble.style.display = 'block'; bubble.style.top = (top - qh - 6) + 'px'; bubble.style.left = clamp(cx - bubble.offsetWidth / 2, 6, W - bubble.offsetWidth - 6) + 'px';
+      return;
+    }
     bubble.style.display = show ? 'block' : 'none';
     if (!show) return;
     topW.copy(headW); topW.y += 0.29 * CAT_SCALE; const t = topW.project(camera);
@@ -633,7 +679,7 @@ export function createGuardianCat(ctx) {
   // ─── animation ───
   function animate(dt) {
     const m = model;
-    A.tailT += dt;
+    A.tailT += dt; cat.rotation.x = 0; cat.rotation.z = 0;
     // marche le long du chemin
     let moving = false;
     if (A.path && A.pi < A.path.length) {
@@ -665,7 +711,7 @@ export function createGuardianCat(ctx) {
     m.tail.rotation.y = Math.sin(tNow * (k ? 7 : 2)) * 0.35;
     const dx = camera.position.x - A.x, dz = camera.position.z - A.z, dist = Math.hypot(dx, dz);
     const hy = dist > 9 ? 0 : clamp(angDiff(Math.atan2(dx, dz), A.yaw), -1, 1);
-    const hp = clamp(-Math.atan2(camera.position.y - 0.55, dist) * 0.55, -0.45, 0.25);
+    const hp = clamp(-Math.atan2(camera.position.y - (A.h || 0) - 0.55, Math.max(0.4, dist)), -1, 0.3);
     A.headYaw += (hy - A.headYaw) * Math.min(1, dt * 4); A.headPitch += (hp - A.headPitch) * Math.min(1, dt * 4);
     m.head.rotation.order = 'YXZ';                                              // tourne puis baisse la tête : elle reste droite
     m.head.rotation.set(A.headPitch + (talk ? Math.sin(tNow * 12) * 0.05 : 0), A.headYaw, 0);
@@ -750,6 +796,95 @@ export function createGuardianCat(ctx) {
     });
     pump();
   }
+  // ─── LES DISCUSSIONS DU RÊVE : il parle au-dessus de sa tête, tu réponds, il rebondit ───
+  function askName() {
+    return new Promise(res => {
+      try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+      choicesEl.innerHTML = ''; choicesEl.style.display = 'flex';
+      const i = document.createElement('input'), b = document.createElement('button');
+      i.maxLength = 20; i.style.cssText = 'font:20px VT323,monospace;padding:8px'; b.textContent = 'That is me';
+      ['keydown', 'keyup'].forEach(n => i.addEventListener(n, e => e.stopPropagation()));
+      b.onclick = () => { choicesEl.style.display = 'none'; choicesEl.innerHTML = ''; res(i.value.trim() || 'Dreamer'); };
+      choicesEl.append(i, b);
+    });
+  }
+  const story = createStory({ say: say, ask: ask, mood: setMood, M: M, save: save, fresh: fresh, askName: askName, meow: meow });
+  const T = story.T, talks = story.chapters;
+  // le toucher dans les rêves : clic ou tap sur lui (centre de l'écran si la souris est capturée), ou touche E
+  const petRay = new THREE.Raycaster(), petAt = new THREE.Vector2();
+  function petCat() { if (mode === 'dream' && !busy && !running) enqueue(() => story.touch()); }
+  window.addEventListener('pointerdown', e => {
+    if (mode !== 'dream') return;
+    const lock = !!document.pointerLockElement;
+    petAt.set(lock ? 0 : e.clientX / window.innerWidth * 2 - 1, lock ? 0 : 1 - e.clientY / window.innerHeight * 2);
+    petRay.setFromCamera(petAt, camera);
+    if (petRay.intersectObject(cat, true).length) petCat();
+  }, true);
+  window.addEventListener('keydown', e => { if (e.code === 'KeyE' && Math.hypot(camera.position.x - A.x, camera.position.z - A.z) < 3) petCat(); });
+  // son unique : une mélodie tirée de ton prénom et de tes choix
+  function mySong() {
+    const a = audio(); if (!a) return;
+    const seed = (M.name || 'you') + T.close + T.hide + T.control, scale = [0, 2, 4, 7, 9, 12];
+    [...seed].slice(0, 9).forEach((ch, i) => {
+      const t = a.currentTime + i * 0.4, o = a.createOscillator(), v = a.createGain();
+      o.frequency.value = 392 * Math.pow(2, scale[ch.charCodeAt(0) % 6] / 12);
+      v.gain.setValueAtTime(0.09, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+      o.connect(v); v.connect(a.destination); o.start(t); o.stop(t + 0.8);
+    });
+  }
+  let roomT = 0, roomDone = false, ended = false;
+  window.__catRoom = function (dt) {
+    if (roomDone || busy || running || (roomT += dt) < 4) return;
+    roomDone = true;
+    enqueue(async () => {
+      await say('Hear that?| Every note from that omnichord is wrong.');
+      mySong();
+      await say('Except {gold:this one}.| It is yours.| It is the last thing I needed.', { hold: 3000 });
+      await story.naming();
+    });
+  };
+  window.__catEnd = function () {
+    if (ended) return; ended = true;
+    const k = ['close', 'hide', 'control'].sort((x, y) => T[y] - T[x])[0];
+    const E = {
+      close: ['The open window', 'You answered like someone who still wants to be reached.', 'I think you are braver than you say. Call someone. Then tell me.'],
+      hide: ['The quiet room', 'You chose the soft places, where nobody could ask for you.', 'I think you are tired of being seen halfway. I would have kept you, and that would have been wrong.'],
+      control: ['The locked smile', 'You pushed back so nothing could push you.', 'I think you test people to see who stays. I stayed. It still hurt.']
+    }[k];
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#000;color:#fff;font:24px VT323,monospace;text-align:center';
+    const add = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; e.style.cssText = 'max-width:520px;' + (css || ''); el.appendChild(e); return e; };
+    add('div', 'ENDING: ' + E[0], 'font-size:46px;color:#ffe14d');
+    add('div', (M.name || 'Dreamer') + ', ' + E[1].charAt(0).toLowerCase() + E[1].slice(1));
+    add('div', 'Stayed close ' + T.close + ', hid ' + T.hide + ', pushed back ' + T.control);
+    add('div', 'What the cat thinks: “' + E[2] + '”', 'color:#7cc8ff'); add('div', story.epilogue(), 'opacity:.8');
+    const btn = (label, fn) => { add('button', label, 'font:22px VT323,monospace;background:#000;color:#fff;border:3px solid #fff;padding:8px 20px;cursor:pointer').onclick = fn; };
+    btn('Dream again', () => { if (window.IllusionDream) window.IllusionDream.resetSave(); location.reload(); });
+    btn('Go home', () => { if (window.IllusionDream) window.IllusionDream.resetSave(); location.href = '../index.html'; });
+    ['keydown', 'pointerdown', 'mousedown', 'click'].forEach(n => el.addEventListener(n, e => e.stopPropagation()));
+    document.body.appendChild(el);
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+  };
+  let talkI = 0, talkT = 4, idleT = 0, idleAt = 18, where = '';
+  function dreamTalk(dt) {
+    if (mode !== 'dream' || busy || running) return;
+    const at = camera.position.x.toFixed(1) + camera.position.z.toFixed(1);
+    idleT = at === where ? idleT + dt : idleT + dt * 0.35; where = at;       // il parle plus vite quand tu ne fais rien
+    if (idleT > idleAt) { idleT = 0; idleAt = rnd(10, 24); enqueue(() => story.idle()); return; }
+    if (talkI >= talks.length || Math.hypot(camera.position.x - A.x, camera.position.z - A.z) > 6) return;
+    if ((talkT += dt) > (talkI ? 35 : 6)) { talkT = 0; enqueue(talks[talkI++]); }
+  }
+  // les mondes qui ont leur propre scène (tunnel, métro, chambre vide) : le chat y entre, avec sa voix
+  let hallAt = 0, hallScene = null, hallWalk = null, eye = 1.7;
+  window.__catHall = function (sc, cm) {
+    const now = performance.now(), dt = Math.min(0.05, (now - hallAt) / 1000 || 0.016); hallAt = now; tNow += dt;
+    scene = sc; camera = cm;
+    if (sc !== hallScene) { hallScene = sc; sc.add(cat); hallWalk = makeWalker(); eye = cm.position.y; }
+    mode = 'dream'; S.met = true;
+    const w = hallWalk(cm.position, cm.position.y - eye, dt, window.__catGoal);
+    A.x = w.x; A.z = w.z; A.yaw = A.faceTarget = w.yaw; A.path = null; A.fake = w.moved > 0.002 ? Math.min(3, w.moved / dt) : 0;
+    cat.visible = true; A.h = w.y; dreamTalk(dt); animate(dt); cat.position.y += w.y; cat.updateMatrixWorld(true); placeBubble(dt);
+  };
   // interface donnée à dreamcore.js
   const api = {
     pounce: pounce,
@@ -768,7 +903,7 @@ export function createGuardianCat(ctx) {
     dreamMode: on => { if (on) { if (mode === 'follow' || mode === 'rest') mode = 'dream'; } else if (mode === 'dream') mode = 'follow'; },
     place: (x, y, z, yaw, walk) => {                                                   // le rêve place le chat (position, hauteur, direction, vitesse de marche)
       if (mode === 'follow' || mode === 'rest') mode = 'dream';
-      stopWalk(); A.x = x; A.z = z; A.yaw = yaw; A.faceTarget = yaw; A.fake = walk || 0; A.want = walk ? 'walk' : 'stand';
+      stopWalk(); A.h = y; A.x = x; A.z = z; A.yaw = yaw; A.faceTarget = yaw; A.fake = walk || 0; A.want = walk ? 'walk' : 'stand';
       cat.position.set(x, y, z); cat.rotation.y = yaw;
     }
   };
@@ -801,12 +936,12 @@ export function createGuardianCat(ctx) {
     if (mad) {
       m.tail.rotation.y = Math.sin(tNow * 16) * 0.9;                                   // la queue fouette
       m.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (1.9 + Math.sin(tNow * 14) * 0.15); });   // pattes levées
-      cat.position.x += Math.sin(tNow * 55) * 0.008;                                    // elle tremble de rage
+      if (mode !== 'dream') cat.position.x += Math.sin(tNow * 55) * 0.008;                                    // elle tremble de rage
       m.head.rotation.x += 0.18;
     } else if (sad) {
-      m.head.rotation.x += 0.3; cat.position.x += Math.sin(tNow * 30) * 0.003;          // tête basse, petits sanglots
+      m.head.rotation.x += 0.3; if (mode !== 'dream') cat.position.x += Math.sin(tNow * 30) * 0.003;          // tête basse, petits sanglots
       m.body.position.y += Math.max(0, Math.sin(tNow * 7)) * 0.012;
-    } else if (A.mood === 'sweet') m.head.rotation.z = 0.28;                            // tête penchée, trop douce
+    } else if (A.mood === 'sweet') m.head.rotation.z = mode === 'dream' ? 0 : 0.28;                            // tête penchée, trop douce
   }
   function thump(vol) {
     const a = audio(); if (!a) return;
@@ -967,14 +1102,14 @@ export function createGuardianCat(ctx) {
     const calm = mode !== 'dream';                                    // dans le rêve, c'est le guide de dreamcore.js qui parle
     if (calm && near && still > 45 && quiet > 60) { still = 0; enqueue(() => say(line('idle')), true); }
     else if (calm && near && quiet > 180) enqueue(() => say(chatter('muse')), true);
-    if (S.met && !introRunning && !greeted) { greeted = true; if (M.visits > 1) api.say(greet()); }
+    if (!DREAM_ONLY && S.met && !introRunning && !greeted) { greeted = true; if (M.visits > 1) api.say(greet()); }
     try { wet = floor6.bathroom.isSitting() ? wet + dt : 0; } catch (e) {}
     if (wet > 20) { wet = 0; api.say(line('shower')); }
     const now = !!IL().hateDoorOpen;
     if (now && !open) api.say(line('hate'));          // plus de chute quand la porte secrète s'ouvre
     open = now;
     watchSecret(dt);
-    dream.update(); stepFall(dt);
+    dream.update(); dreamTalk(dt); stepFall(dt);
     if (floorPos && !down && !rising && Date.now() - floorPos.t > 2500 && Math.hypot(camera.position.x - floorPos.x, camera.position.z - floorPos.z) < 0.9) {
       const it = inv(); if (it) { it.add('hammer', 1); api.takeFloorHammer(); M.stolen = false; save(); }
     }
@@ -986,6 +1121,8 @@ export function createGuardianCat(ctx) {
   return {
     mesh: cat, dream: dream, onBell: onBell, onKnock: onKnock, isMet: () => S.met,
     update: function (dt) {
+      if (performance.now() - hallAt < 300) return;          // il est dans un autre monde
+      if (hallScene) { hallScene = null; scene = ctx.scene; camera = ctx.camera; scene.add(cat); cat.rotation.x = cat.rotation.z = 0; mode = 'follow'; }
       dt = Math.min(dt || 0.016, 0.1); tNow += dt;
       if (!initDone) { initDone = true; outside.setLocked(!S.met); if (S.met && mode === 'rest') mode = 'follow'; }
       if (!S.met && !introRunning && camera.position.z > -12.4) legacyEnter();

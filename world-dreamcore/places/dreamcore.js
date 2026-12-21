@@ -1,3 +1,4 @@
+import { makeWalker } from '../engine/guardian-cat.js';
 // world-dreamcore/places/dreamcore.js : trappe -> courte chute -> la pièce aux yeux et aux nuages -> fenêtre de ciel -> la colline -> porte noire -> parc -> galerie -> couloir vert -> métro envahi de feuilles -> chambre du rêve (dreambedroom.js, un dreamcore de plus : plus de « Wake up »).
 // Le chat gardien tombe avec le joueur, puis le GUIDE dans chaque lieu (phrases variées dans GUIDE, plus de script fixe).
 // Aucun écran noir, aucun retour au lit.
@@ -702,8 +703,8 @@ function createArcade() {
   // ── l'enseigne : 出口 (sortie en japonais), EXIT dessous, à la place de celle du magasin ──
   { const c = mkCv(512, 320), x = c.getContext('2d'); x.fillStyle = '#0d1208'; x.fillRect(0, 0, 512, 320); x.strokeStyle = '#d8f07a'; x.lineWidth = 10; x.strokeRect(12, 12, 488, 296);
     x.fillStyle = '#f0ffb8'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = 'bold 150px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif'; x.fillText('出口', 256, 112);
-    x.font = 'bold 82px Arial,Helvetica,sans-serif'; x.fillText('EXIT  →', 256, 244);
+    x.font = 'bold 150px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif'; 
+    x.font = 'bold 82px Arial,Helvetica,sans-serif'; 
     const dir = new THREE.Vector3((474 - 360) / A_F, 0, 0), yc = (480 - 366) / A_F;          // rayon vers l'ancienne enseigne (pixel de la photo)
     dir.y = yc * pco - ps; dir.z = -yc * ps - pco;
     const a = A_HALL[8], b = A_HALL[9], n = inN(a, b), eye = new THREE.Vector3(0, A_CAM, 0);
@@ -1221,7 +1222,7 @@ function createPark({ park, eye, lift, setView, getYaw, getPitch, onBed }) {
           if (r.exit === 1) turn(LOOP.D, LOOP.B, -LOOP.a);                   // on continue dans la galerie suivante
           else if (r.exit === 2) turn(LOOP.B, LOOP.D, LOOP.a);               // ou dans la précédente
           if (r.exit === 1 || r.exit === 2) { asked = false; ouv = 0; swing(); }
-          if (r.exit === 3) { turn(SIDE.O, [0, 0], -SIDE.a); showZone('hall'); } }   // la porte ouverte : le couloir vert, sans coupure
+          if (r.exit === 3) { turn(SIDE.O, [0, 0], -SIDE.a); if (setView) setView(getYaw() + Math.PI, getPitch()); showZone('hall'); } }   // la porte ouverte : le couloir vert, sans coupure
         else if (zone === 'hall') { metro.step(dt, 0, 0);   // le métro, derrière la vitre, vit déjà : papillons, poussière dorée
           const r = hall.step(dt, x, z, Math.cos(getYaw()) < -0.3); x = r.x; z = r.z;
           if (r.exit) zone = 'metro'; }                                                                // la porte vitrée : le vrai métro, sans coupure
@@ -1798,6 +1799,7 @@ export function createDreamcore(o) {
   }
   const WINSPOT = { x: WIN.x + 1.3, z: -hd + 1.1 };                          // où il t'attend, près de la fenêtre
   const FRAME_PTS = [onWall(178, 72, 0.01), onWall(566, 122, 0.01)];
+  const walk = makeWalker(); let hop = 0;
   function guideCat(dt) {
     if (!cat || !o.place) return;
     const p = camera.position;
@@ -1833,13 +1835,26 @@ export function createDreamcore(o) {
       wx = park.position.x + catV.x; wz = park.position.z + catV.z;
     }
     catYaw = turnTo(catYaw, face, dt * 8);
+    let goal = null;                                  // ce qu'il part faire devant toi
+    if (state === 'room') goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
+    else if (state === 'hill') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z }; }
+    const w = walk(p, p.y - EYE, dt, goal);              // la même marche partout
+    wx = w.x; wy = w.y; wz = w.z; moved = w.moved; catYaw = turnTo(catYaw, w.yaw, dt * 8);
+    // la fenêtre de la première pièce : il saute sur le rebord
+    if (state === 'room' && Math.hypot(p.x - ROOM.x - WINSPOT.x, p.z - ROOM.z - WINSPOT.z) < 2.2) {
+      hop = Math.min(1, hop + dt * 1.4);
+      wx += (ROOM.x + WIN.x - wx) * hop; wz += (ROOM.z - hd + 0.15 - wz) * hop;
+      wy = ((WIN.y || 1.2) - 0.4) * hop + Math.sin(Math.PI * hop) * 0.6;
+      catYaw = Math.atan2(p.x - wx, p.z - wz);
+    } else hop = 0;
     o.place(wx, wy, wz, catYaw, moved > 0.002 ? Math.min(3.2, moved / Math.max(dt, 1e-3)) : 0);
+    cat.rotation.x = 0; cat.rotation.z = 0;
     cat.updateMatrixWorld(true);
   }
 
   // ─── ce que dit le guide : selon l'endroit, ce que tu regardes, ce que tu fais ───
   const G = { t: 0, cool: 6, lastTell: 0, zone: '', zoneT: 0, prev: null, walked: 0, still: 0, said: {}, inside: {}, intro: {}, doorSeen: false, longN: 0, nextWalk: 25, edgeT: 0 };
-  const guideLine = key => { const arr = GUIDE[key]; if (!arr || !arr.length) return ''; return o.fresh ? o.fresh('dream:' + key, arr) : arr[Math.floor(Math.random() * arr.length)]; };
+  const guideLine = key => { const arr = null; if (!arr || !arr.length) return ''; return o.fresh ? o.fresh('dream:' + key, arr) : arr[Math.floor(Math.random() * arr.length)]; };
   function tell(key, gap, per) {
     if (!o.say || G.cool > 0) return false;
     if (per && G.t - (G.said[key] === undefined ? -1e9 : G.said[key]) < per) return false;
@@ -2462,12 +2477,12 @@ function hallFrame(dt) {
   cam.position.z = P.z;
   seq = null; setCover(hallApi.isRoom ? (r.white || 0) : 0);   // aucun fondu (sauf la chambre vide : blanc à l'arrivée et à la fin)
   if (r.exit && !waking) {                     // on passe tout de suite au monde suivant
-    if (hallApi.isRoom) { /* chambre vide : pas de fin, on reste */ }
+    if (hallApi.isRoom) { if (window.__catEnd) window.__catEnd(); }
     else { enterRoom(false); return; }   // le tunnel mène à la chambre vide
     return;
   }
   cam.rotation.z = Math.sin(ht * 0.45) * 0.012; cam.position.y += Math.sin(ht * 0.6) * 0.02;
-  renderer.setRenderTarget(null); renderer.clippingPlanes = []; renderer.setClearColor(hallApi.fog); renderer.clear(); renderer.render(hallApi.scene, cam);
+  renderer.setRenderTarget(null); renderer.clippingPlanes = []; renderer.setClearColor(hallApi.fog); renderer.clear(); if (window.__catHall) window.__catHall(hallApi.scene, cam); window.__catGoal = hallApi.isRoom ? { x: 0.6, z: -11.4 } : null; if (hallApi.isRoom && window.__catRoom) window.__catRoom(dt); renderer.render(hallApi.scene, cam);
 }
 function finishWhite(fromRoom) {                     // la porte traversée : on rentre, sous un voile blanc qui se dissipe
   stopRoomAudio();
