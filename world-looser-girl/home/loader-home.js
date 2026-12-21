@@ -1,7 +1,7 @@
 // world-looser-girl/home/loader-home.js : écran de chargement de HOME, nom affiché « Memory » (?world=home.js).
 // Ambiance vieille pellicule / photo qui se développe : grain, rayures, vignette, lumière de projecteur qui vacille, titre flou qui devient net.
 // NE PRÉCHARGE RIEN et ne charge QUE ce fichier : images, livre, Es, vidéos de la télé... arrivent à la demande, pendant le jeu.
-// L'écran part dès que la maison tourne (rendu fluide), ou quand le monde appelle BTLoad.finish(), ou de force après MAX_MS.
+// L'écran part quand le monde appelle BTLoad.finish(), ou de force après MAX_MS.
 // Contrat : window.BTLoad.active() = vrai tant que l'écran est affiché ; finish() le ferme ; whenReady(fn) = lancer fn à la fin
 // (hold / release / begin / avatarOff / skipAvatars / knownFiles existent pour que le code du jeu ne plante pas, ils ne chargent rien).
 (function () {
@@ -65,7 +65,7 @@
     });
   } catch (e) { /* tant pis */ }
   var MIN_MS = 1600;     // jamais moins : pas de flash
-  var MAX_MS = 15000;    // jamais plus : si ça traîne vraiment, on lâche l'écran et la maison finit de charger derrière
+  var MAX_MS = 30000;    // secours seulement : si ça traîne vraiment, on lâche l'écran et la maison finit de charger derrière
   var holds = {};        // la maison dit « attends » (BTLoad.hold) pendant que Robin / Burned Toast arrivent : l'écran reste jusque-là
   var CELLS = 12;
   var t0 = Date.now(), active = true, closing = false, root, ui = {}, queue = [], smooth = 0, last = performance.now(), raf = 0, grainTimer = 0, scratchTimer = 0, p = 0;
@@ -145,8 +145,7 @@
     var s = Math.floor(el / 1000);
     ui.tc.textContent = '00:' + ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2);
     if (el > 6000 && ui.msg.textContent !== 'still developing…') ui.msg.textContent = 'still developing…';
-    // la maison tourne déjà (rendu fluide) -> on peut lâcher l'écran
-    if (!closing && el >= MIN_MS && window.BTRenderer && window.BTScene && smooth >= 20 && !Object.keys(holds).length) finish();
+    // l'écran part quand la maison appelle BTLoad.finish() (après ses premières images)
     if (!closing && el >= MAX_MS) finish();
   }
 

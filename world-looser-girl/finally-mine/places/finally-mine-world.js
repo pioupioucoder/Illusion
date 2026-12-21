@@ -122,7 +122,7 @@ export function buildWorld(scene, ctx) {
     box.appendChild(row); document.body.appendChild(box);
   }
 
-  let loaderDone = false;
+  let loaderDone = false, readyFrames = 0;
   return {
     get controlsHeight() { return true; },              // la hauteur des yeux vient de l'asile (chute, rêve, secousses)
     get controlsLocked() { return ended; },
@@ -142,7 +142,8 @@ export function buildWorld(scene, ctx) {
       cam.position.set(CP.x, CP.y, CP.z); px = CP.x; pz = CP.z;
       if (P.yaw !== v.yaw || P.pitch !== v.pitch) ctx.setView(P.yaw, P.pitch);
       white.style.opacity = String(Math.max(0, Math.min(1, (r && r.white) || 0)));
-      if (!loaderDone && world.ready) { loaderDone = true; if (window.BTLoad && window.BTLoad.finish) window.BTLoad.finish(); }
+      if (!loaderDone && world.ready && ++readyFrames >= 3) {   // 3 images : la chambre est déjà dessinée derrière le loader
+        loaderDone = true; if (window.BTLoad && window.BTLoad.finish) window.BTLoad.finish(); }
       if (r && r.exit) { finish(); return; }
       saveT += dt; if (saveT > 2) { saveT = 0; saveNow(); }
     }

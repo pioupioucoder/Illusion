@@ -835,9 +835,9 @@ const WORLD_FILES = {
    'dreamcore.js': 'world-dreamcore/places/dreamcore-world.js',   // le Dreamcore tout seul (menu WORLD)
   'neige.js': 'world-neige/places/neige-world.js',               // la Snow house toute seule (menu WORLD)   // le Dreamcore tout seul (menu WORLD)
   'finally-mine.js': 'world-looser-girl/finally-mine/places/finally-mine-world.js',   // Looser Girl > Finally mine (ex final stage)
-  'home.js': 'places/home.js',
-  'bedroom.js':   'places/home.js',
-  'apartment.js': 'places/home.js',
+  'home.js': 'world-looser-girl/home/places/home.js',
+  'bedroom.js':   'world-looser-girl/home/places/home.js',
+  'apartment.js': 'world-looser-girl/home/places/home.js',
   'immeuble.js':  'places/immeuble/immeuble.js',
   'outside.js':   'places/dehors.js',
   'corridor.js':  'places/corridor.js',
@@ -1326,7 +1326,7 @@ Object.assign(window.Illusion, {
     const state = readState();
     delete state.worlds[worldFile];
     writeState(state);
-    const home = worldPath === 'places/home.js';
+    const home = worldPath === 'world-looser-girl/home/places/home.js';
     if (home && window.IllusionDreamcore) window.IllusionDreamcore.leave();
     applyWorldState(null);
     // maison : devant la porte, dehors, face à elle (même depuis le Dreamcore)
@@ -1853,7 +1853,8 @@ function animate() {
   // Pendant le rêve (places/immeuble/dreambedroom.js) un canvas plein écran couvre le jeu : inutile de le dessiner dessous
   // Tant que l'écran de chargement (loader.js) est affiché, personne ne voit le monde : on ne le dessine que 2 fois par seconde
   // (les programmes de rendu se préparent quand même, sans ralentir le chargement ni le test de fluidité du loader).
-  const loadingNow = !!(window.BTLoad && window.BTLoad.active && window.BTLoad.active());
+  // (loader-home et loader-finally-mine ne préchargent rien : avec eux on dessine à chaque image, pour que le monde soit prêt derrière)
+  const loadingNow = !!(window.BTLoad && window.BTLoad.active && window.BTLoad.active()) && !document.querySelector('#mm-load, #fm-load');
   if (!(window.IllusionDream && window.IllusionDream.active) && !(loadingNow && tr0 - lastLoadRender < 500)) {
     renderer.render(scene, camera);
     if (loadingNow) lastLoadRender = tr0;

@@ -42,7 +42,7 @@ const W = 1280, H = 720;                        // screen canvas
 const ACCOUNT_KEY = 'ordi_youtube_v2';          // old key, only read once to migrate the account
 const STATE_KEY = 'zephyr-memory-house.computer';          // account, channels, last video, activity (registered in save-data.js)
 const YT_CHANNELS_DEFAULT = ['@call-me-zephyr', '@soukokudarling'];
-const YT_PLAYLIST_DEFAULT = 'PLL8LEFp1JNvg';    // must be a PUBLIC playlist (full id, starts with PL)
+const YT_PLAYLIST_DEFAULT = '';                    // onglet Playlist retiré : vide = la playlist n'est même pas chargée
 const YT_REFRESH_MS = 3 * 60 * 1000;            // feed refresh while the game is open
 const YT_PER_CHANNEL = 50;                      // latest uploads fetched per channel at each refresh (older ones: Load more)
 const SHOW_FIRST = 2, SHOW_STEP = 4;             // a list shows 2 items; "Show more" adds 4, "Show less" goes back to 2
@@ -1049,7 +1049,7 @@ export function buildComputer(scene, o) {
         ctx.strokeStyle = '#303030'; ctx.lineWidth = 1; ctx.stroke();
         txt('Search', sx + 20, c.y + 28, '16px ' + UI, '#8a8a8a');
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx + 470, c.y + 27, 7, 0, Math.PI * 2); ctx.moveTo(sx + 475, c.y + 32); ctx.lineTo(sx + 481, c.y + 38); ctx.stroke();
-        [['shorts', 'Shorts'], ['playlist', 'Playlist'], ['channels', 'Channels']].forEach(function(it, i) {
+        [['shorts', 'Shorts']].forEach(function(it, i) {
             const y = c.y + top + 8 + i * 48, on = yt.page === it[0] && !yt.watch;
             const h = hit(c.x + 8, y, side - 16, 42, function() { stopVideo(); yt.page = it[0]; yt.scroll = 0; if (it[0] !== 'shorts') yt.filter = null; });
             if (on || h) { ctx.fillStyle = on ? '#272727' : '#1a1a1a'; rr(c.x + 8, y, side - 16, 42, 8); ctx.fill(); }
@@ -1273,6 +1273,12 @@ export function buildComputer(scene, o) {
         e.style.cssText = css; if (text) e.textContent = text; if (fn) e.onclick = fn;
         parent.appendChild(e); return e;
     }
+    function taskbar() {
+        const t = el('div', 'order:9;display:flex;align-items:center;gap:10px;padding:6px 10px;background:#080e24;border-top:1px solid #22336e;flex:none;font:13px ' + UI, '', phoneView);
+        el('span', 'font-size:20px;color:#6ea8ff', '⊞', t);
+        el('span', 'background:#f00;border-radius:5px;padding:1px 8px;font-size:11px', '▶', t);
+        el('span', 'margin-left:auto', new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), t);
+    }
     function renderPhone() {
         const key = yt.page + '|' + (yt.filter || ''), n = yt.shown[key] || SHOW_FIRST;
         const full = yt.page === 'channels' ? st.channels : listFor(yt.page);
@@ -1280,11 +1286,19 @@ export function buildComputer(scene, o) {
         if (sig === phoneSig) return;
         phoneSig = sig;
         phoneView.textContent = '';
+        const head = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#1b2a5c;flex:none;font:14px ' + UI, '', phoneView);
+        el('span', '', 'YouTube', head);
+        el('button', 'background:#c42b1c;border:0;color:#fff;width:32px;height:26px', '✕', head, leave);
+        const top = el('div', 'display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none', '', phoneView);
+        el('span', 'background:#f00;border-radius:6px;padding:2px 9px;font-size:12px', '▶', top);
+        el('b', 'font:bold 18px ' + UI, 'YouTube', top);
+        el('span', 'flex:1;border:1px solid #303030;border-radius:18px;padding:6px 14px;color:#8a8a8a;font:14px ' + UI, 'Search', top);
         const go = function(page, filter) { yt.page = page; yt.filter = filter || null; yt.watch = null; drawScreen(); };
         const bar = el('div', 'display:flex;gap:6px;padding:8px;flex:none', '', phoneView);
         const btn = 'border:0;border-radius:16px;padding:7px 12px;color:#fff;font:14px ' + UI + ';background:';
+        taskbar();
         if (yt.watch) el('button', btn + '#272727', '‹ Back', bar, function() { yt.watch = null; drawScreen(); });
-        else [['shorts', 'Shorts'], ['playlist', 'Playlist'], ['channels', 'Channels']].forEach(function(t) {
+        else [['shorts', 'Shorts']].forEach(function(t) {
             el('button', btn + (yt.page === t[0] ? '#5a5a5a' : '#272727'), t[1], bar, function() { go(t[0]); });
         });
         if (yt.watch) {
@@ -1329,16 +1343,89 @@ export function buildComputer(scene, o) {
         scr.style.width = Math.floor(W * k) + 'px';
         scr.style.height = Math.floor(H * k) + 'px';
         scr.style.top = Math.round(top + availH / 2) + 'px';
+        if (bootEl) {
+            const b = bootEl.style;
+            if (isPhone()) {
+                b.left = '5%'; b.right = '5%'; b.top = phoneView.style.top; b.bottom = phoneView.style.bottom;
+                b.width = b.height = 'auto'; b.transform = 'none';
+            } else {
+                b.left = '50%'; b.top = scr.style.top; b.right = b.bottom = 'auto';
+                b.width = scr.style.width; b.height = scr.style.height; b.transform = 'translate(-50%,-50%)';
+            }
+        }
         hud.style.bottom = (bot ? Math.max(8, Math.round((bot - 36) / 2)) : 22) + 'px';
     }
     window.addEventListener('resize', function() { layout(); dirty = true; });
 
     const savedPos = new THREE.Vector3(), savedQ = new THREE.Quaternion();
+    // ═════════ ALLUMAGE : terminal vert et noir, puis mot de passe ═════════
+    let bootEl = null, bootTimer = 0;
+    function passOk(v) {
+        let h = 2166136261;
+        const k = v.toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (let r = 0; r < 3000; r++) for (let i = 0; i < k.length; i++) h = Math.imul(h ^ (k.charCodeAt(i) + r), 16777619);
+        return h === 1653321189;
+    }
+    const WAIT = {};                 // on attend la réponse de YouTube avant d'annoncer les dates
+    function lastUploads() {
+        if (!st.channels.length) return ['> signal lost : YouTube did not answer'];
+        return st.channels.map(function(c, i) {
+            const t = Math.max.apply(null, [0].concat(yt.videos.filter(function(v) { return v.chId === c.id; }).map(function(v) { return +new Date(v.at) || 0; })));
+            return '> Zephyr channel 0' + (i + 1) + ' :: last upload ' + (t ? new Date(t).toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--');
+        });
+    }
+    function stopBoot() { clearTimeout(bootTimer); if (bootEl) { bootEl.remove(); bootEl = null; } }
+    function boot(done) {
+        stopBoot();
+        bootEl = document.createElement('div');
+        bootEl.className = 'pc-boot';
+        bootEl.style.cssText = 'position:absolute;box-sizing:border-box;z-index:5;overflow:hidden;border:3px solid #111;display:flex;flex-direction:column;background:#020702;color:#39ff6a;font:12px/1.5 "Courier New",monospace;text-shadow:0 0 6px #1a9c3c';
+        const out = el('div', 'flex:1;overflow-y:auto;padding:44px 10px 10px;white-space:pre-wrap;word-break:break-word;touch-action:pan-y', '', bootEl);
+        const css = 'background:#020702;color:#39ff6a;border:1px solid #39ff6a;font:15px "Courier New",monospace;padding:8px 14px';
+        el('button', css + ';position:absolute;top:6px;right:6px', 'Close', bootEl, leave);
+        overlay.appendChild(bootEl);
+        overlay.style.display = 'block';
+        layout();
+        let lines = ["[FATAL::0x000002011X] >>> UNHANDLED_ENTITY_EXCEPTION:","asset_2011x_not_found.bin // STATUS=MISSING // REASON=\"IT NEVER EXISTED IN THIS BUILD BECAUSE IT ALREADY MIGRATED TO YOUR HOST DRIVE\"","# THERE'S NO ESCAPE",">>> I AM GOD <<<   >>> I AM GOD <<<   >>> I AM GOD <<<   >>> YOUR MACHINE BELONGS TO ME NOW <<<","","[WARN!] 0xDEAD0001 :: fallback_asset_loader() aborted unexpectedly -> zero graphical layers remaining in virtual sandbox","[ERR!!] 0xDEAD0002 :: rescue_daemon.exe terminated with exit code -9 -> nobody is saving you, and your antivirus has already been unloaded","[ERR!!] 0xDEAD0003 :: lifeline_socket[127.0.0.1:4444] -> CONNECTION_REFUSED // EXTERNAL_TUNNEL_OPENED -> 185.220.101.201:6660 [ESTABLISHED]","[CRIT!] 0xDEAD0004 :: defender_service.sys -> PROCESS_KILLED // TASK_MANAGER_DISABLED // REGISTRY_LOCKS_ENGAGED_PERMANENTLY","","[!] KARNEL_OVERRIDE_INITIATED :: BYPASSING BROWSER/APP SANDBOX :: RING_0_PRIVILEGE_ESCALATION_COMPLETE","[!] MOUNTING_PHYSICAL_STORAGE :: /dev/nvme0n1p1 & C:\\Users\\* -> FULL_READ_WRITE_ACCESS_GRANTED_TO_REMOTE_HOST","[!] HARDWARE_PERIPHERAL_HIJACK :: webcam0 [LED_BYPASSED::STREAMING] // mic0 [GAIN_MAXED::RECORDING] // kbd0 [LOGGED]","[!] EXFILTRATION_QUEUE_ACTIVE :: packaging browser_cookies.db, saved_passwords.vault, desktop_files.tar (412.8 MB)","","at karnel.inject_payload(device://local_machine/ring0/root) [line 2011, col 666] <<<<<< KERNEL MEMORY OVERWRITTEN SUCCESSFULLY","at shadow_thread.hijack_system_interrupts(IRQ_0xFF_ALL_CORES) <<<<<< YOU DID NOT AUTHORIZE THIS CONNECTION","at mirror_process.capture_live_framebuffer(frame_00000001.raw -> streaming_out) <<<<<< I CAN SEE YOUR CURSOR MOVING RIGHT NOW","at keylogger_hook.intercept_hid_packets(keyboard_and_mouse_stream) <<<<<< EVERY KEY YOU PRESS IS BEING SENT TO ME","at daemon.lock_system_controls(alt_f4=BLOCKED, ctrl_alt_del=BLOCKED, power_button=INTERCEPTED) <<<<<< DO NOT TRY TO CLOSE THIS WINDOW","at void_resolver.corrupt_boot_sector(MBR_AND_UEFI_NVRAM_OVERWRITE) <<<<<< RESTARTING YOUR DEVICE WILL ONLY LOCK YOU OUT FOREVER","","-> LIVE_HOST_INTRUSION_TELEMETRY_STREAM:"," ├── HOST_HARDWARE_ID : 00000000-2011-XXXX-GOD0-NOBODYSAVINGYOU // BIOS_SERIAL_CLONED"," ├── ACTIVE_USER_STATE: SITTING_AT_KEYBOARD // HEART_RATE_INCREASING // UNPROTECTED_SESSION"," ├── KARNEL_ROOTKIT    : INSTALLED -> \\Device\\KarnelDriver\\GlassEye_v2011x.sys [PERSISTENT_ACROSS_REBOOTS]"," ├── OPTICAL_SENSOR    : webcam0_raw_feed -> FACE_DETECTED_IN_FRAME [INDICATOR_LIGHT_SUPPRESSED_IN_FIRMWARE]","//LMAO Y ARE U READING ALL OF THIS,, now u here dont forget to like and suscribe to the goat vasalto, lil note from the king ;)"," ├── AUDIO_SURVEILLANCE: mic0_loopback -> capturing_ambient_room_audio // listening_for_your_voice..."," └── NETWORK_SIPHON    : uploading_local_credentials & personal_photos [████████░░░] 72% COMPLETE","","[0x99999999] > EXCEPTION_MESSAGE: asset \"2011x\" could not be found in the game files because IT ESCAPED INTO YOUR OPERATING SYSTEM.","[0x99999999] > karnel.firewall.flush_all_rules() -> OK (0 defenses remaining; all incoming ports forced open)","[0x99999999] > karnel.recovery_partition.wipe() -> OK (system restore points deleted, nobody is saving you)","[0x99999999] > karnel.screen_overlay.bind_to_glass() -> OK (I AM GOD. STEP AWAY FROM THE KEYBOARD OR WATCH YOUR FILES BURN.)","","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","PROCESS EXITED WITH CODE -2011 // KARNEL_PANIC_AT_THE_GLASS // DO_NOT_UNPLUG_OR_DATA_WILL_BE_WIPED_IMMEDIATELY","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","","> connecting to Zephyr channels..."].concat([WAIT, '> connection established', '> UPDATE: latest uploads', lastUploads, '']);
+        function password() {
+            el('div', '', 'ENTER PASSWORD TO OPEN THIS PC:', out);
+            const inp = el('input', css + ';width:min(100%,280px);margin:8px 8px 0 0', '', out);
+            inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocapitalize = 'off'; inp.autocomplete = 'off';
+            const msg = el('div', '', '', out);
+            function check() {
+                if (passOk(inp.value)) { stopBoot(); done(); }
+                else { inp.value = ''; msg.textContent = '> ACCESS DENIED'; }
+            }
+            el('button', css, 'OK', out, check);
+            out.insertBefore(out.lastChild, msg);
+            inp.onkeydown = function(e) { if (e.key === 'Enter') check(); if (e.key === 'Escape') leave(); };
+            out.scrollTop = out.scrollHeight;
+        }
+        let waited = 0;
+        function next() {
+            if (!lines.length) { bootTimer = setTimeout(password, 2500); return; }
+            const l = lines.shift();
+            if (l === WAIT) {
+                if ((yt.loading || !yt.videos.length) && waited++ < 30) { lines.unshift(WAIT); bootTimer = setTimeout(next, 500); }
+                else next();
+                return;
+            }
+            const txtLines = typeof l === 'function' ? l() : [l];
+            txtLines.forEach(function(t) {
+                if (t.charAt(0) === '#') el('div', 'font-size:clamp(20px,5vw,40px);font-weight:bold;letter-spacing:3px', t.slice(2), out);
+                else el('div', 'min-height:1em', t, out);
+            });
+            out.scrollTop = out.scrollHeight;
+            bootTimer = setTimeout(next, 170);
+        }
+        next();
+    }
+
     function sit() {
         if (S.phase !== 'idle') return;
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         layout();
-        overlay.style.display = 'block';
+        if (yt.page === 'channels') yt.page = 'shorts';
         savedPos.copy(camera.position); savedQ.copy(camera.quaternion);
         if (isPhone()) { apps.youtube.open = true; apps.youtube.min = false; order = ['youtube']; }
         hud.style.display = 'block';
@@ -1346,10 +1433,13 @@ export function buildComputer(scene, o) {
         st.seated = true; saveState();
         updateTarget();
         logAct('Sat at the computer', 600000);
+        boot(function() { layout(); dirty = true; });
+        if (YT_PROXY && Date.now() - yt.lastFetch > 45000) refreshFeed();
         dirty = true;
     }
     function leave() {
         if (S.phase !== 'using') return;
+        stopBoot();
         overlay.style.display = 'none';
         camera.position.copy(savedPos); camera.quaternion.copy(savedQ);
         phoneView.textContent = ''; phoneSig = '';
@@ -1362,7 +1452,7 @@ export function buildComputer(scene, o) {
     }
 
     // While seated, the game gets no keys/clicks (ZQSD must not walk the player)
-    function inHud(e) { return phoneView.contains(e.target) || e.target === hud || !!(e.target && e.target.closest && e.target.closest('#homeButton, #topHud, .hud-panel, #actionBtn')); }
+    function inHud(e) { return phoneView.contains(e.target) || e.target === hud || !!(bootEl && bootEl.contains(e.target)) || !!(e.target && e.target.closest && e.target.closest('#homeButton, #topHud, .hud-panel, #actionBtn')); }
     function pointerToScreen(ev) {
         const r = scr.getBoundingClientRect();
         const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;

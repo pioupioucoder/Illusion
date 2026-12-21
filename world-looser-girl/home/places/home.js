@@ -608,7 +608,7 @@ export function buildBedroom(scene, o) {
         duvet.castShadow = true; duvet.receiveShadow = true;
         group.add(duvet);
 
-        group.position.set(-7, 0, 0.8);
+        group.position.set(-7.54, 0, 0.8);   // dos de la tête de lit collé au mur gauche (mur à x = -8.5)
         group.rotation.y = Math.PI / 2;
         scene.add(group);
         group.updateMatrixWorld(true);
@@ -844,9 +844,9 @@ export function buildBedroom(scene, o) {
         canvas: canvas,
         physics: physics,
         level: FLOOR_NUMBER,
-        seatX: 6.56,
+        seatX: 7.06,
         seatZ: 6.39,
-        wallX: 8,                              // l'ordinateur reste à sa place
+        wallX: 8.5,                            // bureau collé au mur droit (x = 8.5)
         // URL de ton Cloudflare Worker (worker.js), qui garde la clé YouTube secrète. Exemple : 'https://bt-youtube.xxx.workers.dev'
         youtubeProxy: 'https://bt-youtube.kristenanjavidy.workers.dev',
         // Permet à l'ordinateur de noter quand tu dors / éteins la lumière (affiché dans « Recent activity »)
@@ -1153,7 +1153,7 @@ function buildMemoryCorner(scene, o) {
     bx(0.012, 0.05, 0.18, mLeather, -0.123, -0.001, 0, book);
     add(new THREE.PlaneGeometry(0.248, 0.178), mat(0xffffff, 25, { map: cover }), 0, 0.0245, 0, book).rotation.x = -Math.PI / 2;
     bx(0.014, 0.002, 0.07, mat(0xb0304a, 20), 0.05, -0.012, 0.11, book);        // marque-page
-    hitZone(0.32, 0.12, 0.25, 0, TOP + 0.06, 0.1, 'book', 0);
+    hitZone(0.52, 0.34, 0.44, 0, TOP + 0.13, 0.12, 'book', 0);
     reveal(aBook, root.children.length, 0, TOP + 0.03, 0.1, 2.9);
 
     // ── BOUGIES, FLEURS SÉCHÉES, GUIRLANDE
@@ -1611,7 +1611,7 @@ function buildMemoryCorner(scene, o) {
     let downX = 0, downY = 0, hovering = false;
     canvas.addEventListener('pointerdown', function(ev) { downX = ev.clientX; downY = ev.clientY; });
     canvas.addEventListener('click', function(ev) {
-        if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 8) return;
+        if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > (ev.pointerType === 'mouse' ? 8 : 24)) return;
         const k = pick(ev);
         if (!k) return;
         if (k.kind === 'photo') showPhoto(k.index); else showBook();
@@ -1640,8 +1640,9 @@ function buildMemoryCorner(scene, o) {
 
 // ════════════════════════════════════════════════════════════
 // BOITE A MUSIQUE A BALLERINE, sur une petite table vintage, contre le mur d'entrée de la chambre.
-// Clic sur la boîte ou la manivelle = on remonte le ressort : la manivelle tourne, la danseuse tourne, la musique joue,
-// puis tout ralentit doucement jusqu'à l'arrêt. Chaque clic remonte encore un peu.
+// Clic sur la boîte ou la manivelle = la danseuse tourne et la musique joue. Nouveau clic = tout s'arrête ;
+// encore un clic = la musique reprend exactement là où elle s'était arrêtée.
+// Quand la mélodie arrive à sa fin, la boîte s'arrête toute seule ; un clic la relance depuis le début.
 // La mélodie est le thème du « Lac des cygnes » (Tchaïkovski, 1876, domaine public), arrangé pour boîte à musique. Pour jouer TON fichier audio (dont tu as les droits),
 // mets son chemin dans MUSIC_BOX_FILE.
 // ════════════════════════════════════════════════════════════
@@ -1920,22 +1921,29 @@ function buildMusicBox(scene, o) {
         });
     });
 
-    // ── MECANIQUE : wind = secondes de ressort restantes
-    let wind = 0, winding = 0, step = 0, nextNote = 0, spin = 0, openT = 1, openV = 1;   // openT / openV = 1 : la boîte démarre déjà ouverte
+    // ── MECANIQUE : playing = la musique joue (true) ou est en pause (false)
+    let playing = false, spinDecay = 4, winding = 0, step = 0, nextNote = 0, spin = 0, openT = 1, openV = 1;   // openT / openV = 1 : la boîte démarre déjà ouverte
     dancer.scale.y = 1; dancer.visible = true;       // la danseuse est déjà debout
     function openBox() {                                         // 1er clic : le couvercle s'ouvre, la danseuse se redresse, petit carillon
         if (openT) return;
         openT = 1;
         if (audio()) [0, 4, 7, 12].forEach(function(n, k) { tine(76 + n, ac.currentTime + 0.15 + k * 0.16, 0.08); });
     }
-    function turnKey() {
+    function turnKey() {                                         // clic : joue / pause. On reprend la mélodie exactement où elle s'était arrêtée.
         if (openV < 0.95 || !audio()) return;
-        winding = 0.9;                                           // la manivelle fait un tour
-        for (let i = 0; i < 9; i++) ratchet(ac.currentTime + i * 0.095);
-        if (wind <= 0) { step = 0; spin = 0; nextNote = ac.currentTime + 1.0; wordsNext = 1.2; loadWords(); try { window.dispatchEvent(new CustomEvent('illusion-musicbox-play')); } catch (e) {} }      // nouveau tour de musique : le 1er mot monte au bout d'1 s
-        wind = Math.min(300, wind + 150);                      // un clic = environ 2 min 30
-        if (MUSIC_BOX_FILE && !file) { file = new Audio(MUSIC_BOX_FILE); file.loop = true; }
-        if (file) file.play().catch(function() {});              // dans le clic : autorisé aussi sur téléphone
+        if (playing) {                                           // PAUSE : la danseuse et la musique s'arrêtent, `step` est gardé
+            playing = false; spinDecay = 4;
+            if (file) file.pause();
+            return;
+        }
+        playing = true;                                          // PLAY (ou reprise ; si la mélodie était finie, elle repart du début : step = 0)
+        winding = 0.5;                                           // la manivelle fait un petit tour
+        for (let i = 0; i < 5; i++) ratchet(ac.currentTime + i * 0.09);
+        nextNote = ac.currentTime + 0.5;
+        wordsNext = 1.2; loadWords();
+        try { window.dispatchEvent(new CustomEvent('illusion-musicbox-play')); } catch (e) {}
+        if (MUSIC_BOX_FILE && !file) { file = new Audio(MUSIC_BOX_FILE); file.loop = false; file.addEventListener('ended', function() { playing = false; spinDecay = 1.2; step = 0; }); }   // fichier fini = la boîte s'arrête toute seule
+        if (file) file.play().catch(function() {});              // reprend le fichier là où il était (dans le clic : autorisé aussi sur téléphone)
     }
 
     // ── MOTS DE ZEPHYR : tant que la musique joue, ses mots gentils montent de la boîte, un à un (texte flottant qui apparaît, monte et s'efface).
@@ -2049,7 +2057,6 @@ function buildMusicBox(scene, o) {
             dancer.visible = openV > 0.5;
             dancer.scale.y = Math.max(0.02, Math.min(1, (openV - 0.5) / 0.5));
             const dreaming = !!(window.IllusionDream && window.IllusionDream.active);
-            const slow = wind > 0 ? 0.5 + 0.5 * Math.min(1, wind / 6) : 0;     // fin du ressort : tout ralentit
             const d = Math.hypot(camera.position.x - X, camera.position.z - Z);
             const room = roomAcoustics(camera);                         // dehors de la chambre : plus faible et étouffé
             const vol = dreaming ? 0 : room.gain / (1 + Math.max(0, d - 2) * 0.35);
@@ -2057,19 +2064,18 @@ function buildMusicBox(scene, o) {
             if (master) master.gain.value = vol * 0.9;
             if (file) {
                 file.volume = Math.min(1, vol);
-                if (wind <= 0 && !file.paused) file.pause();
+                if (!playing && !file.paused) file.pause();
             }
-            wordsTick(dt, wind > 0 && !dreaming);
+            wordsTick(dt, playing && !dreaming);
+            spin = playing ? Math.min(1, spin + dt * 1.5) : Math.max(0, spin - dt * spinDecay);     // la danseuse prend de la vitesse / s'arrête vite
             if (winding > 0) {
                 winding = Math.max(0, winding - dt);
                 crank.rotation.x += dt / 0.9 * Math.PI * 2;
-            } else if (wind > 0) {
-                crank.rotation.x -= dt * 0.8 * slow;
+            } else if (spin > 0) {
+                crank.rotation.x -= dt * 0.8 * spin;
             }
-            if (wind <= 0) return;
-            wind -= dt;
-            spin = Math.min(1, spin + dt * 1.5);
-            dancer.rotation.y += dt * 1.9 * slow * spin;
+            dancer.rotation.y += dt * 1.9 * spin;
+            if (!playing) return;
             if (!ac || MUSIC_BOX_FILE || nextNote > ac.currentTime + 0.1) return;
             if (nextNote < ac.currentTime) nextNote = ac.currentTime + 0.02;   // après une pause : pas de rattrapage
             const i = step % SONG.length, bar = CHORDS[Math.floor(i / 8)], n = SONG[i];
@@ -2079,8 +2085,10 @@ function buildMusicBox(scene, o) {
                 if (n.octave) tine(n.note + 12, nextNote + 0.012, 0.05);
             }
             step++;
-            nextNote += 0.29 / slow;
-            if (wind <= 0) spin = 0;
+            nextNote += 0.29;
+            if (step >= SONG.length) {                       // la mélodie est FINIE : la boîte s'arrête toute seule (la danseuse ralentit doucement)
+                step = 0; playing = false; spinDecay = 1.2;  // un nouveau clic la relance depuis le début
+            }
         }
     };
 }
@@ -2091,6 +2099,74 @@ function buildMusicBox(scene, o) {
 // on le survole = il brille plus fort ; clic = il s'ouvre en grand et on écrit dedans (journal.js).
 
 
+// ════════════════════════════════════════════════════════════
+// LA LETTRE « THE LETTER I WILL NEVER SEND YOU » (dans le tiroir de la table de chevet, plus bas)
+// Le texte (en anglais) n'est PAS lisible dans ce fichier : il est chiffré avec le code 1203 (clé dérivée du code, flux SHA-256).
+// Pour changer le texte ou le code : redemande-moi, il faut le rechiffrer (LETTER_CHECK et LETTER_DATA changent).
+// ════════════════════════════════════════════════════════════
+const LETTER_SALT = 'zephyr-letter-v1';
+const LETTER_CHECK = '6ca25976b197d806';
+const LETTER_DATA = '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';
+// ── Lettre chiffrée : SHA-256 en JS pur (marche aussi hors HTTPS, contrairement à crypto.subtle) ──
+const LETTER_SHA_K = (function() { const k = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) k.push(Math.floor((Math.cbrt(n) % 1) * 4294967296) >>> 0); } return k; })();
+const LETTER_SHA_H = (function() { const h = []; for (let n = 2; h.length < 8; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) h.push(Math.floor((Math.sqrt(n) % 1) * 4294967296) >>> 0); } return h; })();
+function letterSha256(msg) {
+    const K = LETTER_SHA_K, H = LETTER_SHA_H.slice(), l = msg.length, nb = ((l + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(nb); buf.set(msg); buf[l] = 0x80;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(nb - 4, (l << 3) >>> 0); dv.setUint32(nb - 8, Math.floor(l / 0x20000000));
+    const w = new Array(64);
+    for (let o = 0; o < nb; o += 64) {
+        for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+        for (let i = 16; i < 64; i++) {
+            const a = w[i - 15], b = w[i - 2];
+            const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
+            const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+        }
+        let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (let i = 0; i < 64; i++) {
+            const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+            const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+            const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+            const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+            h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    const out = new Uint8Array(32), ov = new DataView(out.buffer);
+    for (let i = 0; i < 8; i++) ov.setUint32(i * 4, H[i]);
+    return out;
+}
+function letterCat(a, b) { const r = new Uint8Array(a.length + b.length); r.set(a); r.set(b, a.length); return r; }
+function letterKey(pw) {                                    // clé dérivée du code (3000 tours)
+    const enc = new TextEncoder(), p = enc.encode(String(pw));
+    let k = letterSha256(letterCat(enc.encode(LETTER_SALT + '|'), p));
+    for (let i = 0; i < 3000; i++) k = letterSha256(letterCat(k, p));
+    return k;
+}
+function letterHex(u8, n) { let s = ''; for (let i = 0; i < n; i++) s += (u8[i] < 16 ? '0' : '') + u8[i].toString(16); return s; }
+function letterXor(key, bytes) {                            // flux de clé : SHA-256(clé + compteur)
+    const out = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i += 32) {
+        const ctr = new Uint8Array(4); new DataView(ctr.buffer).setUint32(0, i / 32);
+        const ks = letterSha256(letterCat(key, ctr));
+        for (let j = 0; j < 32 && i + j < bytes.length; j++) out[i + j] = bytes[i + j] ^ ks[j];
+    }
+    return out;
+}
+function letterDecode(pw) {                                 // renvoie le texte, ou null si le code est faux
+    try {
+        const key = letterKey(pw);
+        if (letterHex(letterSha256(letterCat(key, new TextEncoder().encode('check'))), 8) !== LETTER_CHECK) return null;
+        const bin = atob(LETTER_DATA), raw = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(letterXor(key, raw));
+    } catch (e) { return null; }
+}
+
+
 function buildNightstand(scene, opts) {
     opts = opts || {};
     const camera = opts.camera;
@@ -2099,8 +2175,8 @@ function buildNightstand(scene, opts) {
     const level = opts.level;
 
     // Emplacement (monde) : contre le mur de gauche, côté libre du lit (le lit occupe z 0.2 → 1.4)
-    const CX = opts.x !== undefined ? opts.x : -7.72;
-    const CZ = opts.z !== undefined ? opts.z : 1.75;
+    const CX = opts.x !== undefined ? opts.x : -8.26;   // dos du meuble collé au mur gauche (x = -8.5)
+    const CZ = opts.z !== undefined ? opts.z : 1.77;   // 2 cm plus loin du lit (avant 1.75)
 
     // Dimensions (repère local : la façade du tiroir regarde +z, le meuble est ensuite tourné vers +x)
     const W = 0.50, D = 0.46;
@@ -2242,12 +2318,16 @@ function buildNightstand(scene, opts) {
     bx(0.012, 0.10, 0.40, mDark, (W / 2 - 0.046), 0.42, 0.01, drawer);
     bx(W - 0.08, 0.10, 0.012, mDark, 0, 0.42, -0.184, drawer);
 
+    // Le carnet / journal du joueur est maintenant rangé dans le tiroir de chevet d'EVELYN (neige.js).
+    // Remets true pour le retrouver aussi dans le tiroir de cette chambre.
+    const BOOK_IN_THIS_DRAWER = false;
+
     // ─── LIVRE (posé à plat dans le tiroir) ──────────────────────
     const book = new THREE.Group();
     book.position.set(0.0, 0.39, -0.035);
     book.rotation.y = 0.07;
     book.userData.kind = 'book';
-    drawer.add(book);
+    if (BOOK_IN_THIS_DRAWER) drawer.add(book);   // sinon le livre (avec son halo et sa zone de clic) n'existe plus dans ce tiroir
 
     bx(0.17, 0.006, 0.25, mLeather, 0, -0.017, 0, book);                                    // plat du dessous
     bx(0.172, 0.006, 0.252, [mLeather, mLeather, mCoverTop, mLeather, mLeather, mLeather], 0, 0.017, 0, book);   // couverture
@@ -2256,8 +2336,8 @@ function buildNightstand(scene, opts) {
     bx(0.008, 0.002, 0.04, mRibbon, 0.03, -0.012, 0.139, book);                             // marque-page qui dépasse
 
     // Zone de clic un peu plus grande que le livre (plus facile à viser, surtout au doigt)
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.10, 0.29), new THREE.MeshBasicMaterial());
-    hit.position.y = 0.03;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.42), new THREE.MeshBasicMaterial());
+    hit.position.y = 0.09;
     hit.visible = false;
     hit.userData.kind = 'book';
     book.add(hit);
@@ -2273,7 +2353,152 @@ function buildNightstand(scene, opts) {
 
     const glowLight = new THREE.PointLight(0xffd9a8, 0, 1.8, 2);
     glowLight.position.set(0.02, 0.62, 0.0);
-    drawer.add(glowLight);
+    drawer.add(glowLight);   // la petite lueur chaude du tiroir ouvert (pour la lettre)
+
+    // ─── LA LETTRE (fermée, posée à plat dans le tiroir) ─────────
+    // Clic dessus (tiroir ouvert) : on voit le devant de la lettre et son titre, on tape le code, puis on lit le texte.
+    const letterMats = [];
+    function letterMat(c) {
+        const m = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+        m.emissive = new THREE.Color(0xffc470);
+        m.emissiveIntensity = 0;
+        letterMats.push(m);
+        return m;
+    }
+    const letter = new THREE.Group();
+    letter.position.set(0.0, 0.37, 0.03);            // sur le fond du tiroir
+    letter.rotation.y = -0.12;
+    letter.userData.kind = 'letter';
+    drawer.add(letter);
+    bx(0.15, 0.004, 0.21, letterMat(0xe9dfc6), 0, 0.002, 0, letter);                  // enveloppe
+    const flapShape = new THREE.Shape();
+    flapShape.moveTo(-0.075, -0.105); flapShape.lineTo(0.075, -0.105); flapShape.lineTo(0, 0); flapShape.closePath();
+    const flap = new THREE.Mesh(new THREE.ShapeGeometry(flapShape), letterMat(0xdccfb0));   // rabat triangulaire, pointe vers le fond
+    flap.rotation.x = -Math.PI / 2;
+    flap.position.y = 0.0045;
+    letter.add(flap);
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 16), letterMat(0x8a1c24));   // cachet de cire
+    seal.position.set(0, 0.0065, 0);
+    letter.add(seal);
+    const letterHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    letterHalo.scale.set(0.5, 0.5, 1);
+    letterHalo.position.set(0, 0.06, 0);
+    letterHalo.raycast = function() {};              // le halo ne doit jamais intercepter les clics
+    letter.add(letterHalo);
+    const letterHit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.3), new THREE.MeshBasicMaterial());
+    letterHit.position.y = 0.05;
+    letterHit.visible = false;
+    letterHit.userData.kind = 'letter';
+    letter.add(letterHit);
+
+    // Fenêtre de la lettre : devant (titre + code), puis le texte déchiffré
+    let letterOpen = false, letterUnlocked = false, letterRoot = null, letterText = '', letterKeyFn = null;
+    function letterStyle() {
+        if (document.getElementById('ltr-style')) return;
+        const st = document.createElement('style');
+        st.id = 'ltr-style';
+        st.textContent = [
+            '.ltr-back{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(8,5,12,.82);padding:14px;box-sizing:border-box;opacity:0;transition:opacity .35s}',
+            '.ltr-back.on{opacity:1}',
+            '.ltr-card{position:relative;width:min(92vw,520px);max-height:90vh;box-sizing:border-box;border-radius:6px;background:radial-gradient(120% 100% at 30% 15%,#f1e6cb,#e5d6b3 60%,#d6c498);color:#3a2a1c;box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 0 40px rgba(120,85,40,.25);font-family:Georgia,"Times New Roman",serif;transform:rotate(-1deg) scale(.96);transition:transform .35s}',
+            '.ltr-back.on .ltr-card{transform:rotate(-1deg) scale(1)}',
+            '.ltr-front{padding:46px 28px 32px;text-align:center}',
+            '.ltr-title{font-size:clamp(24px,6vw,34px);font-style:italic;line-height:1.25;margin:6px 0 26px}',
+            '.ltr-seal{width:68px;height:68px;margin:0 auto 24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b8323c,#8a1c24 60%,#5a0f16);box-shadow:0 3px 8px rgba(0,0,0,.45),inset 0 0 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:rgba(255,220,200,.75);font-size:28px}',
+            '.ltr-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}',
+            '.ltr-in{width:120px;font:22px Georgia,serif;letter-spacing:.35em;text-align:center;padding:9px 6px;border:1px solid #8a6a3a;border-radius:6px;background:rgba(255,250,235,.7);color:#3a2a1c;outline:none;box-sizing:border-box}',
+            '.ltr-btn{font:18px Georgia,serif;color:#f3e6c8;background:#4a2c1c;border:1px solid #c9a24e;border-radius:22px;padding:9px 24px;min-height:44px;cursor:pointer}',
+            '.ltr-msg{min-height:22px;margin-top:14px;font-size:16px;font-style:italic;color:#8a1c24}',
+            '.ltr-shake{animation:ltr-shake .4s}',
+            '@keyframes ltr-shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}',
+            '.ltr-x{position:absolute;right:10px;top:8px;width:40px;height:40px;border:0;background:none;color:#5a4028;font-size:24px;cursor:pointer;z-index:1}',
+            '.ltr-paper{padding:44px clamp(18px,5vw,40px) 34px;overflow-y:auto;max-height:90vh;box-sizing:border-box;-webkit-overflow-scrolling:touch}',
+            '.ltr-paper p{margin:0 0 1.05em;font-size:clamp(16px,4.2vw,19px);line-height:1.7}',
+            '.ltr-paper p:first-child{font-style:italic}',
+            '.ltr-paper p:last-child{font-style:italic;text-align:right;margin-bottom:0}'
+        ].join('');
+        document.head.appendChild(st);
+    }
+    function letterEl(tag, cls, txt, parent) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (txt) e.textContent = txt;
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+    function closeLetter() {
+        if (!letterOpen) return;
+        letterOpen = false;
+        if (letterKeyFn) { window.removeEventListener('keydown', letterKeyFn, true); letterKeyFn = null; }
+        const r = letterRoot;
+        letterRoot = null;
+        if (r) { r.classList.remove('on'); setTimeout(function() { if (r.parentNode) r.parentNode.removeChild(r); }, 360); }
+    }
+    function openLetter() {
+        if (letterOpen) return;
+        letterOpen = true;
+        hover = null;
+        try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+        letterStyle();
+        const back = letterEl('div', 'ltr-back', '', null);
+        const card = letterEl('div', 'ltr-card ltr-front', '', back);
+        letterEl('button', 'ltr-x', '✕', card).onclick = closeLetter;
+        const body = letterEl('div', '', '', card);
+        letterRoot = back;
+
+        function showText() {                                         // la lettre ouverte
+            card.className = 'ltr-card';
+            body.innerHTML = '';
+            const paper = letterEl('div', 'ltr-paper', '', body);
+            letterText.split('\n\n').forEach(function(t) { letterEl('p', '', t, paper); });
+        }
+        function showFront() {                                        // le devant de la lettre : son titre + le code
+            card.className = 'ltr-card ltr-front';
+            body.innerHTML = '';
+            letterEl('div', 'ltr-title', 'The Letter I Will Never Send You', body);
+            letterEl('div', 'ltr-seal', '✦', body);
+            const row = letterEl('div', 'ltr-row', '', body);
+            const inp = letterEl('input', 'ltr-in', '', row);
+            inp.type = 'password'; inp.maxLength = 12; inp.placeholder = 'Code'; inp.autocomplete = 'off';
+            inp.setAttribute('inputmode', 'numeric');
+            const go = letterEl('button', 'ltr-btn', 'Open', row);
+            const msg = letterEl('div', 'ltr-msg', '', body);
+            function tryCode() {
+                const t = letterDecode(inp.value.trim());
+                if (t === null) {
+                    msg.textContent = 'Wrong code.';
+                    row.classList.remove('ltr-shake'); void row.offsetWidth; row.classList.add('ltr-shake');
+                    inp.select();
+                    return;
+                }
+                letterText = t; letterUnlocked = true;
+                showText();
+            }
+            go.onclick = tryCode;
+            inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') tryCode(); });
+            if (letterUnlocked) { inp.style.display = 'none'; go.textContent = 'Read the letter'; go.onclick = showText; }   // déjà ouverte pendant cette partie
+            else setTimeout(function() {
+                if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;   // pas de clavier qui surgit sur téléphone
+                try { inp.focus({ preventScroll: true }); } catch (e) {}
+            }, 380);
+        }
+        showFront();
+
+        letterKeyFn = function(e) {                                   // Échap ferme ; les touches du jeu sont bloquées (comme pour le journal)
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLetter(); return; }
+            if (letterRoot && letterRoot.contains(e.target)) return;
+            e.stopPropagation();
+        };
+        window.addEventListener('keydown', letterKeyFn, true);
+        back.addEventListener('keydown', function(e) { e.stopPropagation(); });
+        back.addEventListener('keyup', function(e) { e.stopPropagation(); });
+        back.addEventListener('click', function(e) { if (e.target === back) closeLetter(); });
+        document.body.appendChild(back);
+        requestAnimationFrame(function() { back.classList.add('on'); });
+    }
+
 
     // ─── COLLISIONS ──────────────────────────────────────────────
     if (physics && physics.add) {
@@ -2300,6 +2525,8 @@ function buildNightstand(scene, opts) {
     function setGlow(g) {
         bookMats.forEach(function(m) { m.emissiveIntensity = g * 0.9; });
         halo.material.opacity = Math.min(1, g * 0.9);
+        letterMats.forEach(function(m) { m.emissiveIntensity = g * 0.9; });
+        letterHalo.material.opacity = Math.min(1, g * 0.9);
     }
 
     function update(dt) {
@@ -2312,7 +2539,7 @@ function buildNightstand(scene, opts) {
 
         const ready = openT > 0.85;
         let gTarget = 0;
-        if (ready && !journal.isOpen()) gTarget = (hover === 'book') ? 0.75 : 0.16 + 0.1 * Math.sin(clock * 2.2);
+        if (ready && !journal.isOpen() && !letterOpen) gTarget = (hover === 'book' || hover === 'letter') ? 0.75 : 0.16 + 0.1 * Math.sin(clock * 2.2);
         glow += (gTarget - glow) * Math.min(1, dt * 8);
         setGlow(Math.max(0, glow));
 
@@ -2320,7 +2547,7 @@ function buildNightstand(scene, opts) {
         frontGlow += (fTarget - frontGlow) * Math.min(1, dt * 10);
         mFront.emissiveIntensity = frontGlow;
 
-        const lTarget = (openT > 0.3 && !journal.isOpen()) ? 0.5 : 0;
+        const lTarget = (openT > 0.3 && !journal.isOpen() && !letterOpen) ? 0.5 : 0;
         glowLight.intensity += (lTarget - glowLight.intensity) * Math.min(1, dt * 4);
     }
 
@@ -2336,7 +2563,7 @@ function buildNightstand(scene, opts) {
     }
 
     function pick(ev) {
-        if (journal.isOpen() || !reachable()) return null;
+        if (journal.isOpen() || letterOpen || !reachable()) return null;
         const r = canvas.getBoundingClientRect();
         if (!r.width || !r.height) return null;
         ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
@@ -2348,7 +2575,7 @@ function buildNightstand(scene, opts) {
         let o = hits[0].object;
         while (o && !o.userData.kind) o = o.parent;
         if (!o) return null;
-        if (o.userData.kind === 'book' && openT <= 0.85) return null;   // livre pas encore sorti
+        if ((o.userData.kind === 'book' || o.userData.kind === 'letter') && openT <= 0.85) return null;   // livre / lettre pas encore sortis
         return o.userData.kind;
     }
 
@@ -2370,6 +2597,8 @@ function buildNightstand(scene, opts) {
         } else if (kind === 'book') {
             hover = null;
             journal.open();
+        } else if (kind === 'letter') {
+            openLetter();
         }
     });
 
@@ -3540,7 +3769,7 @@ export function buildBathroom(scene, o) {
 
   let hateT = BT.hateDoorOpen ? 1 : 0;
   function applyHateDoor() {
-    const e = hateT * hateT * (3 - 2 * hateT);
+    const e = 1 - (1 - hateT) * (1 - hateT);             // part tout de suite, freine à la fin
     hatePanel.position.z = Math.min(1, e / 0.3) * 0.16;                  // 1re phase : le carreau recule dans le mur
     hatePanel.position.x = Math.max(0, (e - 0.3) / 0.7) * (DOOR_W + 0.1);   // 2e phase : il glisse sur le côté
     hateBackPlug.visible = hateT < 0.001;
@@ -4312,9 +4541,14 @@ export function buildBathroom(scene, o) {
 
     if (kind === 'tile') {
       if (hateT !== (BT.hateDoorOpen ? 1 : 0)) return;   // déjà en mouvement
-      BT.hateDoorOpen = !BT.hateDoorOpen;                // clic sur le carreau taché de sang : le carrelage de la porte s'ouvre / se referme
+      if (!BT.hateDoorOpen) {                            // fermée : le carreau s'enfonce et demande le mot de passe
+        pressT = 0;
+        askPassword(function() { BT.hateDoorOpen = true; sndGrind(1.2); });
+        return;
+      }
+      BT.hateDoorOpen = false;                // clic sur le carreau taché de sang : le carrelage de la porte s'ouvre / se referme
       pressT = 0;                                        // le carreau s'enfonce puis ressort
-      sndGrind(3.7);                                     // grondement de pierre, pour qu'on sache que quelque chose s'est ouvert
+      sndGrind(1.2);                                     // grondement de pierre, pour qu'on sache que quelque chose s'est ouvert
     } else if (kind === 'door') {
       BT.bathDoorOpen = !BT.bathDoorOpen;
       doorTarget = BT.bathDoorOpen ? 1 : 0;
@@ -4400,7 +4634,7 @@ export function buildBathroom(scene, o) {
       // porte secrète + lumière de la pièce (éteinte tant que la porte est fermée et qu'on est dehors)
       const hGoal = BT.hateDoorOpen ? 1 : 0;
       if (hateT !== hGoal) {
-        hateT = hateT < hGoal ? Math.min(hGoal, hateT + dt * 0.28) : Math.max(hGoal, hateT - dt * 0.28);   // ~3,5 s : lent et lourd, comme dans les films
+        hateT = hateT < hGoal ? Math.min(hGoal, hateT + dt * 1.1) : Math.max(hGoal, hateT - dt * 1.1);   // ~3,5 s : lent et lourd, comme dans les films
         applyHateDoor();
       }
       for (let i = 0; i < chips.length; i++) {                     // éclats et gouttes qui tombent
@@ -6624,28 +6858,6 @@ export function buildFourooms(scene, o) {
         });
     }, 0.26, 1.58, 0.025, [[-0.13, 0.325, 0xe0b020], [0.13, 0.325, 0x3a9b5a]]);
 
-    // ── EN HAUT : liste des comptes pinterest (le dernier : on n'est pas sur que ce soit son compte) ──
-    const FR_ACCOUNTS = [['SoukokuDarling'], ['CallmeZephyrofficial'], ['callmeZephyrFXXX'], ['DazaiFXXX'], ['iwasbornfromnothingness', true]];   // true = on n'est pas sur que ce soit son compte : « ? » rouge a part
-    frPaper(0.34, 0.42, 340, 420, function (g, w, h) {
-        g.fillStyle = '#fbf6f0'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#d4202f'; g.beginPath(); g.arc(30, 36, 16, 0, Math.PI * 2); g.fill();          // petit logo "pin"
-        g.fillStyle = '#fff'; g.font = "bold 22px Arial, sans-serif"; g.textAlign = 'center'; g.fillText('P', 30, 44); g.textAlign = 'left';
-        g.fillStyle = '#1c2a4a';
-        frFit(g, 'her pinterest', 58, 34, w - 70, 28, 'bold ');
-        frFit(g, 'account :', 58, 62, w - 70, 28, 'bold ');
-        g.strokeStyle = '#d4202f'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 78); g.lineTo(w - 14, 76); g.stroke();
-        let y = 118;
-        FR_ACCOUNTS.forEach(function (a) {
-            g.fillStyle = '#1c2a4a'; g.font = "24px " + FR_HAND; g.fillText('\u2022', 14, y);
-            const r = frFit(g, a[0], 34, y, w - 46 - (a[1] ? 34 : 0), 24);
-            if (a[1]) {                                              // point d'interrogation separe du nom, en rouge, un peu plus gros
-                g.fillStyle = '#d4202f'; g.font = 'bold ' + (r.size + 12) + 'px ' + FR_HAND;
-                g.fillText('?', 34 + r.width + 12, y + 2);
-            }
-            y += 48;
-        });
-    }, 0.67, 1.72, -0.03, [[0, 0.215, 0xd4202f]]);
-
     // ── EN BAS : photos (nikolajfrigo1 / nikolajfrigo2), style polaroid + aimant ──
     function frPhoto(url, x, y, rz, magColor, BW, BH, cutout) {
         // cutout = PNG sans fond : pas de cadre blanc, on voit directement le dessin decoupe sur la porte
@@ -6674,6 +6886,14 @@ export function buildFourooms(scene, o) {
     kPivot.position.set(K0, 0.02, -FOUR_ROOM_W / 2 - 0.01);   // le battant s'ouvre vers la cuisine
     kPivot.userData.kind = 'kdoor';
     room.add(kPivot);
+    const kLock = new THREE.Group();
+    const mLockBrass = lam(0xc9a24a, { emissive: 0x3a2a08 });
+    [-1, 1].forEach(function(f) {                    // un de chaque côté de la porte
+        box(0.14, 0.12, 0.05, mLockBrass, 1.05, 1.02, f * 0.07, kLock);
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 16, Math.PI), mLockBrass);
+        arc.position.set(1.05, 1.08, f * 0.07); kLock.add(arc);
+    });
+    kPivot.add(kLock);
     box(1.24, 2.31, 0.05, kLeafMat, 0.625, 1.155, 0, kPivot);
     [-1, 1].forEach(function(s) {
         [0.355, 0.895].forEach(function(pu) {
@@ -6725,12 +6945,44 @@ export function buildFourooms(scene, o) {
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(LAMP_U, 0.004, LAMP_V);
     room.add(rug);
-    const mLoose = lam(0xc9c0a0, { side: THREE.DoubleSide });
-    for (let i = 0; i < 9; i++) {
-        const p = plane(0.2 + rnd() * 0.06, 0.27, mLoose, 3.6 + rnd() * 3.2, 0.008 + i * 0.0005, LAMP_V - 1.6 + rnd() * 3.2, -Math.PI / 2);
-        p.rotation.z = rnd() * Math.PI * 2;
-        p.raycast = noop;
+
+    // ── 3 papiers à secrets : vierges tant que le mot de passe n'a pas été trouvé ──
+    const clues = [[-1.0, -0.5, 0.2], [-1.0, 0.3, -0.2], [-0.35, -1.05, 0.1], [-1.65, -0.1, -0.1]].map(function(c, i) {
+        const tex = canvasTex(512, 660, function() {});
+        setSRGB(tex);
+        const m = plane(0.5, 0.64, lam(0xffffff, { map: tex, emissive: 0x8a8578, emissiveMap: tex }), BOX_U + c[0], 0.03 + i * 0.001, BOX_V + c[1], -Math.PI / 2);
+        m.rotation.z = c[2];
+        m.userData.kind = 'clue' + i;
+        return { tex: tex, lines: null, mesh: m };
+    });
+    function drawClue(c) {
+        const g = c.tex.image.getContext('2d');
+        g.fillStyle = '#e8dfc4'; g.fillRect(0, 0, 512, 660);
+        g.fillStyle = '#1c2a4a'; g.textAlign = 'center';
+        if (!c.lines) {                                  // pas encore trouvé : écriture griffonnée, illisible
+            g.strokeStyle = '#4a4a5e'; g.lineWidth = 4;
+            for (let y = 90; y < 600; y += 62) {
+                g.beginPath(); g.moveTo(50, y);
+                for (let x = 62; x < 450; x += 12) g.lineTo(x, y + ((x * 7 + y) % 23) - 11);
+                g.stroke();
+            }
+        }
+        (c.lines || []).forEach(function(line, j) {
+            const parts = line.indexOf('http') === 0 ? line.replace(/\/(?=\w)/g, '/\n').replace('https:/\n/\n', 'https://\n').split('\n') : [line];
+            parts.forEach(function(p, k) {
+                let size = 46;
+                do { g.font = size + 'px ' + FR_HAND; size -= 2; } while (g.measureText(p).width > 470 && size > 14);
+                g.fillText(p, 256, 100 + (j + k) * 80);
+            });
+        });
+        c.tex.needsUpdate = true;
     }
+    function reveal() {
+        const lines = paperLines();
+        clues.forEach(function(c, i) { c.lines = lines && lines[i]; drawClue(c); });
+    }
+    reveal();
+    window.addEventListener('padlock-open', reveal);
 
     // ─── GRAND TABLEAU VERT (images/tableau.png) ─────────────────
     const BOARD_W = 4.4, BOARD_H = 2.3;
@@ -7308,6 +7560,7 @@ export function buildFourooms(scene, o) {
         state.door = s.door ? 1 : 0; state.ward = s.ward ? 1 : 0;
         state.plush = s.plush ? 1 : 0; plushCut.visible = !!state.plush; melody.rotation.z = state.plush ? 0.1 : 0;     // peluche déjà découpée
         state.kitchen = s.kitchen ? 1 : 0; kT = state.kitchen;
+        state.unlocked = s.unlocked ? 1 : 0; kLock.visible = !state.unlocked;
         state.fridge = s.fridge ? 1 : 0; frT = state.fridge;     // le frigo reste ouvert / ferme comme on l'a laisse
         state.cut = 1;                                                                  // plus de scotch : jamais besoin de cutter
         state.flapA = s.flapA ? 1 : 0; state.flapB = s.flapB ? 1 : 0;                   // les rabats restent comme on les a laissés (fermés de base)
@@ -7555,6 +7808,7 @@ export function buildFourooms(scene, o) {
         const inside = inDream(l);
         if (kind === 'ward') return inside && Math.hypot(l.u - WARD_U, l.v - WARD_V) < 3.4;
         if (kind === 'plush') return inside && state.ward && Math.hypot(l.u - WARD_U, l.v - WARD_V) < 3.4;
+        if (kind.indexOf('clue') === 0) return inside;
         if (kind === 'chair') return inside && Math.hypot(l.u - CHAIR_U, l.v - CHAIR_V) < 3.4;
         return inside && Math.hypot(l.u - BOX_U, l.v - BOX_V) < 3.4;
     }
@@ -7587,6 +7841,14 @@ export function buildFourooms(scene, o) {
             if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 8) return;   // fin d'un glissé de caméra
             const kind = pick(ev);
             if (kind === 'chair') { sitDown(); return; }
+            if (kind && kind.indexOf('clue') === 0) {          // voir le papier en grand
+                const c = clues[+kind.slice(4)];
+                if (c.lines) lockOverlay(function(el) {
+                    el('img', 'max-width:92vw;max-height:80vh', '').src = c.tex.image.toDataURL();
+                    return function() {};
+                });
+                return;
+            }
             if (kind === 'door') state.door = state.door ? 0 : 1;
             else if (kind === 'flapA' || kind === 'flapB') {
                 if (!state.cut) {                                   // scotché : il faut le couper (le coup de cutter arrive juste après le clic)
@@ -7596,11 +7858,24 @@ export function buildFourooms(scene, o) {
                 if (kind === 'flapA') state.flapA = state.flapA ? 0 : 1; else state.flapB = state.flapB ? 0 : 1;
             }
             else if (kind === 'plush') {                         // le coup de cutter (si on le tient) arrive 0,3 s après le clic et annule l'indice
-                
+                lockOverlay(function(el, close) {
+                    el('div', 'max-width:85vw;text-align:center', 'This is an external link. Are you sure you want to leave?');
+                    const row = el('div', 'display:flex;gap:16px', '');
+                    const css = 'min-width:100px;padding:12px;border-radius:8px;border:1px solid #d6ae5c;background:#2a1c22;color:#e9dcb8;font:20px Georgia,serif';
+                    el('button', css, 'Yes', row).onclick = function() { close(); window.open('https://sendvirtualgift.com/g#N4IgbiBcCMA0IBcogOYEsBmCC0AjA9gB4jwDOyAwgBZoAOtAniSAE7ICTC+aANgKbMAtsgCSAAgDWAO3wB3MXzB8WDMQBMAhqox8+PUmKoaWa2GI1S1hjfTRS+pAzr0HS+MaUEaePAHRiAIQBXBDEZMS8EBGVDOTEuIJQqeJopFAMUPgQzBnwgsVl8KUBMAlDcPnMeIr5-cWk43KDinwiNCQq0BH8ATTz1ItLrJXj3co8EFiKUMXwWMVplHQBjBEAUAjqZeUbmnjFM0IQqScTkzrNypY0g0grGj1SK2U7kjRS80gsrHjQkhFIzT5hdyaFjSBwGS5SBRKOakWTeKpbPK+ZiHZBqPgYK48JDwBA8ZAAFXcglUGOMYgAgmk9ABCZhoQQoZAAenQGBZFA0fwApAAmAAMAGlOtEpPyBQBxEQAMV87OYpEsyGMGgA+qrFUhICBcMwCTq+FJmPhaNrQJC1PwKHkpNqAMxkJYsblLKgAeRhPC0yBQ+B4aiEDFI0RUAGUjO0bUE7VBHSBBNc0EtCVQ+IIBDqlno+LgXdFmBpBLg0EaEAAFYwIZP8ciQCZBPhkW1qACiGGW2pAqo1LpAAF94JdtdAAOwADgAnAAWACss-HfPto9HAv7QASendVirtualGift', '_blank', 'noopener'); };
+                    el('button', css, 'No', row).onclick = close;
+                    return function() {};
+                });
                 return;
             }
             else if (kind === 'ward') state.ward = state.ward ? 0 : 1;
-            else if (kind === 'kdoor') state.kitchen = state.kitchen ? 0 : 1;
+            else if (kind === 'kdoor') {
+                if ((!state.unlocked || !paperLines()) && !state.kitchen) {
+                    askPadlock(function() { state.unlocked = 1; kLock.visible = false; save(); });
+                    return;
+                }
+                state.kitchen = state.kitchen ? 0 : 1;
+            }
             else if (kind === 'fridge') state.fridge = state.fridge ? 0 : 1;
             else if (typeof kind === 'string' && kind.indexOf('msg') === 0) { viewer.open(parseInt(kind.slice(3), 10)); return; }
             else return;
@@ -9055,7 +9330,8 @@ export function buildOutside(scene, physics, opts) {
 // ─── Petit loader de Home : un voile noir avec le nom du monde. Il ne precharge RIEN et ne bloque rien :
 //     il disparait des que la maison tourne (quelques images). Les images, le livre, Es et les videos arrivent ensuite, a la demande.
 function homeLoader() {
-    return { tick: function () {} };   // plus de voile ici : l'écran « Memory » est loader-home.js (chargé par world_base.html)
+    let frames = 0;
+    return { tick: function () { if (frames < 3 && ++frames === 3 && window.BTLoad && document.getElementById('mm-load')) window.BTLoad.finish(); } };   // plus de voile ici : l'écran « Memory » est loader-home.js (chargé par world_base.html)
     /* ancien voile (désactivé) :
     if (typeof document === 'undefined' || document.getElementById('homeLoad')) return { tick: function () {} };
     const st = document.createElement('style');
@@ -9560,3 +9836,94 @@ export function buildWorld(scene, ctx) {
     }
     requestAnimationFrame(tick);
 })();
+
+
+// ─── CADENAS (4 chiffres) et MOT DE PASSE de la porte secrète ───
+function lockOverlay(build) {
+    if (document.getElementById('lockOv')) return;
+    if (document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
+    const ov = document.createElement('div');
+    ov.id = 'lockOv';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(5,3,6,.82);color:#e9dcb8;font:22px Georgia,serif;touch-action:manipulation';
+    ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(function(n) {
+        ov.addEventListener(n, function(e) { e.stopPropagation(); });
+    });
+    let enter = function() {};
+    function key(e) {                       // le jeu ne bouge pas pendant qu'on tape
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape') close();
+        if (e.key === 'Enter') enter();
+    }
+    function close() { window.removeEventListener('keydown', key, true); ov.remove(); }
+    function el(tag, css, text, parent) {
+        const n = document.createElement(tag);
+        n.style.cssText = css; n.textContent = text; (parent || ov).appendChild(n);
+        return n;
+    }
+    document.body.appendChild(ov);
+    window.addEventListener('keydown', key, true);
+    enter = build(el, close);
+    el('button', 'position:absolute;top:14px;right:16px;width:48px;height:48px;border-radius:50%;border:1px solid #776;background:none;color:#e9dcb8;font-size:18px;width:auto;padding:0 18px;border-radius:24px', 'Close').onclick = close;
+}
+
+function askPadlock(onOk) {
+    lockOverlay(function(el, close) {
+        const arc = el('div', 'width:110px;height:70px;border:16px solid #9a9a9a;border-bottom:0;border-radius:70px 70px 0 0;margin-bottom:-20px;transition:transform .3s', '');
+        const body = el('div', 'display:flex;gap:8px;padding:20px 16px;border-radius:18px;background:linear-gradient(#d9b45a,#8a6a24)', '');
+        const d = [0, 0, 0, 0];
+        const btn = 'width:56px;height:44px;border:0;border-radius:8px;background:#3a2a10;color:#f3e6c8;font-size:20px';
+        d.forEach(function(v, i) {
+            const col = el('div', 'display:flex;flex-direction:column;gap:6px;align-items:center', '', body);
+            const up = el('button', btn, '▲', col);
+            const num = el('div', 'width:56px;line-height:62px;text-align:center;border-radius:30px;background:#120c06;font-size:34px', '0', col);
+            const down = el('button', btn, '▼', col);
+            function turn(k) { d[i] = (d[i] + k + 10) % 10; num.textContent = d[i]; if (decodeSecrets(d.join(''), PAPER_DATA)) { try { localStorage.setItem('home.code', d.join('')); } catch (e) {} window.dispatchEvent(new Event('padlock-open')); open(); } }
+            up.onclick = function() { turn(1); };
+            down.onclick = function() { turn(-1); };
+        });
+        function open() { arc.style.transform = 'translateY(-22px)'; setTimeout(function() { close(); onOk(); }, 450); }
+        return function() {};
+    });
+}
+
+const SECRET_DATA = 'UItmp4KfeDE+5QFVk8lhdocnAzjV6zk5H/JjpsN50RyBpNAPj6iUL/eLY09sIdXYHi0lnzYN9tZHqlA9RQoVNAfJ2SSRYTiLg8pJTOoIkSnKBqqHDLa/g8ZnWNetUboyyPYM0TbyabEfFmNHXV5jEADaO5HNEZGnbr5af3oWmAQfeI/U/pzYLAY7tc/E9stO1Bkn1JfJFDrl70N1lLYmRAi98KJAx7B5oOEY9wU77IniG1+tre5oZPvF3Lu5oqBkflbBtAQp6C1kGpfft/O2k/RxObLahim6tZNP1Q==';
+function secretStream(key, bytes) {
+    let h = 2166136261;
+    for (let r = 0; r < 3000; r++) for (let i = 0; i < key.length; i++) h = Math.imul(h ^ (key.charCodeAt(i) + r), 16777619);
+    return bytes.map(function(b) {
+        h = (h + 0x6D2B79F5) | 0;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return b ^ ((t ^ (t >>> 14)) & 255);
+    });
+}
+function decodeSecrets(key, data) {
+    try {
+        const raw = Uint8Array.from(atob(data || SECRET_DATA), function(c) { return c.charCodeAt(0); });
+        const txt = new TextDecoder().decode(secretStream(key, raw));
+        return txt.indexOf('OK') === 0 ? JSON.parse(txt.slice(2)) : null;
+    } catch (e) { return null; }
+}
+const PAPER_DATA = 'PaEUVTPlzruH37Y2YBdss2Rk938sVzw4lQesjjsPSKz413Yc/Br+1CtiIYUJqZmhWxs4X1R7d2DOTArXaYvwfjXlUpVsq3LrfWkd3XSn44QGvhinn9nKI3tU8rf0/UzyhtRV9wUDtYsrzeHAT0lr8WFPTbROGXfdy5NjA364+Ux+62dv7BdJ3HgUqUfUuvsCxiXmfgIwPm7fr1OhNthnOjxoWu+PKCjCLnyttaLoEZdrl/DI8ssxtBsMMlKt7ScEAYTeTSzqlYfCWsAxEvCTkBlBQPMj5rEYWpbCBA==';
+
+function askPassword(onOk) {
+    lockOverlay(function(el, close) {
+        el('div', 'font:italic 30px Georgia,serif;color:#b3161c;text-shadow:0 0 12px #600', 'who are you ?');
+        const inp = el('input', 'width:min(80vw,360px);background:transparent;border:0;border-bottom:2px solid #8a1015;border-radius:0;color:#f0d8d8;font:24px Georgia,serif;text-align:center;outline:0;padding:8px', '');
+        inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
+        inp.setAttribute('autocorrect', 'off');
+        inp.parentNode.style.justifyContent = 'flex-start';   // le clavier du téléphone ne cache rien
+        inp.parentNode.style.paddingTop = '14vh';
+        function check() {
+            if (decodeSecrets(inp.value.toLowerCase().replace(/[^a-z]/g, ''))) { close(); onOk(); }
+            else { inp.value = ''; inp.placeholder = 'no…'; }
+        }
+        el('button', 'background:#3b0a0d;color:#f0d8d8;border:1px solid #8a1015;border-radius:8px;padding:12px 30px;font:20px Georgia,serif', 'OK').onclick = check;
+        inp.focus();
+        return check;
+    });
+}
+
+function paperLines() {
+    try { const k = localStorage.getItem('home.code'); return k ? decodeSecrets(k, PAPER_DATA) : null; } catch (e) { return null; }
+}

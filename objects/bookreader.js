@@ -256,6 +256,7 @@ export function createBookReader(opts) {
 
     function openSpread() {
         if (spreadOpen) return;
+        if (data.onCover) { data.onCover(); return; }   // livre verrouillé : la couverture demande d'abord le code
         spreadOpen = true;
         perView = window.innerWidth < 720 ? 1 : 2;
         el.spread.dataset.mode = String(perView);
@@ -292,6 +293,7 @@ export function createBookReader(opts) {
         build();
         clearTimers();
         data = normalize(bookData);
+        data.onCover = bookData && bookData.onCover;
         p = 0;
         spreadOpen = false;
         isOpenFlag = true;
@@ -301,6 +303,7 @@ export function createBookReader(opts) {
         el.spread.classList.remove('on', 'show', 'turning');
         fit();
         root.classList.add('on');
+        if (bookData && bookData.skipCover) openSpread();
         requestAnimationFrame(function () { root.classList.add('show'); });
         document.addEventListener('keydown', trapKeys, true);
         try { el.cover.setAttribute('tabindex', '0'); el.cover.focus({ preventScroll: true }); } catch (e) {}

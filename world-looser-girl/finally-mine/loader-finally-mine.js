@@ -56,7 +56,7 @@
     })();
 
   var MIN_MS = 1200;     // l'écran reste au moins ça (pas de flash)
-  var MAX_MS = 7000;     // au plus ça : après, on lâche l'écran et le jeu finit de charger derrière
+  var MAX_MS = 30000;    // secours seulement : normalement l'écran part quand le monde appelle finish()
   var CELLS = 20;        // nombre de carrés de la barre (comme le loader des autres mondes)
   var t0 = Date.now(), active = true, closing = false, root, cells = [], msg, lastCells = -1, queue = [];
 
@@ -104,7 +104,7 @@
   }
   function tick() {   // barre qui avance doucement (rien n'est téléchargé ici : c'est juste le temps qui passe)
     if (!active) return;
-    var k = (Date.now() - t0) / MAX_MS;
+    var k = (Date.now() - t0) / 7000;   // vitesse de la barre, indépendante de la limite de secours
     setCells(0.06 + 0.88 * (1 - Math.exp(-k * 3)));
     if (msg && k > 0.6) msg.textContent = 'Waking up…';
   }

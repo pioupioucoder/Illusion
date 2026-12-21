@@ -1367,7 +1367,7 @@ export function buildTV(scene, o) {
                     if (testing) return;
                     testing = true; label.textContent = '⏳ Opening…';
                     onOk(input.value.trim()).then(
-                        book => { if (!lockOpen) return; close(); showBook(book); },
+                        book => { if (!lockOpen) return; close(); showBook(Object.assign({}, book, { skipCover: true })); },
                         err => {
                             testing = false; input.value = ''; input.focus();
                             label.textContent = err && err.message === 'FICHIER' ? '⚠️ .bin file not found' : '❌ Wrong code';
@@ -1387,7 +1387,9 @@ export function buildTV(scene, o) {
             function openBook(i) {
                 const def = bookDefs[i];
                 if (!def) return;
-                if (def.locked) { askBookCode(code => unlockBook(def, code)); return; }
+                if (def.locked) { if (!bookReader) bookReader = createBookReader();
+                    bookReader.open(Object.assign({}, def, { onCover: () => askBookCode(code => unlockBook(def, code)) }));
+                    return; }
                 showBook(def);
             }
             function showBook(def) {
@@ -1481,14 +1483,6 @@ export function buildTV(scene, o) {
                     tableGroup.add(m);
                     bx += m.userData.bw + 0.006;
                 });
-
-                // Le grimoire : un livre comme les autres (même reliure, mêmes gravures), rangé à leur suite
-                grimBook = makeBookMesh({ title: 'Grimoire', cover: { color: '#3d2463' }, pages: new Array(8) }, bookDefs.length);
-                delete grimBook.userData.book;              // il ne s'ouvre pas sur l'étagère : on le prend
-                grimBook.userData.grimoire = true;
-                grimBook.position.set(bx + grimBook.userData.bw / 2, yBot + T + grimBook.userData.bh / 2, 0.16);
-                tableGroup.add(grimBook);
-                showGrimoire();
             }
 
             // ─ Cassette mixtape (remplace la disquette) ─
@@ -1828,8 +1822,25 @@ export function buildTV(scene, o) {
                     tip.style.display = 'none';
                 }
             });
+            // Au doigt, les dos sont très fins : on prend le livre le plus proche du toucher
+            function nearestBook(ev) {
+                const r = canvas.getBoundingClientRect(), p = new THREE.Vector3();
+                let best = null, bestD = 36;                       // rayon en pixels
+                tableGroup.children.forEach(function (m) {
+                    if (typeof m.userData.book !== 'number') return;
+                    m.getWorldPosition(p);
+                    if (p.distanceTo(camera.position) > 7) return;
+                    p.project(camera);
+                    if (p.z > 1) return;
+                    const dx = r.left + (p.x + 1) / 2 * r.width - ev.clientX;
+                    const dy = r.top + (1 - p.y) / 2 * r.height - ev.clientY;
+                    const d = Math.hypot(dx, dy * 0.4);            // un livre est haut : plus de marge en hauteur
+                    if (d < bestD) { bestD = d; best = m; }
+                });
+                return best;
+            }
             canvas.addEventListener('click', function (ev) {
-                const o = pick(ev);
+                const o = pick(ev) || (isTouch ? nearestBook(ev) : null);
                 if (!o) return;
                 if (o.userData.disk) {
                     // Plus de lecture directe : gros plan de la cassette (titre lisible aussi sur téléphone), puis Jouer / Remettre

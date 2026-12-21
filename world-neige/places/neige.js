@@ -920,6 +920,12 @@ function setLight(id, on, who) {
 }
 
 // Le carnet intime d'Evelyn : même code que le livre du tiroir (objects/journal.js), autre clé de sauvegarde
+// Le carnet du JOUEUR (celui qui était dans le tiroir de la chambre de home.js) : même journal (id 'player'), rangé dans le tiroir d'Evelyn
+let playerJournal = null;
+function getPlayerJournal() {
+  if (!playerJournal) playerJournal = createJournal({ id: 'player' });
+  return playerJournal;
+}
 let evJournal = null;
 function getEvelynJournal() {
   if (!evJournal) {
@@ -1896,6 +1902,7 @@ function buildHouse(parent, opts) {
 
   const ITEMS = {};
   function addItem(id, o) { o.id = id; ITEMS[id] = o; return o; }
+  const pjFx = { hover: false, update: null };      // le carnet du joueur dans le tiroir d'Evelyn : survol (souris) + lueur, remplis plus bas
 
   // Sièges : on s'assoit en cliquant dessus (zone de clic invisible autour du meuble)
   const SITS = {};
@@ -2757,6 +2764,50 @@ function buildHouse(parent, opts) {
         label: function () { return 'READ NOTEBOOK'; },
         fn: function () { getEvelynJournal().open(); }
       });
+
+      // ── le carnet du JOUEUR, rangé dans le tiroir de chevet (visible et cliquable seulement tiroir ouvert) ──
+      const pj = new THREE.Group();
+      pj.position.set(0.04, -0.035, -0.15);                       // repère du tiroir : posé sur le fond (le carnet d'Evelyn, lui, reste sur le dessus)
+      pj.rotation.y = 0.12;
+      pj.userData.use = 'playerdiary';
+      drawer.add(pj);
+      const pjLeather = new THREE.MeshStandardMaterial({ color: 0x4a111c, roughness: 0.7, emissive: 0xffc470, emissiveIntensity: 0 });
+      const pjPages = new THREE.MeshStandardMaterial({ color: 0xe8dcbc, roughness: 0.9, emissive: 0xffc470, emissiveIntensity: 0 });
+      [[0.17, 0.006, 0.25, pjLeather, 0, -0.017], [0.172, 0.006, 0.252, pjLeather, 0, 0.017], [0.010, 0.040, 0.252, pjLeather, -0.080, 0], [0.155, 0.028, 0.238, pjPages, 0.0025, 0]].forEach(function (b) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b[0], b[1], b[2]), b[3]);
+        m.position.set(b[4], b[5], 0);
+        pj.add(m);
+      });
+      const pjHit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.3), new THREE.MeshBasicMaterial());
+      pjHit.visible = false;
+      pj.add(pjHit);
+      // halo doux au-dessus du livre (comme dans la chambre de home.js)
+      const hc = document.createElement('canvas'); hc.width = hc.height = 128;
+      const hg = hc.getContext('2d'), hgr = hg.createRadialGradient(64, 64, 2, 64, 64, 62);
+      hgr.addColorStop(0, 'rgba(255,214,140,1)'); hgr.addColorStop(0.35, 'rgba(255,190,100,0.45)'); hgr.addColorStop(1, 'rgba(255,170,80,0)');
+      hg.fillStyle = hgr; hg.fillRect(0, 0, 128, 128);
+      const pjHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      pjHalo.scale.set(0.55, 0.55, 1);
+      pjHalo.position.set(0, 0.06, 0);
+      pjHalo.raycast = function () {};                           // le halo n'intercepte jamais les clics
+      pj.add(pjHalo);
+      // Pas de bouton : tiroir ouvert, le livre brille doucement ; on le survole = il brille plus fort ; clic = il s'ouvre (comme avant)
+      addItem('playerdiary', {
+        rooms: ['bedroom'], x: nx, z: nz, range: 2.4, silent: true,
+        enabled: function () { return drawerOp.t > 0.85; },
+        label: function () { return 'JOURNAL'; },
+        fn: function () { pjFx.hover = false; getPlayerJournal().open(); }
+      });
+      let pjGlow = 0, pjClock = 0;
+      pjFx.update = function (dt) {
+        dt = Math.min(dt || 0, 0.1); pjClock += dt;
+        const jo = !!(playerJournal && playerJournal.isOpen());
+        const target = (drawerOp.t > 0.85 && !jo) ? (pjFx.hover ? 0.75 : 0.16 + 0.1 * Math.sin(pjClock * 2.2)) : 0;
+        pjGlow += (target - pjGlow) * Math.min(1, dt * 8);
+        const g = Math.max(0, pjGlow);
+        pjLeather.emissiveIntensity = g * 0.9; pjPages.emissiveIntensity = g * 0.9;
+        pjHalo.material.opacity = Math.min(1, g * 0.9);
+      };
     })();
   }
 
@@ -3327,7 +3378,7 @@ function buildHouse(parent, opts) {
     // Un nouvel objet créé avec addItem(...) apparaît donc tout seul dans sa perception, sans rien changer dans ce bloc.
     // Le jeu est branché sur son cerveau par window.BadTherapistBridges (evelyn-core.js lit ce tableau : capacités, perception, exécution).
     const ROOM_NAME = { waiting: 'waiting room', corridor: 'corridor', session: 'session room', bedroom: 'bedroom', outside: 'outside' };
-    const NOT_FOR_HER = { 'bell': 1, 'sit:seat': 1, 'gun': 1 };           // la sonnette est dehors, la chaise d'en face est celle des patients
+    const NOT_FOR_HER = { 'bell': 1, 'sit:seat': 1, 'gun': 1, 'playerdiary': 1 };           // la sonnette est dehors, la chaise d'en face est celle des patients
     const evHeard = [];                                          // ce qu'elle a entendu depuis sa dernière réflexion
     const evTouched = {};                                        // objets qu'elle vient d'utiliser elle-même (pas de « quelqu'un a changé... »)
     let evSnap = null;
@@ -4669,7 +4720,7 @@ function buildHouse(parent, opts) {
     // ── clic / survol (souris et doigt) ──
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
-    function modalOpen() { return reader.isOpen() || talk.isOpen() || evJ.isOpen(); }
+    function modalOpen() { return reader.isOpen() || talk.isOpen() || evJ.isOpen() || !!(playerJournal && playerJournal.isOpen()); }
     function busyWorld() { return !!(opts.isBusy && opts.isBusy()); }
 
     function ray(ev) {
@@ -4704,9 +4755,10 @@ function buildHouse(parent, opts) {
     canvasEl.addEventListener('mousemove', function (ev) {
       const p = pick(ev);
       hoverBook = p && p.use === 'book' ? p.idx : -1;
+      pjFx.hover = !!(p && p.use === 'playerdiary');
       if (p) canvasEl.style.cursor = 'pointer';
     });
-    canvasEl.addEventListener('mouseleave', function () { hoverBook = -1; });
+    canvasEl.addEventListener('mouseleave', function () { hoverBook = -1; pjFx.hover = false; });
 
     let downX = 0, downY = 0;                       // on ignore le clic qui termine un glissé (regard autour de soi)
     canvasEl.addEventListener('pointerdown', function (ev) { downX = ev.clientX; downY = ev.clientY; });
@@ -5039,7 +5091,7 @@ function buildHouse(parent, opts) {
             for (let i = 0; i < ids.length; i++) {
               const it = ITEMS[ids[i]];
               if (it.rooms.indexOf(zone) === -1) continue;
-              if (it.enabled && !it.enabled()) continue;
+              if (it.silent || (it.enabled && !it.enabled())) continue;      // silent = pas de bouton (le carnet du tiroir se clique directement)
               const dd = Math.hypot(l.x - it.x, l.z - it.z);
               if (dd <= it.range) hub.request(it.id, it.label(), it.fn, dd);
             }
@@ -5129,6 +5181,7 @@ function buildHouse(parent, opts) {
       }
 
       if (interiorUpdate) interiorUpdate(dt, time);
+      if (pjFx.update) pjFx.update(dt);
     }
   };
 }
