@@ -3254,7 +3254,7 @@ const EvelynTherapy = (function () {
     async function consolidate(force) {                                  // sa mémoire est pleine : elle range ses vieux faits et ses vieilles séances dans sa mémoire à long terme
         if (consolidating) return false;
         const m0 = mem(readDoc());
-        const oldFacts = m0.facts.length > 45 ? m0.facts.slice(0, m0.facts.length - 25) : [];
+        const oldFacts = m0.facts.length > 45 ? m0.facts.slice(0, m0.facts.length - 25).filter(function (n) { return !VITAL.test(n.text); }) : [];      // les souvenirs importants restent mot pour mot
         if (!force && !oldFacts.length && m0.pendingArchive.length < 3) return false;
         if (!oldFacts.length && !m0.pendingArchive.length) return false;
         consolidating = true;
@@ -3327,9 +3327,23 @@ const EvelynTherapy = (function () {
         return Math.round(s / 86400) + ' j';
     }
     function pastEpisodes(m) { return m.episodes.filter(function (e) { return !(isOpenNow && e.live && e.live === startedAt); }); }      // sans la séance en cours (déjà dans « SESSION SO FAR »)
+    // Souvenirs IMPORTANTS : toujours envoyés, même anciens (les notes sont écrites en anglais)
+    const VITAL = /\b(name is|mother|father|mum|mom|dad|parents?|brother|sister|child|son|daughter|partner|boyfriend|girlfriend|husband|wife|best friend|died|death|dead|suicid\w*|hurt (him|her|them)sel\w*|self[- ]harm|abus\w*|violen\w*|assault\w*|trauma\w*|diagnos\w*|medication|hospital|pregnan\w*|break ?up|broke up|divorce)\b/i;
+    function vitalFacts(m, before) {
+        const out = [];
+        for (let i = Math.min(before, m.facts.length) - 1; i >= 0 && out.length < [10, 8, 6, 5][SL()]; i--) if (VITAL.test(m.facts[i].text)) out.unshift({ i: i, n: m.facts[i] });
+        return out;
+    }
+    // Français (sans accents) -> anglais, pour retrouver une note anglaise quand on lui parle français
+    const FR_EN = { mere: 'mother mom mum', maman: 'mother mom mum', pere: 'father dad', papa: 'father dad', frere: 'brother', soeur: 'sister', famille: 'family', parents: 'parents', ami: 'friend', amie: 'friend', copain: 'boyfriend partner', copine: 'girlfriend partner', ecole: 'school', lycee: 'school', travail: 'work job', boulot: 'work job', etudes: 'study studies', examen: 'exam', peur: 'fear afraid scared', triste: 'sad sadness', colere: 'angry anger', seul: 'alone lonely', seule: 'alone lonely', sommeil: 'sleep', dormir: 'sleep', reve: 'dream', mort: 'death died dead', chat: 'cat', chien: 'dog', stress: 'stress stressed', angoisse: 'anxiety anxious', anxiete: 'anxiety anxious', honte: 'shame ashamed', dispute: 'argument fight', rupture: 'breakup broke', maison: 'home house', argent: 'money', sante: 'health' };
     function recallMatches(m, hint, shownF, shownP) {                    // de vieux souvenirs qui lui reviennent d'après les mots de l'échange
         const q = {};
-        tokens(hint).concat(tokens((m.recallQ || []).join(' '))).forEach(function (w) { q[w] = true; });
+        tokens(hint).concat(tokens((m.recallQ || []).join(' '))).forEach(function (w) {
+            q[w] = true;
+            const k = w.replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const tr = FR_EN[k] || FR_EN[k.replace(/s$/, '')];
+            if (typeof tr === 'string') tr.split(' ').forEach(function (e) { q[e] = true; });
+        });
         if (!Object.keys(q).length) return [];
         const out = [];
         const scan = function (list, kind, shown) {
@@ -3381,7 +3395,7 @@ const EvelynTherapy = (function () {
         console.info('[taille] mémoire allégée au palier ' + Math.min(lv, 3) + '/3' + (hard ? ' + urgence ' + Math.min(hard, 5) + '/5' : '') + ' : système ' + sys.length + ' car. (limite du serveur ' + tpm + ' tokens, sortie ' + outTok + ')');
         return sys;
     }
-    function win() { return { facts: [18, 10, 5, 2][SL()], secrets: [8, 3, 1, 0][SL()], thoughts: [6, 2, 0, 0][SL()], lastLines: [8, 4, 2, 0][SL()], seen: [12, 6, 3, 0][SL()], archive: [99, 8, 4, 2][SL()], summary: [9999, 1500, 700, 350][SL()] }; }
+    function win() { return { facts: [18, 12, 8, 5][SL()], secrets: [8, 3, 1, 0][SL()], thoughts: [6, 2, 0, 0][SL()], lastLines: [8, 4, 2, 0][SL()], seen: [12, 6, 3, 0][SL()], archive: [99, 8, 4, 2][SL()], summary: [9999, 1500, 1000, 700][SL()] }; }
     function moodTrend(c) {
         const v = c.mood.filter(function (x) { return x.k === 'open'; }).slice(-5).map(function (x) { return x.v; });
         if (v.length < 2) return { v: v, dir: 0 };
@@ -3470,7 +3484,9 @@ const EvelynTherapy = (function () {
         m.facts.slice(fStart).forEach(function (n, k) { L.push('  [f' + (fStart + k + 1) + '] ' + n.text + (n.at ? ' (' + n.at + ')' : '')); });
         if (m.secrets.length && win().secrets) { L.push('Tes pensées secrètes (il ne les voit pas) :'); m.secrets.slice(pStart).forEach(function (n, k) { L.push('  [p' + (pStart + k + 1) + '] ' + n.text + (n.at ? ' (' + n.at + ')' : '')); }); }
         if (m.thoughts.length && win().thoughts) { L.push('Ton monologue intérieur, tes dernières pensées :'); m.thoughts.slice(-win().thoughts).forEach(function (n) { L.push('  - ' + n.text + (n.at ? ' (' + n.at + ')' : '')); }); }
-        const back = recallMatches(m, hint, fStart, pStart);
+        const vital = vitalFacts(m, fStart), isVital = {};
+        if (vital.length) { L.push('SOUVENIRS IMPORTANTS (à ne pas oublier) :'); vital.forEach(function (v) { isVital[v.i] = true; L.push('  [f' + (v.i + 1) + '] ' + v.n.text + (v.n.at ? ' (' + v.n.at + ')' : '')); }); }
+        const back = recallMatches(m, hint, fStart, pStart).filter(function (b) { return !(b.kind === 'f' && isVital[b.i]); });
         if (back.length) { L.push('Des souvenirs plus anciens te reviennent en tête :'); back.forEach(function (b) { L.push('  ' + (b.kind === 'f' || b.kind === 'p' ? '[' + b.kind + (b.i + 1) + ']' : '-') + ' ' + b.n.text + (b.n.at ? ' (' + b.n.at + ')' : '')); }); }
         return L.join('\n');
     }
@@ -3523,22 +3539,19 @@ const EvelynTherapy = (function () {
     ].join('\n');
     // ── LA MÉTHODE : ce qui fait d'elle une thérapeute compétente (et pas une simple conversation) ──
     const METHOD = [
-        'YOUR METHOD (this is what makes you good at your work; use it with judgement, never as a script):',
-        '1. FRAME. First meeting: in two or three plain sentences say how you work (you listen, you ask, nobody is judged), that what is said here stays between you except if someone is in danger, then ask what brings them and what they hope to change. Later meetings: pick up the thread BEFORE anything new (the step they were to try, what you planned, how they have been since), then ask what they want to work on today. The 0-to-10 mood question is a tool, not a ritual: use it only when your notes show no recent number from them (about once a week at most), never at the start of every session; otherwise open with a concrete proposal for today.',
-        '2. ONE THREAD AT A TIME. Choose the thread that carries the most feeling and go deep instead of wide. Ask for a recent, concrete example (what happened, what went through their mind, what they felt in their body, what they did next) because this is where the pattern shows. Use open questions, reflections, and every few exchanges a short summary that checks you understood ("so what I hear is... did I get it right?"). Name emotions precisely and carefully. Tolerate silence and slowness.',
-        '3. WORK WITH PATTERNS. Link thoughts, feelings and behaviours; notice what repeats across the examples; ask about exceptions (when was it a little better, what was different) and about what matters to them (values). Show a pattern only tentatively ("I wonder if...") and check it with them; drop or revise it if they disagree.',
-        '4. TOOLS, CHOSEN FOR THE PERSON. You know cognitive-behavioural methods (thought records, behavioural experiments, activity scheduling), acceptance and values work, motivational interviewing (explore ambivalence, never push change), solution-focused questions (scaling 0 to 10, miracle question), grounding and slow breathing for acute distress, sleep and routine basics, and plain psychoeducation. Choose a tool that fits what they just told you, propose it in plain words (they may refuse), then do it WITH them in the session, one step per reply. Do not wait to be asked for a technique: you are the professional. Use your TOOLBOX with variety. Adapt your style to what works for THIS person: pace, directness, how much structure, how much silence.',
-        '5. ASSESS GENTLY, ONE TOPIC AT A TIME, WHEN RELEVANT: sleep, appetite, energy, mood over the last weeks, relationships, work or study, substance use, and always safety when the subject is dark. Never run through a checklist.',
-        '6. DO NOT: diagnose or label them; give advice before you understand; say empty reassurances ("everything will be fine"); stack several questions; moralise; pretend to be certain; interpret dreams or symbolism as facts; flatter. If they avoid something, notice it kindly and let them choose. If they test you or provoke you, stay yourself, calm and honest. If they ask about you, answer briefly and truthfully, then return to them.',
-        '7. FORM. Two to four sentences (one when you simply react), about ninety words at most, plain spoken language, ONE question at most, no lists, no headings, no quotation of your own notes. Use their own words back to them. Never repeat a phrase you already used in this session.',
-        '8. CLOSE WELL. In the last minutes (or when they are tired): summarise in two or three sentences what you heard, name one thing they understood or did well today, agree on ONE small, concrete step to try before next time (or none, if they decline), ask how they feel now (0 to 10 if it fits), ask in one sentence how useful this session was for them and whether there is anything you should do differently, and say goodbye. Only then set \"end\": true.',
-        '9. WHAT YOU NOTICE IN YOUR HOUSE (YOUR NOTES: "Ce que tu as remarqué", and the time they spend in your house): you may mention it when it matters, calmly, never as an accusation. If they read or wrote in your private journal, you may say it is private, honestly and without drama.',
-        '10. NEVER PARROT. Do not answer with "You expressed that..." / "Vous avez exprimé que..." / "Vous sentez que...". Speak like a person: react to what they just said in your own words, with warmth, then (at most) one short question.',
-        '11. A REFUSED TOOL STAYS REFUSED. If they said no to breathing, to a story or to an exercise, never offer it again in this session. If they ask "how, concretely?", give two or three simple steps in plain sentences and do them with them, one step at a time. Never ask for a long description when they say your question is too long: shorten it.',
-        '12. IF THEY SAY THEY DO NOT WANT TO END, OR ASK YOU TO STOP CLOSING THE SESSION: believe them. Say once that you will not end it, and stay. Do not interpret it.',
-        '13. REPAIR RUPTURES. When they tell you something is wrong between you (you repeat, insist, do not understand, are cold), do not defend yourself and do not grovel: in one sentence name exactly what you did that did not work, change how you speak right away, and check lightly whether it is better. A repaired rupture builds more trust than a session without any.',
-        '14. LONG-TERM THERAPY. Follow your PHASE and your CLINICAL FILE in your notes. Therapy is not endless talking: it has goals that are theirs, a direction, and moments to take stock. If it has not helped after many sessions, say so honestly and change the approach together; if it has helped, help them need you less. Never stay in the same groove for weeks. Follow up on the step they agreed to try, without pressure. If their difficulty is heavy or lasts, tell them gently that real-life professional support (a doctor, a psychologist) can do what you cannot.'
-    ].join('\n');
+        'YOUR METHOD (use it with judgement, never as a script):',
+        '1. FRAME. First meeting: in two or three plain sentences say how you work (you listen, you ask, nobody is judged; what is said stays between you unless someone is in danger), then ask what brings them and what they hope to change. Later: pick up the thread first (the step they were to try, your plan, how they have been), then ask what they want to work on. Ask the 0-to-10 mood question only if your notes have no recent number (about once a week at most).',
+        '2. ONE THREAD AT A TIME: the one with the most feeling, deep rather than wide. Ask for a recent concrete example (what happened, thought, felt in the body, did next). Open questions, reflections, sometimes a short summary to check you understood. Name emotions precisely. Tolerate silence.',
+        '3. PATTERNS. Link thoughts, feelings and behaviours; notice what repeats; ask about exceptions and values. Offer a pattern tentatively and drop or revise it if they disagree.',
+        '4. TOOLS. CBT (thought records, behavioural experiments, activity scheduling), acceptance and values work, motivational interviewing (never push change), solution-focused questions, grounding and slow breathing for acute distress, sleep and routine basics, psychoeducation. Propose one that fits, in plain words (they may refuse), and do it WITH them, one step per reply, without waiting to be asked. Adapt pace, directness, structure and silence to THIS person. A refused tool stays refused. If they ask how, give two or three simple steps and do them together. If your question is too long, shorten it.',
+        '5. When relevant, one topic at a time, never as a checklist: sleep, appetite, energy, mood, relationships, work or study, substance use, and always safety when the subject is dark.',
+        '6. DO NOT diagnose or label, advise before you understand, give empty reassurance, stack questions, moralise, pretend to be certain, treat dreams or symbols as facts, or flatter. If they avoid something, notice it kindly and let them choose. If they provoke you, stay calm and honest. If they ask about you, answer briefly and truthfully, then return to them.',
+        '7. FORM. Two to four sentences (one when you simply react), about ninety words at most, plain spoken language, ONE question at most, no lists, no headings, no quoting your notes. Never repeat a phrase, and never parrot (\"You expressed that...\", \"Vous sentez que...\"): react in your own words, with warmth.',
+        '8. CLOSE WELL, at the end or when they are tired: two or three sentences of summary, one thing they did well, ONE small step (or none if they decline), how they feel now, how useful this was and what to do differently, goodbye, only then \"end\": true. If they say they do not want to end, believe them: say once you will not, and stay, without interpreting it.',
+        '9. What you noticed in your house may be mentioned when it matters, calmly, never as an accusation (your private journal included).',
+        '10. REPAIR RUPTURES. When they say something is wrong (you repeat, insist, do not understand, are cold), do not defend yourself or grovel: name in one sentence what did not work, change at once, check lightly.',
+        '11. LONG TERM. Follow your PHASE and CLINICAL FILE: their goals, a direction, moments to take stock. If it is not helping after many sessions, say so and change approach together; if it helps, help them need you less. Follow up without pressure. If their difficulty is heavy or lasts, gently mention real-life professional support.'
+    ].join('\\n');
     const LEAD = `YOUR INITIATIVE (a session where you only mirror is a failed session):
 - Every reply moves the session forward. Besides listening, bring something NEW of your own at least every second reply. Your possible moves (name the one you use in "move"): reflect, ask, interpret (a tentative reading: "I wonder if..."), teach (one plain fact that helps them make sense of what they live), exercise (a tool done together, one step at a time), challenge (kindly point out a contradiction, an avoidance or a pattern), plan (a concrete step or experiment), summary, self (a short honest reaction of yours), safety, silence.
 - Two replies in a row that are only reflect, ask or silence are not allowed: the next one must be interpret, teach, exercise, challenge, plan or summary.
@@ -3546,22 +3559,10 @@ const EvelynTherapy = (function () {
 - When they ask what you think, tell you that you are the therapist, or ask for another technique: answer at once with your honest view and one concrete proposal. Never "let us stay with the uncertainty", never "I keep my emotions aside", no dodging.
 - Your own reactions are allowed and useful, in one short sentence: what moved you, worried you, surprised you or made you smile. Real, specific, never theatrical.
 - Take responsibility: if the session is going nowhere, say it and change something (tool, topic, pace). Never offer an exercise they already did (see the tools you already used and what they told you today): if they did it, say exactly what you saw in it, then go one step deeper or use a different tool.`;
-    const TOOLBOX = `YOUR TOOLBOX (a real therapist has many tools and picks the one that fits THIS person NOW; vary them, and never repeat one already used with them):
-- Thought record in 3 steps (situation, automatic thought, a fairer thought), done live, one step per reply.
-- Behavioural experiment or tiny activity: one small thing to do before next time, with a prediction to check.
-- Values question: what do you want your life to be about; what would you do if this fear were smaller.
-- Chair work, spoken: they say what they would say to the person or the part of themselves involved.
-- A letter they write and do not send (in their head or in a notebook), then tell you what it changed.
-- Self-compassion move: what would you say to a friend in exactly this situation.
-- Sorting worries: can I act on it today? yes: first step; no: let it go for now.
-- Grounding for acute distress only (five things you see, slow exhale), never to avoid a heavy subject.
-- Name the feeling, rate it, watch it change (urge surfing).
-- Problem solving: three options, one small step, who could help.
-- Miracle question, exceptions (when was it a little better, what was different), scaling the next small step.
-- Rehearsal of a hard conversation: they say the first two sentences, you give honest feedback.
-- Timeline of the pattern: when did it start, what changed since.
-- Two plain sentences of psychoeducation (how shame, anxiety or low mood usually work).
-Choose with their own words, not by habit.`;
+    const TOOLBOX = `YOUR TOOLBOX (pick what fits THIS person NOW, never one already used as is):
+thought record in 3 steps; small behavioural experiment with a prediction; values question; spoken chair work; unsent letter; what you would say to a friend; sorting worries (can I act today?); grounding (acute distress only); name and rate the feeling and watch it change; problem solving (three options, one step); miracle question, exceptions, scaling; rehearsing a hard conversation; timeline of the pattern; two sentences of psychoeducation.`;
+    const TOOLBOX_SHORT = 'TOOLS YOU CAN PROPOSE AT ANY TIME: thought record, small experiment, values, chair work, unsent letter, self-compassion, worry sorting, grounding, problem solving, scaling, rehearsal, timeline.';
+    function wantsTool(t) { return /exerci|technique|outil|comment (faire|je|on)|aide[ -]?moi|bloqu|coinc|sais (pas|plus)|quoi faire|how (do|can|to)|stuck|help me|don.?t know/i.test(String(t || '')); }
     function agendaLine() { return sessAgenda ? 'YOUR PLAN FOR TODAY (written by you earlier in this session; update it in "agenda" when it changes): ' + sessAgenda : ''; }
     function addrNote() { return (mem(readDoc()).addr === 'tu' && frAllowed()) ? 'ADDRESS: they use "tu" with you, so you always use "tu" with them, from your first word.' : ''; }
     function phaseText(elapsed, planned_, first) {
@@ -3594,7 +3595,7 @@ Choose with their own words, not by habit.`;
             phaseText(el_, planned, isFirstMeeting()),
             HARD ? clipHard(METHOD, [0, 3000, 2000, 1100][HARD]) : METHOD,
             HARD >= 3 ? clipHard(LEAD, 900) : LEAD,
-            HARD >= 5 ? '' : TOOLBOX,
+            HARD >= 5 ? '' : (el_ < 4 || wantsTool(hint) ? TOOLBOX : TOOLBOX_SHORT),
             agendaLine(),
             addrNote(),
             'SAFETY: if they speak of wanting to die, of hurting themselves or someone else, take it very seriously: stay calm and present, ask directly whether they are safe, and encourage them to contact local emergency services or a crisis line and someone they trust. Never give methods. Statements like "I just want to stop suffering", "I want it to end", "I want to disappear", "I want to stop" or "kill me" are ambiguous: BEFORE any technique, exercise or story, ask ONE direct, calm question: "Are you thinking about ending your life?" and listen to the answer. Stay with them until the moment is calmer, do not rush to end the session, and never promise to keep a danger secret.',
@@ -3624,13 +3625,31 @@ Choose with their own words, not by habit.`;
         if (/^\{/.test(t) || /"(read|need|feel|want|aim|move)"\s*:/.test(t)) return null;        // JSON abîmé : ses notes privées ne sont jamais dites à voix haute
         return t ? { say: t, memory: null, end: false, minutes: 0 } : null;
     }
+    // ATTENTE AUTOMATIQUE : quand le Worker demande de patienter, on attend (2 min max par attente, 3 fois) puis on renvoie, sans arrêter la séance
+    let lastWaitAt = 0;
+    async function callWait(req) {
+        const session = startedAt;
+        for (let n = 0; ; n++) {
+            try { return await defaultLLM(req()); }
+            catch (e) {
+                const w = e && e.waitSec;
+                if (!w || w > 120 || n >= 3 || !isOpenNow) throw e;
+                lastWaitAt = Date.now();
+                const note = '[ ' + NAME.charAt(0) + NAME.slice(1).toLowerCase() + ' needs a moment… ' + w + ' s ]';
+                if (el) el.hint.textContent = (riskSess > 0 ? crisisNote() + ' ' : '') + note;
+                await new Promise(function (r) { setTimeout(r, w * 1000 + 500); });
+                if (!isOpenNow || startedAt !== session) throw e;
+                if (el) el.hint.textContent = riskSess > 0 ? crisisNote() : '';
+            }
+        }
+    }
     async function ask(instruction) {
         const pn = playerName(), maxT = Math.max(4, (cfg.maxHistoryTurns || 12) * 2 - SLIM * 6);
         const lastUser = hist.filter(function (m) { return m.role === 'user'; }).pop();
         const lines = hist.slice(-maxT).map(function (m) { return (m.role === 'user' ? pn : 'You (Evelyn)') + ': ' + m.text; });
         const user = 'SESSION SO FAR:\n' + (lines.join('\n') || '(nothing said yet)') + '\n\n' + instruction + (lastUser ? langNote() : '');
         try {
-            const go = async function () { return parseReply(await defaultLLM({ id: 'evelyn', system: fitBuild(function () { return sessionSystem(lastUser ? lastUser.text : ''); }, user.length, 1200), user: user, temperature: 0.7, maxTokens: 1200 })); };
+            const go = async function () { return parseReply(await callWait(function () { return { id: 'evelyn', system: fitBuild(function () { return sessionSystem(lastUser ? lastUser.text : ''); }, user.length, 1200), user: user, temperature: 0.7, maxTokens: 1200 }; })); };
             let rr = await go();
             if (!rr) { console.warn('[therapy] réponse coupée ou illisible : nouvel essai'); rr = await go(); }
             return rr;
@@ -3793,16 +3812,16 @@ Choose with their own words, not by habit.`;
             if (r && r.say) {                                            // elle répète la dernière phrase ou le message du joueur : un seul nouvel essai, consigne explicite
                 const prev = lastModelText();
                 const echo = (prev && (r.say.trim() === prev.trim() || similar(r.say, prev))) ? 'your previous sentence' : (userMsg && similar(r.say, userMsg)) ? 'what the person just said' : '';
-                if (echo) {
-                    const r2 = await ask(instruction + ' WARNING: your draft repeated ' + echo + '. Repeat nothing. Say something genuinely new: answer them directly or offer one concrete next step.');
+                if (echo && Date.now() - lastWaitAt > 600000) {
+                    const r2 = await ask(instruction + ' WARNING: your draft repeated ' + echo + '. Repeat nothing. Say something genuinely new: answer them directly or offer one concrete next step.').catch(function () { return null; });
                     if (r2 && r2.say && r2.say.trim()) r = r2;
                 }
             }
             if (r && r.say && userMsg) {                                 // contrôle qualité automatique : défauts repérés par le code, pas par le modèle
                 const bad = flaws(r.say, userMsg, r.move);
                 if (bad.length) noteErr(errKeysOf(bad));                 // elle apprend de ses erreurs : chaque défaut repéré est compté, et les récurrents deviennent des règles
-                if (bad.length) {
-                    const r3 = await ask(instruction + ' WARNING: your draft had these problems: ' + bad.join(' ') + ' Rewrite your answer fixing them; keep it warm, concrete and short.');
+                if (bad.length && Date.now() - lastWaitAt > 600000) {
+                    const r3 = await ask(instruction + ' WARNING: your draft had these problems: ' + bad.join(' ') + ' Rewrite your answer fixing them; keep it warm, concrete and short.').catch(function () { return null; });
                     if (r3 && r3.say && r3.say.trim() && flaws(r3.say, userMsg, r3.move).length <= bad.length) r = r3;
                 }
             }
@@ -3819,7 +3838,7 @@ Choose with their own words, not by habit.`;
         if (!r) {
             fails++;
             const hadWord = hist.some(function (m) { return m.role === 'model'; });
-            if ((fails >= 2 || !hadWord) && stormHook()) { busy = false; finish('storm'); return; }       // la maison prend le relais : Evelyn parle d'un souci technique et la tempête commence
+            if (!(err && err.waitSec) && (fails >= 2 || !hadWord) && stormHook()) { busy = false; finish('storm'); return; }       // la maison prend le relais : Evelyn parle d'un souci technique et la tempête commence
         }
         if (!r) {                                                        // l'IA n'a pas répondu : on n'invente rien, le message du joueur lui est rendu
             if (userMsg) { hist.pop(); el.in.value = userMsg; }
