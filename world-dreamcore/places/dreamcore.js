@@ -1799,47 +1799,19 @@ export function createDreamcore(o) {
   }
   const WINSPOT = { x: WIN.x + 1.3, z: -hd + 1.1 };                          // où il t'attend, près de la fenêtre
   const FRAME_PTS = [onWall(178, 72, 0.01), onWall(566, 122, 0.01)];
-  const walk = makeWalker(); let hop = 0;
+  const walk = makeWalker(); let hop = 0, lastState = '';
   function guideCat(dt) {
     if (!cat || !o.place) return;
     const p = camera.position;
     cat.userData.dream = true; cat.visible = true;
-    let wx, wy = 0, wz, face, moved = 0;
-    if (state === 'hill') {
-      const lx = p.x - HILL.x + off.x, lz = p.z - HILL.z + off.z, d = START - lz;
-      if (!catV || Math.hypot(catV.x - lx, catV.z - lz) > 30) catV = { x: lx + 1, z: lz - 5 };
-      let tx, tz;
-      if (Math.abs(lx - roadX(d)) > 14) { tx = lx + 1.2; tz = lz - 2.5; }              // tu es loin de la route : il vient te chercher
-      else if (d > DIST - 6.6) { tx = DOORX + 1.8; tz = DOORZ + 2.2; }                 // près de la porte : il t'attend à côté
-      else { const a = clamp(d + 5, 0, DIST - 1.6); tx = roadX(a) + 0.9; tz = START - a; }   // sinon : 5 m devant toi, sur la route
-      const ox = catV.x, oz = catV.z; moved = moveToward(catV, tx, tz, dt, 4.2);
-      face = moved > 0.002 ? Math.atan2(catV.x - ox, catV.z - oz) : Math.atan2(lx - catV.x, lz - catV.z);
-      wx = HILL.x + catV.x - off.x; wz = HILL.z + catV.z - off.z; wy = height(catV.x, catV.z);
-    } else if (state === 'room') {
-      const lx = p.x - ROOM.x, lz = p.z - ROOM.z;
-      if (!catP) catP = { x: clamp(lx + 0.9, -hw + 0.5, hw - 0.5), z: clamp(lz - 1.2, -hd + 0.6, hd - 0.6) };
-      const wd = Math.hypot(lx - WINSPOT.x, lz - WINSPOT.z);
-      let tx = WINSPOT.x, tz = WINSPOT.z;
-      if (wd > 4.5) { tx = lx + (WINSPOT.x - lx) / wd * 3; tz = lz + (WINSPOT.z - lz) / wd * 3; }
-      tx = clamp(tx, -hw + 0.5, hw - 0.5); tz = clamp(tz, -hd + 0.6, hd - 0.6);
-      const ox = catP.x, oz = catP.z; moved = moveToward(catP, tx, tz, dt, 3.2);
-      obstacles.forEach(c => { const dx = catP.x - c.x, dz = catP.z - c.z, dd = Math.hypot(dx, dz), m = c.r + 0.3; if (dd < m && dd > 1e-4) { catP.x = c.x + dx / dd * m; catP.z = c.z + dz / dd * m; } });
-      face = moved > 0.002 ? Math.atan2(catP.x - ox, catP.z - oz) : Math.atan2(lx - catP.x, lz - catP.z);
-      wx = ROOM.x + catP.x; wz = ROOM.z + catP.z;
-    } else {                                                                            // le parc : il reste près de toi
-      const lx = p.x - park.position.x, lz = p.z - park.position.z;
-      if (!catV || Math.hypot(catV.x - lx, catV.z - lz) > 8) catV = { x: lx + 0.5, z: lz - 1.1 };
-      const tx = parc.zone() === 'arc' ? clamp(lx + 0.5, -0.6, 1.6) : (parc.inArc() ? clamp(lx + 0.35, -1.2, 1.3) : lx + 1.1), tz = lz - 1.1;
-      const ox = catV.x, oz = catV.z; moved = moveToward(catV, tx, tz, dt, 3);
-      face = moved > 0.002 ? Math.atan2(catV.x - ox, catV.z - oz) : Math.atan2(lx - catV.x, lz - catV.z);
-      wx = park.position.x + catV.x; wz = park.position.z + catV.z;
-    }
-    catYaw = turnTo(catYaw, face, dt * 8);
+    let wx, wy, wz, moved;
     let goal = null;                                  // ce qu'il part faire devant toi
     if (state === 'room') goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
     else if (state === 'hill') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z }; }
-    const w = walk(p, p.y - EYE, dt, goal);              // la même marche partout
-    wx = w.x; wy = w.y; wz = w.z; moved = w.moved; catYaw = turnTo(catYaw, w.yaw, dt * 8);
+    if (lastState !== state) { if (lastState) walk.enter(p, p.y - EYE); lastState = state; }
+    const w = walk(p, p.y - EYE, dt, goal, camera.getWorldDirection(new THREE.Vector3()));
+    cat.visible = w.show;              // la même marche partout
+    wx = w.x; wy = w.y; wz = w.z; moved = w.moved; catYaw = w.yaw;
     // la fenêtre de la première pièce : il saute sur le rebord
     if (state === 'room' && Math.hypot(p.x - ROOM.x - WINSPOT.x, p.z - ROOM.z - WINSPOT.z) < 2.2) {
       hop = Math.min(1, hop + dt * 1.4);
@@ -1848,7 +1820,7 @@ export function createDreamcore(o) {
       catYaw = Math.atan2(p.x - wx, p.z - wz);
     } else hop = 0;
     o.place(wx, wy, wz, catYaw, moved > 0.002 ? Math.min(3.2, moved / Math.max(dt, 1e-3)) : 0);
-    cat.rotation.x = 0; cat.rotation.z = 0;
+    cat.rotation.x = 0; cat.rotation.z = hop ? 0 : w.roll;
     cat.updateMatrixWorld(true);
   }
 

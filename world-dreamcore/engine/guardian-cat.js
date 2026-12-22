@@ -255,9 +255,30 @@ function makeNav(boxes) {
 
 // ─── LE CHAT ────────────────────────────────────────────────────────────
 // UNE seule marche pour tous les mondes : il suit tes pas (escaliers, fenêtre, sauts), sans jamais se téléporter
+// ses petites activités (partagées par la marche et la pose)
+const ACT = { kind: '', t: 0, wait: 9, n: 0, say: '', bx: 0, by: 0, bz: 0 };
+const ACTS = { ahead: [4.5, 'Come see.| ...No, nothing.| I just wanted to go first.'], fly: [6, '{wave:A butterfly!}'],
+  happy: [2.2, 'I like it here with you.'], scared: [3, 'Did you hear that?| ...Stay close.'], sleepy: [4, '*yawn*| Even dreams get tired.'], wiggle: [1.3, ''] };
+function nextAct(dt, free) {
+  if (ACT.kind) { ACT.t += dt; if (ACT.t > ACTS[ACT.kind][0] || !free) { ACT.kind = ''; ACT.t = 0; ACT.wait = 9 + Math.random() * 9; } return; }
+  if (!free || (ACT.wait -= dt) > 0) return;
+  const order = ['fly', 'ahead', 'happy', 'sleepy', 'wiggle', 'ahead', 'scared', 'fly'];
+  ACT.kind = order[ACT.n++ % order.length]; ACT.say = ACTS[ACT.kind][1];
+}
 export function makeWalker() {
+  let entry = null, wait = 0, hop = 0, sx = 0, sz = 0;
   let trail = [], pos = null, prev = null, going = false, clock = 0, f = 0, hx = 0, hz = -1;
-  return function (p, floor, dt, goal) {
+  let face = null, turning = false, roll = 0, ox = 0, oz = 0, vx = 0, vz = 0, spin = 2;
+  // UNE seule orientation : à l'arrêt le corps reste tel quel (seule la tête te suit) ; il se retourne si tu passes derrière lui
+  function heading(walkYaw, toYou, dt) {
+    const diff = a => Math.atan2(Math.sin(a - face), Math.cos(a - face));
+    if (face === null) face = toYou;
+    if (walkYaw !== null) { face += diff(walkYaw) * Math.min(1, dt * 10); turning = false; return face; }
+    if (Math.abs(diff(toYou)) > 1.3) turning = true;
+    if (turning) { face += diff(toYou) * Math.min(1, dt * 5); if (Math.abs(diff(toYou)) < 0.15) turning = false; }
+    return face;
+  }
+  const walk = function (p, floor, dt, goal, look) {
     if (!pos) pos = { x: p.x + 0.9, y: floor, z: p.z - 1.2 };
     if (prev) { const mx = p.x - prev.x, mz = p.z - prev.z, m = Math.hypot(mx, mz); if (m > 0.005 && m < 1) { hx = mx / m; hz = mz / m; } }
     if (prev && Math.hypot(p.x - prev.x, p.z - prev.z) > 1.5) {          // le monde se recale : le chat se recale avec toi
@@ -282,11 +303,48 @@ export function makeWalker() {
       else { moved = 0; yaw = null; }
       if (gap < 9) trail.length = 0;
     }
-    clock = (clock + dt) % 40;
-    f += ((clock > 34 ? 1 : 0) - f) * Math.min(1, dt * 2);
-    return { x: pos.x, y: pos.y + f * (0.35 + Math.sin(clock * 3) * 0.08), z: pos.z, moved: moved,
-      yaw: moved < 0.002 || yaw === null ? Math.atan2(p.x - pos.x, p.z - pos.z) : yaw };
+    // flottement : un objet léger porté par le vent, qui tourne comme une roue, sans destination
+    clock = (clock + dt) % 30;
+    const air = clock > 20;
+    f += ((air ? 1 : 0) - f) * Math.min(1, dt * 1.2);
+    if (air) {
+      vx += (Math.random() - 0.5) * dt * 1.6 - (vx * 0.5 + ox * 0.15) * dt;      // rafales, avec un fil très lâche
+      vz += (Math.random() - 0.5) * dt * 1.6 - (vz * 0.5 + oz * 0.15) * dt;
+      ox += vx * dt; oz += vz * dt; roll += spin * dt * f;
+    } else {                                                                    // il se repose et se remet droit
+      const k = Math.min(1, dt * 1.5), full = Math.PI * 2;
+      ox -= ox * k; oz -= oz * k; vx = vz = 0; roll += Math.max(-2 * dt, Math.min(2 * dt, Math.round(roll / full) * full - roll));
+      spin = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random());
+    }
+    const yw = heading(moved < 0.002 || yaw === null ? null : yaw, Math.atan2(p.x - pos.x, p.z - pos.z), dt);
+    const c = 0.4, side = c * Math.sin(roll);                                   // il tourne autour de son ventre, pas de ses pieds
+    nextAct(dt, !air && f < 0.05 && !entry);
+    let ax = 0, az = 0, ay = 0, ayaw = yw, walking = 0;
+    const k = ACT.kind, t = ACT.t;
+    if ((k === 'ahead' || k === 'fly') && look) {                // il part devant toi, même si tu ne bouges pas
+      const n = Math.hypot(look.x, look.z) || 1, lx = look.x / n, lz = look.z / n;
+      const go = Math.sin(Math.PI * Math.min(1, t / ACTS[k][0])), sway = k === 'fly' ? Math.sin(t * 3) * 0.7 * go : 0;
+      ax = (p.x + lx * 2.6 - lz * sway - pos.x) * go; az = (p.z + lz * 2.6 + lx * sway - pos.z) * go;
+      if (k === 'fly') { ay = Math.max(0, Math.sin(t * 5)) * 0.35 * go; ayaw = Math.atan2(lx - lz * Math.cos(t * 3), lz + lx * Math.cos(t * 3));
+        ACT.bx = pos.x + ax + lx * 0.6 + Math.sin(t * 7) * 0.25; ACT.bz = pos.z + az + lz * 0.6; ACT.by = floor + 1 + Math.sin(t * 9) * 0.2; }
+      else if (t < ACTS[k][0] / 2) ayaw = Math.atan2(lx, lz);
+      walking = 0.03;
+    } else if (k === 'happy') ay = Math.abs(Math.sin(t * 6)) * 0.3;
+    else if (k === 'scared') ax = Math.sin(t * 2) * 0.05;
+    else if (k === 'wiggle' && t > 0.25 && t < 1.05) ayaw = yw + Math.PI;        // demi-tour, fesses, et il revient
+    const ease = Math.min(1, dt * 5); sx += (ax - sx) * ease; sz += (az - sz) * ease;     // jamais d’à-coup
+    // arrivée dans un nouveau monde : il entre par le même endroit que toi, après toi
+    let show = true;
+    if (entry) {
+      wait += dt; show = false;
+      if (wait > 3 || (wait > 0.8 && Math.hypot(p.x - entry.x, p.z - entry.z) > 1.6)) { entry = null; hop = 0.6; }
+    }
+    if (hop > 0) { hop = Math.max(0, hop - dt); ay += Math.sin(Math.PI * hop / 0.6) * 0.6; }
+    return { x: pos.x + ox + sx + Math.cos(yw) * side, y: pos.y + ay + f * (0.8 + Math.sin(clock * Math.PI * 0.6) * 0.25) + c * (1 - Math.cos(roll)),
+      z: pos.z + oz + sz - Math.sin(yw) * side, roll: roll, show: show, moved: f > 0.2 ? 0 : Math.max(moved, walking), yaw: ayaw };
   };
+  walk.enter = function (p, floor) { entry = { x: p.x, z: p.z }; pos = { x: p.x, y: floor, z: p.z }; trail = []; prev = null; wait = 0; sx = sz = 0; };
+  return walk;
 }
 
 export function createGuardianCat(ctx) {
@@ -677,6 +735,7 @@ export function createGuardianCat(ctx) {
   }
 
   // ─── animation ───
+  let bug = null;
   function animate(dt) {
     const m = model;
     A.tailT += dt; cat.rotation.x = 0; cat.rotation.z = 0;
@@ -709,6 +768,15 @@ export function createGuardianCat(ctx) {
     m.legs.forEach((L, i) => { L.rotation.x = (i ? -sw : sw) * 0.75 * k; });
     m.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.x = (i ? sw : -sw) * 0.6 * k; a.rotation.z = s * (0.5 + (talk && i ? 0.9 + Math.sin(tNow * 9) * 0.35 : 0)); });
     m.tail.rotation.y = Math.sin(tNow * (k ? 7 : 2)) * 0.35;
+    const act = mode === 'dream' ? ACT.kind : '';
+    m.body.rotation.y = act === 'wiggle' && ACT.t > 0.45 && ACT.t < 0.95 ? Math.sin((ACT.t - 0.45) * Math.PI * 8) * 0.5 : 0;
+    m.body.scale.y = act === 'scared' ? 0.85 : 1;
+    if (act === 'scared' || act === 'happy') m.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * (act === 'scared' ? 1.3 : 0.2); });
+    else if (!A.mood) m.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * 0.42; });
+    if (!bug) { bug = new THREE.Group(); [-1, 1].forEach(s => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.07, 8), new THREE.MeshBasicMaterial({ color: 0xffb3d1, side: THREE.DoubleSide })); w.position.x = s * 0.06; bug.add(w); }); }
+    if (bug.parent !== scene) scene.add(bug);
+    bug.visible = act === 'fly'; bug.position.set(ACT.bx, ACT.by, ACT.bz);
+    bug.children.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * Math.sin(tNow * 22); });
     const dx = camera.position.x - A.x, dz = camera.position.z - A.z, dist = Math.hypot(dx, dz);
     const hy = dist > 9 ? 0 : clamp(angDiff(Math.atan2(dx, dz), A.yaw), -1, 1);
     const hp = clamp(-Math.atan2(camera.position.y - (A.h || 0) - 0.55, Math.max(0.4, dist)), -1, 0.3);
@@ -868,6 +936,7 @@ export function createGuardianCat(ctx) {
   let talkI = 0, talkT = 4, idleT = 0, idleAt = 18, where = '';
   function dreamTalk(dt) {
     if (mode !== 'dream' || busy || running) return;
+    if (ACT.say) { const txt = ACT.say; ACT.say = ''; enqueue(async () => { await say(txt); }); return; }
     const at = camera.position.x.toFixed(1) + camera.position.z.toFixed(1);
     idleT = at === where ? idleT + dt : idleT + dt * 0.35; where = at;       // il parle plus vite quand tu ne fais rien
     if (idleT > idleAt) { idleT = 0; idleAt = rnd(10, 24); enqueue(() => story.idle()); return; }
@@ -879,11 +948,11 @@ export function createGuardianCat(ctx) {
   window.__catHall = function (sc, cm) {
     const now = performance.now(), dt = Math.min(0.05, (now - hallAt) / 1000 || 0.016); hallAt = now; tNow += dt;
     scene = sc; camera = cm;
-    if (sc !== hallScene) { hallScene = sc; sc.add(cat); hallWalk = makeWalker(); eye = cm.position.y; }
+    if (sc !== hallScene) { hallScene = sc; sc.add(cat); hallWalk = makeWalker(); eye = cm.position.y; hallWalk.enter(cm.position, 0); }
     mode = 'dream'; S.met = true;
-    const w = hallWalk(cm.position, cm.position.y - eye, dt, window.__catGoal);
+    const w = hallWalk(cm.position, cm.position.y - eye, dt, window.__catGoal, cm.getWorldDirection(new THREE.Vector3()));
     A.x = w.x; A.z = w.z; A.yaw = A.faceTarget = w.yaw; A.path = null; A.fake = w.moved > 0.002 ? Math.min(3, w.moved / dt) : 0;
-    cat.visible = true; A.h = w.y; dreamTalk(dt); animate(dt); cat.position.y += w.y; cat.updateMatrixWorld(true); placeBubble(dt);
+    cat.visible = w.show; A.h = w.y; dreamTalk(dt); animate(dt); cat.position.y += w.y; cat.rotation.z = w.roll; cat.updateMatrixWorld(true); placeBubble(dt);
   };
   // interface donnée à dreamcore.js
   const api = {
