@@ -465,7 +465,7 @@ const GUIDE = {
   land: ['Ow.| Everyone alright?| ...Good.', '{shake:Ow.}| That goes on my list.', 'Four paws.| I told you.| Mostly.', 'We are down.| {blue:Breathe.}| It is only a dream.', 'That was a long way down.| Let me fix my tie.', 'Still in one piece.| Do not move yet.', '...I am fine.| I meant to land like that.'],
   windowGo: ['Wait!| I am coming!', 'Through the window?| Fine.| After you.', '{wave:Here we go...}', 'Brave.| Or foolish.| I will follow.', 'The sky is not glass.| Probably.| Go on.'],
   // la pièce aux yeux
-  roomIntro: ['Welcome to {gold:dreamcore}.| Places you remember,| but never lived in.', 'Look around.| Slowly.| Nothing in here is in a hurry.', 'This room is built from a half-forgotten memory.| The wrong parts are the right parts.', 'Eyes in the bricks.| Do not stare back.| {shake:Too long.}', 'The way out is that crooked window.| The one full of sky.', 'I know this kind of place.| Stay with me,| and do not trust the corners.', 'You will get used to it.| Nobody gets used to the eyes.'],
+  roomIntro: ['You are asleep.| All of this is your dream.| Stay near me.', 'This room is not real.| You are dreaming it.| I will help you leave.', 'You are inside a dream.| Your imagination made me,| to show you the way out.', 'Do not be afraid.| You are only dreaming.| I know the way out.'],
   roomWindow: ['That window.| The sky inside it is the exit.', 'The window leads out.| Out is forward.| Dreams are like that.', 'Step through the glass.| It is not glass.| Probably.', 'Fresh air is through there.| I can smell grass.', 'The frame is crooked on purpose.| Walk straight in anyway.', 'The way out is right here.| Unless you want to stay with the eyes.'],
   roomTv: ['The TV is only snow.| Do not wait for a show.', 'Static.| The sound of nobody in particular.', 'It is on,| but nothing is playing.| Typical.', 'Old TVs keep something alive in the dark.| The glow.', 'Do not touch the cable.| I did once.| {shake:Never again.}', 'The static hums.| Hum with it.| It helps.', 'Snow on a screen is a sky,| seen from the inside.'],
   roomEyes: ['They blink when you blink.| Or just after.', 'Eyes in the wall.| Only paint.| Mostly.', '{shake:Do not stare back.}', 'They look kind,| in a tired way.', 'Keep walking.| They only follow what stops.', 'The room remembers being watched.', 'Blink first.| You win.'],
@@ -1804,14 +1804,28 @@ export function createDreamcore(o) {
     if (!cat || !o.place) return;
     const p = camera.position;
     cat.userData.dream = true; cat.visible = true;
+    cat.userData.hunt = state === 'hill' && !hunt.done;
+    if (cat.userData.hunt) {                         // il flotte, le visage toujours tourné vers toi
+      lastState = state;
+      const q = hunt.place(dt, p);
+      o.place(q.x, q.y, q.z, Math.atan2(p.x - q.x, p.z - q.z), 0);
+      cat.rotation.x = 0; cat.rotation.z = q.roll;
+      const yw = cat.rotation.y, side = 0.4 * Math.sin(q.roll);      // la roue tourne autour du ventre
+      cat.position.x += Math.cos(yw) * side; cat.position.z -= Math.sin(yw) * side; cat.position.y += 0.4 * (1 - Math.cos(q.roll));
+      cat.updateMatrixWorld(true); return;
+    }
     let wx, wy, wz, moved;
     let goal = null;                                  // ce qu'il part faire devant toi
-    if (state === 'room') goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
-    else if (state === 'hill') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z }; }
+    if (state === 'room' && G.zoneT > 35) goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
+    else if (state === 'hill') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z };
+      const gx = goal.x - p.x, gz = goal.z - p.z, gd = Math.hypot(gx, gz);     // loin de la route : il reste près de toi, tourné vers elle
+      if (gd > 5.5) goal = { x: p.x + gx / gd * 3, z: p.z + gz / gd * 3 };
+    }
     if (lastState !== state) { if (lastState) walk.enter(p, p.y - EYE); lastState = state; }
     const w = walk(p, p.y - EYE, dt, goal, camera.getWorldDirection(new THREE.Vector3()));
     cat.visible = w.show;              // la même marche partout
     wx = w.x; wy = w.y; wz = w.z; moved = w.moved; catYaw = w.yaw;
+    if (state === 'hill') wy = height(wx - HILL.x + off.x, wz - HILL.z + off.z) + w.lift;          // toujours posé sur la colline
     // la fenêtre de la première pièce : il saute sur le rebord
     if (state === 'room' && Math.hypot(p.x - ROOM.x - WINSPOT.x, p.z - ROOM.z - WINSPOT.z) < 2.2) {
       hop = Math.min(1, hop + dt * 1.4);
@@ -1826,12 +1840,12 @@ export function createDreamcore(o) {
 
   // ─── ce que dit le guide : selon l'endroit, ce que tu regardes, ce que tu fais ───
   const G = { t: 0, cool: 6, lastTell: 0, zone: '', zoneT: 0, prev: null, walked: 0, still: 0, said: {}, inside: {}, intro: {}, doorSeen: false, longN: 0, nextWalk: 25, edgeT: 0 };
-  const guideLine = key => { const arr = null; if (!arr || !arr.length) return ''; return o.fresh ? o.fresh('dream:' + key, arr) : arr[Math.floor(Math.random() * arr.length)]; };
+  const guideLine = key => { const arr = GUIDE[key]; if (!arr || !arr.length) return ''; return o.fresh ? o.fresh('dream:' + key, arr) : arr[Math.floor(Math.random() * arr.length)]; };
   function tell(key, gap, per) {
-    if (!o.say || G.cool > 0) return false;
+    if (!o.say || G.cool > 0 || (state === 'room' && !window.__catIntroDone)) return false;   // rien ne coupe le réveil
     if (per && G.t - (G.said[key] === undefined ? -1e9 : G.said[key]) < per) return false;
     const txt = guideLine(key); if (!txt) return false;
-    G.said[key] = G.t; G.lastTell = G.t; G.cool = gap || 9; o.say(txt); return true;
+    G.said[key] = G.t; G.lastTell = G.t; G.cool = (gap || 9) * 1.6; o.say(txt); return true;
   }
   function guideTick(dt, p) {
     G.t += dt; G.cool -= dt;
@@ -1872,7 +1886,7 @@ export function createDreamcore(o) {
       if (Math.abs(x) > hw - 1.3) tell('roomRubble', 8, 70);
       if (pitch > 0.6) tell('roomCeiling', 8, 60);
       if (G.still > 12) tell('roomIdle', 10, 25);
-    } else if (state === 'hill') {
+    } else if (state === 'hill' && hunt.done) {
       const d = START - z, offRoad = Math.abs(x - roadX(d)), dd = Math.hypot(x - DOORX, z - DOORZ);
       if (G.intro.hill && !G.intro.hillHint && G.zoneT > 9 && tell('hillRoadHint', 9)) G.intro.hillHint = 1;
       if (dd < 30 && !G.doorSeen && tell('hillDoor', 8)) G.doorSeen = true;
@@ -1882,7 +1896,7 @@ export function createDreamcore(o) {
       if (pitch > 0.25) tell('hillSky', 9, 50);
       if (G.walked > G.nextWalk && tell('hillWalk', 10)) G.nextWalk = G.walked + 28 + Math.random() * 20;
       if (G.longN < 3 && G.walked > [90, 200, 360][G.longN] && tell('hillLong', 10)) G.longN++;
-      if (G.still > 14) tell(dd < 12 ? 'hillDoorNear' : 'hillIdle', 10, 25);
+      if (G.still > 14) tell(dd < 12 ? 'hillDoorNear' : 'hillIdle', 10, 60);
     } else if (state === 'park') {
       const PO = [];
       let best = null, bd = 0.11;
@@ -1935,6 +1949,119 @@ export function createDreamcore(o) {
       src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
     } catch (e) { /* pas de son : tant pis */ }
   }
+
+  // ═══ LA MISSION DE LA COLLINE : il s'envole, tu trouves la corde dans le blé, tu la lances pour le ramener ═══
+  function createHunt() {
+    const HK = 'dreamcore.hill', W = { x: -33.32, z: 31.17 };
+    const S = { v: 2, rope: false, done: false, rx: 0, rz: 0 };
+    let t = 0, from = null, pos = null, fly = null, pull = null, hintT = 0, lastD = 0, told = 0, doorT = 0;
+    const rope = new THREE.Group(), ropeMat = flat(0xb98a4a, { fog: false, toneMapped: false });
+    for (let i = 0; i < 4; i++) { const c = mesh(new THREE.TorusGeometry(0.28 - i * 0.025, 0.03, 6, 28), ropeMat, rope, 0, i * 0.04, 0); c.rotation.x = Math.PI / 2; }
+    world.add(rope);
+    const cord = mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), ropeMat, scene); cord.visible = false; cord.frustumCulled = false;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.textContent = 'THROW THE ROPE (F)';
+    btn.style.cssText = 'position:fixed;z-index:9550;right:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;font:22px VT323,monospace;background:#000;color:#fff;border:3px solid #fff;padding:10px 16px;touch-action:manipulation';
+    ['pointerdown', 'mousedown', 'touchstart'].forEach(n => btn.addEventListener(n, e => e.stopPropagation()));
+    btn.addEventListener('click', e => { e.stopPropagation(); toss(); });
+    document.body.appendChild(btn);
+    const say = x => { if (o.urgent) o.urgent(x); else if (o.say) o.say(x); };
+    const store = () => { try { localStorage.setItem(HK, JSON.stringify(S)); } catch (e) {} };
+    function hide() {                                            // on choisit un endroit dans le blé
+      const a = Math.random() * 6.2832, r = 0.3 + Math.random() * 0.4;
+      S.rx = W.x + Math.cos(a) * r * 18; S.rz = W.z + Math.sin(a) * r * 12;
+    }
+    function reset() { S.rope = S.done = false; hide(); t = told = 0; from = pos = fly = pull = null; cord.visible = false; store(); }
+    try { const old = JSON.parse(localStorage.getItem(HK)); if (old && old.v === 2) Object.assign(S, old); } catch (e) {}
+    if (!S.rx) hide();
+    const local = (vx, vz) => ({ x: HILL.x + vx - off.x, z: HILL.z + vz - off.z });
+    const groundAt = (x, z) => height(x - HILL.x + off.x, z - HILL.z + off.z);
+    function floating(p) {                                        // très haut, et il dérive loin
+      const vx = -18 + Math.sin(t * 0.11) * 16 + Math.sin(t * 0.37) * 3, vz = 12 + Math.sin(t * 0.08 + 1) * 14;
+      const q = local(vx, vz), k = smooth((t - 1.5) / 6);      // d'abord près de toi, puis il est emporté
+      if (!from) {
+        const d = camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(d.x, d.z) || 1;
+        from = { x: p.x + d.x / n * 2.5 + off.x, z: p.z + d.z / n * 2.5 + off.z };
+      }
+      const x = from.x - off.x + (q.x - from.x + off.x) * k, z = from.z - off.z + (q.z - from.z + off.z) * k;
+      return { x: x, y: groundAt(x, z) + (6.5 + Math.sin(t * 0.7) * 1.2 + Math.sin(t * 0.23) * 1.5) * k, z: z };
+    }
+    const CAUGHT = [                                           // selon le nombre de fois où tu l'as attrapé
+      ['{wave:Phew...}| You caught me.| Now we can go on.', 'You did it.| I was drifting too far.| Thank you.', 'Got me.| Without me, you could not wake up.'],
+      ['Twice now.| You are learning to hold on.', 'Again you caught me.| Your aim is better.', 'You came for me again.| I noticed.'],
+      ['Three times or more.| I think you like this rope.', 'You always find me.| So you can find the way out.', 'I float,| you catch.| It is our habit now.'],
+      ['So many times.| I am not even worried anymore.', 'You never let me go.| Remember that when you wake.', 'Caught again.| You are stronger than this dream.']
+    ];
+    function caughtLine() {
+      let n = 1;
+      try { n = (+localStorage.getItem('dreamcore.catches') || 0) + 1; localStorage.setItem('dreamcore.catches', n); } catch (e) {}
+      const a = CAUGHT[Math.min(n, CAUGHT.length) - 1];
+      return o.fresh ? o.fresh('caught' + Math.min(n, CAUGHT.length), a) : a[Math.floor(Math.random() * a.length)];
+    }
+    const pickOne = a => a[Math.floor(Math.random() * a.length)];
+    function toss() {
+      if (!S.rope || S.done || fly || pull || state !== 'hill' || !pos) return;
+      const eyeP = camera.position, dir = camera.getWorldDirection(new THREE.Vector3());
+      const to = new THREE.Vector3(pos.x, pos.y + 0.4, pos.z).sub(eyeP), d = to.length();
+      const hit = d < 22 && dir.angleTo(to.normalize()) < Math.atan(1.2 / d) + 0.05;
+      fly = { t: 0, hit: hit, far: d >= 22, end: eyeP.clone().addScaledVector(dir, 14) };
+      sound('trap');
+    }
+    addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) toss(); });
+    addEventListener('pointerdown', () => { if (document.pointerLockElement) toss(); });
+    function line(a, b) {
+      const v = b.clone().sub(a), l = v.length();
+      cord.position.copy(a).addScaledVector(v, 0.5); cord.scale.set(1, l, 1);
+      cord.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); cord.visible = true;
+    }
+    function step(dt, p) {                                      // p = le joueur
+      rope.visible = !S.rope && !S.done;
+      rope.position.set(S.rx, height(S.rx, S.rz) + 0.08, S.rz);
+      btn.style.display = S.rope && !S.done && !pull ? 'block' : 'none';
+      if (S.done) { cord.visible = false; return; }
+      t += dt;
+      if (!told) {                                               // tout de suite, et il a peur
+        told = 1; if (o.interrupt) o.interrupt();
+        say(pickOne(['{shake:HELP!}| {shake:Something is pulling me up!}', '{shake:No, no, no!}| {shake:I cannot touch the ground!}']));
+        say(pickOne(['{shake:I am scared.}| Please,| do not leave me.', '{shake:It is too high!}| I am scared!']));
+        say('Without me| you cannot get out.| {gold:Find something to catch me.}');
+      } else if (told === 1 && t > 30 && !pull && !fly) { told = 2; say(pickOne(['{shake:Please hurry!}| Find something that can reach me.', '{shake:I am drifting away!}| Find something to catch me.'])); }
+      const vx = p.x - HILL.x + off.x, vz = p.z - HILL.z + off.z;
+      if (!S.rope) {
+        const d = Math.hypot(vx - S.rx, vz - S.rz), inWheat = Math.hypot((vx - W.x) / 18, (vz - W.z) / 12) < 1.1;
+        if (d < 1.2) { S.rope = true; store(); say('{gold:The rope!}| Now look at me| and throw it.'); }
+        else if ((hintT += dt) > 25) { hintT = 0; say(pickOne(['{shake:Help!}| I keep going higher!', '{shake:Do not give up on me!}', 'I am so dizzy...| {shake:please catch me.}'])); }
+      }
+      const hand = camera.position.clone(); hand.y -= 0.45;
+      if (fly) {
+        fly.t += dt; const k = Math.min(1, fly.t / 0.6);
+        const end = fly.hit ? new THREE.Vector3(pos.x, pos.y + 0.3, pos.z) : fly.end;
+        const tip = hand.clone().lerp(end, k); tip.y += Math.sin(Math.PI * k) * 1.5; line(hand, tip);
+        if (k >= 1) {
+          if (fly.hit) { if (o.interrupt) o.interrupt(); pull = { t: 0, from: { x: pos.x + off.x, y: pos.y, z: pos.z + off.z } }; say('{shake:Got me!}| Pull gently.'); }
+          else { cord.visible = false; say(fly.far ? 'Too far.| Come closer| and try again.' : 'Missed.| Look straight at me,| then throw.'); }
+          fly = null;
+        }
+      } else if (pull) line(hand, new THREE.Vector3(pos.x, pos.y + 0.3, pos.z));
+    }
+    function place(dt, p) {                                     // où est le chat pendant la mission
+      if (pull) {
+        pull.t += dt; const k = smooth(pull.t / 3), dir = camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(dir.x, dir.z) || 1;
+        const x = p.x + dir.x / n * 1.8, z = p.z + dir.z / n * 1.8, y = groundAt(x, z), a = pull.from;
+        pos = { x: a.x - off.x + (x - a.x + off.x) * k, y: a.y + (y - a.y) * k, z: a.z - off.z + (z - a.z + off.z) * k };
+        if (k >= 1) {
+          S.done = true; store(); pull = null; cord.visible = false; btn.style.display = 'none'; walk.at(pos.x, pos.y, pos.z);
+          say(caughtLine()); say('Now the black door will open.| I will take you there.');
+        }
+      } else pos = floating(p);
+      const amp = pull ? 1 - smooth(pull.t / 3) : (S.done ? 0 : smooth((t - 1.5) / 3));
+      const shiver = !pull && t < 5 ? Math.sin(t * 40) * 0.04 : 0;
+      return { x: pos.x + shiver, y: pos.y, z: pos.z, roll: Math.sin(t * 1.4) * 2.1 * amp };
+    }
+    function locked() { if (G.t - doorT > 9 || !doorT) { doorT = G.t || 0.1; say('The door goes nowhere without me.| {gold:Catch me first.}'); } }
+    return { cord: cord, step: step, place: place, reset: reset, locked: locked, get done() { return S.done; }, hideUI() { btn.style.display = 'none'; cord.visible = false; } };
+  }
+  const hunt = createHunt();
 
   // ═══ état ═══
   let state = 'house';   // house | trap | fall | land | room | window | hill
@@ -2052,7 +2179,7 @@ export function createDreamcore(o) {
       look(0, 0);
       flash.style.opacity = smooth((t - 0.45) / 0.35);
       if (t >= 0.85) {
-        inHill(); t = 0; p.set(HILL.x, height(0, START) + EYE, HILL.z + START);
+        inHill(); hunt.reset(); t = 0; p.set(HILL.x, height(0, START) + EYE, HILL.z + START);
         if (o.setView) o.setView(0, 0);
         if (o.moveCat) o.moveCat(HILL.x + 2.2, HILL.z + START - 6);
       }
@@ -2065,6 +2192,7 @@ export function createDreamcore(o) {
       groundMat.uniforms.uCenter.value.set(lx, lz); groundMat.uniforms.uOff.value.set(off.x, off.z);
       world.position.set(-off.x, 0, -off.z);
       hill.updateMatrixWorld(true);
+      hunt.step(dt, p);
     } else if (state === 'park') {
       if (t < 1) { t += dt; flash.style.opacity = 1 - smooth(t / 0.6); }
       parc.step(dt, p); here = { x: p.x, z: p.z };
@@ -2085,8 +2213,9 @@ export function createDreamcore(o) {
     const now = performance.now(), dt = Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
     animate(dt);
     showAll();
+    if (state !== 'hill') { hunt.hideUI(); if (cat) cat.userData.hunt = false; }
     if (state === 'room' || state === 'hill' || state === 'park') guideCat(dt);
-    if (state === 'hill' || state === 'park') scene.children.forEach(c => { if (c.visible && !c.isLight && c !== cat && c !== hill && c !== park && c !== camera && c !== trap && c !== room) { c.visible = false; hidden.push(c); } });
+    if (state === 'hill' || state === 'park') scene.children.forEach(c => { if (c.visible && !c.isLight && c !== cat && c !== hill && c !== park && c !== camera && c !== trap && c !== room && c !== hunt.cord) { c.visible = false; hidden.push(c); } });
     if (state === 'room' || state === 'hill' || state === 'park') {
       const r = renderer.domElement.getBoundingClientRect();
       Object.assign(film.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -2160,7 +2289,7 @@ export function createDreamcore(o) {
     }
     return true;
   }
-  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); } catch (e) {} location.reload(); } };
+  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); } catch (e) {} location.reload(); } };
   return {
     fall,
     active: () => state !== 'house',
@@ -2206,9 +2335,12 @@ export function createDreamcore(o) {
         let vx = p.x - HILL.x + off.x, vz = p.z - HILL.z + off.z;
         // traverser la porte noire : on arrive dans le parc
         if (Math.abs(vx - DOORX) < DOORW / 2 && vz < DOORZ + 1.2 && vz > DOORZ - 0.5) {
+          if (!hunt.done) hunt.locked();
+          else {
           inPark(); t = 0; flash.style.opacity = 1; p.set(HILL.x, EYE, HILL.z);
           if (o.setView) o.setView(0, 0.1);
           return;
+          }
         }
         const sx = p.x - HILL.x, sz = p.z - HILL.z - START;
         if (Math.hypot(sx, sz) > 5) { off.x += sx; off.z += sz; p.x -= sx; p.z -= sz; }
@@ -2408,7 +2540,7 @@ function saveDreamNow() {
   } catch (e) { /* stockage refusé */ }
 }
 function stopDreamSave() { clearInterval(saveTimer); saveTimer = 0; }
-function clearDreamSave() { try { localStorage.removeItem(DREAM_SAVE); localStorage.removeItem('dreamcore.last'); } catch (e) { /* rien */ } }
+function clearDreamSave() { try { localStorage.removeItem(DREAM_SAVE); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); } catch (e) { /* rien */ } }
 addEventListener('pagehide', saveDreamNow);
 // ───── Tout est construit À L'AVANCE, derrière l'écran de chargement du jeu ─────
 // Avant : la neige, Final Stage (la Yandere + Es) et le restaurant ne se construisaient qu'au moment d'y arriver (grimoire, sommeil...) :
@@ -2981,7 +3113,7 @@ window.IllusionDream = {
     // Raccourci de test, dans la console (F12) pendant le rêve : IllusionDream.warp('asile')  (ou 'neige', 'restaurant')
     warp: function(p) { if (bedApi) bedApi.warp(p); },
     // Oublier la sauvegarde (le prochain dreamcore repartira du début)
-    resetSave: function() { try { localStorage.removeItem('dreamcore.save'); localStorage.removeItem('dreamcore.last'); } catch (e) { /* rien */ } },
+    resetSave: function() { try { localStorage.removeItem('dreamcore.save'); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); } catch (e) { /* rien */ } },
     // État à sauvegarder pendant qu'on rêve (null sinon, ou pendant le réveil)
     getState: function() {
         return (bedApi && this.active && !bedApi.isWaking()) ? bedApi.getState() : null;

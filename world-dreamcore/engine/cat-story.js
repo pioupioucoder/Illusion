@@ -1,67 +1,70 @@
-// engine/cat-story.js : règle d'écriture = le chat ne parle que de ce qui vient d'arriver,
-// de ce que tu as vraiment répondu, ou du nom qu'il attend.
+// engine/cat-story.js : un chat créé par ton imagination, le seul qui peut t'aider à sortir du rêve.
+// Il ne répète jamais ta réponse.
 export function createStory(h) {
-  const { say, ask, mood, M, save, fresh, askName } = h;
-  const R = {};                                     // tes réponses de CETTE partie
+  const { say, ask, mood, fresh, M, save, askName } = h;
   const T = { close: 0, hide: 0, control: 0 };
   let touches = 0, step = 0;
+  const any = a => a[Math.floor(Math.random() * a.length)];
   const line = async (text, m) => { mood(m || ''); await say(text); mood(''); };
-  async function choose(id, question, opts) {
-    const o = opts[await ask(question, opts.map(x => x[0]))];
-    T[o[1]]++; R[id] = o[0]; step++;
-    await line('You said:| “' + o[0] + '”', '');     // il répète, pour que sa réaction ait un sens
-    await line(o[3], o[2]);
+  const tell = async (...groups) => { for (const g of groups) await say(any(g)); };
+  async function choose(questions, opts) {
+    const o = opts[await ask(any(questions), opts.map(x => x[0]))];
+    T[o[1]]++; step++;
+    await line(any(o[2]), o[1] === 'close' ? 'sweet' : '');
   }
   const chapters = [
     async () => {
-      await say('Wait.| Let me explain before you walk.| This place is your dream.| I live in it.');
-      if (!M.name) { await say('I am the cat you made up.| What is your name?', { keep: true }); M.name = await askName(); save(); }
-      await line(M.name + '.| You once promised me a name,| and woke up before saying it.', 'sad');
-      await say('If you open the last door| and I still have none,| I disappear.| So I will ask you things,| to find a name that comes from you.');
-      await choose('help', 'Will you help me?', [
-        ['Yes, I will help.', 'close', 'sweet', 'Thank you.| Walk with me.| I will ask on the way.'],
-        ['I do not remember you.', 'hide', 'sad', 'That is all right.| You were half asleep.| Get to know me again.'],
-        ['I am not sure I want to.', 'control', 'sad', 'That is fair.| Walk anyway.| Decide at the last door.']]);
+      await tell(
+        ['You are dreaming.| Your body is asleep,| and your mind built this place.', 'This is a dream.| You fell asleep,| and your mind made these rooms.'],
+        ['I am a cat| your imagination created.', 'Your imagination made me,| a small cat who stays awake.'],
+        ['I am the only one| who can help you {gold:get out}.', 'Only I know| how to lead you {gold:out}.']);
+      if (!M.name && askName) {
+        await say('What should I call you?', { keep: true });
+        M.name = await askName(); save();
+        await say('Good,| ' + M.name + '.| Now I will not lose you.');
+      }
+      await choose(['Will you follow me?', 'Shall we look for the way out?'], [
+        ['Yes.', 'close', ['Good.| We go slowly.', 'Thank you.| Stay where I can see you.']],
+        ['I can manage alone.', 'control', ['You may try.| But the doors only open with me.', 'Very well.| I will stay near, just in case.']],
+        ['I am a little scared.', 'hide', ['That is all right.| We will go one room at a time.', 'Then stay close.| Nothing has to happen fast.']]]);
     },
     async () => {
-      await say('For your name idea, first question.| You made me on a night| when you did not want to be alone.');
-      await choose('night', 'On nights like that now,| what do you do?', [
-        ['I talk to someone.', 'close', 'sweet', 'Good.| Then my name can be a light one.| It does not have to carry everything.'],
-        ['I stay in my head.', 'hide', 'sad', 'That is where you keep me.| It is cosy.| I would like you to have more than me.'],
-        ['I keep myself busy.', 'control', '', 'So my name should be something| that lets you sit down.']]);
+      await tell(['Dreams feel calm.| That is why it is hard to leave them.', 'It is quiet here.| Quiet can make you forget to wake up.']);
+      await choose(['What is waiting for you| when you wake?', 'Why would you want to wake up?'], [
+        ['People who care about me.', 'close', ['That is a good reason| to keep walking.', 'Then keep their faces in mind.']],
+        ['I am not sure.', 'hide', ['You can find out later.| First, wake up.', 'Not knowing is fine.| Morning gives you time.']],
+        ['Too many things to do.', 'control', ['Choose only one for the morning.', 'They can wait in line.| One at a time.']]]);
     },
     async () => {
-      await say('Second question,| still for the name.');
-      await choose('word', 'What would you like to hear| when you wake up?', [
-        ['"I missed you."', 'close', 'sweet', 'Someone out there may be able to say that.| I only can in here.'],
-        ['Nothing. Just quiet.', 'hide', '', 'Then a short name.| One that does not wake the house.'],
-        ['"You were right."', 'control', 'sad', 'You have been arguing alone| for a while, I think.| Am I wrong?| You can tell me later.']]);
+      await tell(['The longer you stay,| the more this place feels like home.| {blue:That is the danger.}', 'Be careful.| After a while,| a dream starts to feel true.']);
+      await choose(['If you forget you are dreaming,| what should I do?', 'And if you want to stay here?'], [
+        ['Call me until I hear you.', 'close', ['I can do that.| I am very loud for my size.', 'I will.| Listen for me.']],
+        ['Let me rest a little.', 'hide', ['A little.| Then I will pull your sleeve.', 'Rest.| I will keep count of the time.']],
+        ['I will not forget.', 'control', ['I hope so.| I will watch anyway.', 'Good.| Say it again at the next door.']]]);
     },
     async () => {
-      await say('Last one.| After this I will have enough.| Remember what you told me about hard nights:| “' + (R.night || '...') + '”');
-      await choose('keep', 'When you wake,| what do you want to keep from me?', [
-        ['Being kinder to myself.', 'close', 'sweet', 'Then I did my work.'],
-        ['You. All of you.', 'hide', 'sad', 'I would like that.| But then you would keep sleeping.| Keep a piece.'],
-        ['I do not know yet.', 'control', '', 'Good.| Not knowing means you are still looking.']]);
+      await tell(['Morning is close.| The colours are getting thin.', 'I can feel it.| You are almost awake.']);
+      await choose(['What will you keep from this dream?', 'When you wake,| what do you want to remember?'], [
+        ['Being kinder to myself.', 'close', ['Then this walk was worth it.', 'Keep that one carefully.']],
+        ['You.', 'hide', ['Keep the memory of me.| Not the sleep.', 'You made me once.| You can think of me awake.']],
+        ['I do not know yet.', 'control', ['Some things make sense| only at breakfast.', 'It will come.| No hurry.']]]);
     }
   ];
-  async function naming() {
-    if (!M.name) M.name = 'Dreamer';
-    await say('We are at the last door.| This is the name you promised.| What will you call me?', { keep: true });
-    const names = ['Morning', 'Home', 'Stay'];
-    M.catName = names[await ask('Choose my name.', names)]; save();
-    await line(M.catName + '.| Now I will not disappear.| Go and wake up.', 'sweet');
+  async function lastDoor() {
+    await say(any(['This is the last door.| I can open it now.', 'Here is the way out.| I will open it for you.']), { keep: true });
+    const c = await ask('Are you ready?', ['Yes. Wake me up.', 'Not yet.']);
+    await line(c ? 'I will count with you.| Three.| Two.| One.| {gold:Open your eyes.}' : 'Thank you for trusting me.| {gold:Open your eyes.}', 'sweet');
   }
-  // au toucher : il réagit au geste, rien d'inventé sur toi
-  const touch = ['{wave:Prrr...}| That was behind the ear.| Correct.', 'You touched me.| I am still here.', 'Careful with the tie.', 'Again?| All right.| Once more.', 'That helps.| I was fading a little.', 'Your hand is warm,| for a dream.'];
-  // dans le silence : d'où l'on en est
-  const idle = () => !M.name ? ['I am by your side.| Come closer.| I have something to explain.']
-    : step < 4 ? ['Take your time.| I still need your answers for my name.', 'We can stop a moment.| The last door will wait.', 'I am trying names in my head.| None fits yet.']
-    : ['I have what I need.| Find the last door.', 'I will say nothing about where it is.| You can find it.'];
+  const touch = ['{wave:Prrr...}| That was behind the ear.| Correct.', 'You touched me.| I am still here.', 'Careful with the tie.', 'Again?| All right.| Once more.', 'Your hand is warm,| for a dream.', '{wave:Mrrp.}', 'You may scratch.| You may not squeeze.', 'If I purr,| pretend you did not hear.', 'That feels real.| Good sign.', 'You imagined me very soft.'];
+  const idle = [
+    ['Look at me for a moment.| I have something to explain.', 'Do not wander far.| This dream changes quickly.', 'I will sit here until you are ready.', 'You are safe.| You are only asleep.', 'Take a look around.| Then we go.'],
+    ['Take your time.| I will not leave without you.', 'Still with me?| Good.', 'If something looks familiar,| do not stay too long.', 'I like it when you stop.| My legs are short.', 'Somewhere,| your real pillow is waiting.', 'Do you remember falling asleep?| Few people do.', 'This place came from your head.| You have odd taste.| I like it.', 'Breathe.| Then take one more step.'],
+    ['Keep your eyes open.| Doors like to hide.', 'The dream is getting thinner.', 'I wonder what you will do first| when you wake.', 'You have come a long way.', 'I am still with you.']
+  ];
   return {
-    T, chapters, naming,
-    touch() { touches++; if (h.meow) h.meow(0.25); return line(fresh('s:touch', touch), ''); },
-    idle() { return line(fresh('s:idle' + Math.min(step, 4), idle()), ''); },
-    epilogue: () => (M.catName ? 'He is called ' + M.catName + ' now. He did not disappear. ' : '') + (touches ? 'You reached out to him ' + touches + ' times.' : 'You never touched him.')
+    T, chapters, lastDoor,
+    touch() { touches++; if (h.meow) h.meow(0.25); return line(fresh('s2:touch', touch), ''); },
+    idle() { const i = step === 0 ? 0 : (step < 4 ? 1 : 2); return line(fresh('s2:idle' + i, idle[i]), ''); },
+    epilogue: () => touches ? 'You reached out to him ' + touches + ' times.' : 'You never touched him.'
   };
 }
