@@ -48,6 +48,10 @@
   dialog button{font:20px 'VT323',monospace;padding:8px 18px;margin:0 4px;background:none;color:#d9c3c5;border:2px solid #3b151b;cursor:pointer}
   #toast{position:fixed;z-index:5;left:50%;bottom:28px;transform:translateX(-50%);padding:8px 16px;white-space:nowrap;font-size:20px;background:#12080a;border:2px solid #8e2b38}
   #toast:empty{display:none}
+  /* code d'entrée : la page reste cachée tant qu'il n'est pas donné */
+  body.locked header,body.locked main{visibility:hidden}
+  #entry::backdrop{background:#070304}
+  #entry input{letter-spacing:.3em}
   @keyframes in{to{opacity:1}}
   @media (max-width:600px){
     header{min-height:0;aspect-ratio:3/4}
@@ -71,7 +75,7 @@
 <script src="../intro.js"></script>
 <script src="../last-game.js"></script>
 </head>
-<body>
+<body class="locked">
 <div class="background"></div><div class="frame"></div><div class="scanlines"></div>
 <a class="back" href="../index.html" aria-label="Home"><svg viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M7 1h2v1h1v1h1v1h1v1h1v1h1v1h1v2h-2v6H9v-4H7v4H3V8H1V6h1V5h1V4h1V3h1V2h1V1z"/></svg></a>
 <header id="cover"><button type="button" class="share" id="sharePage" aria-label="Share Abnormal Es"></button><div class="intro">
@@ -87,6 +91,33 @@
   <div class="err" id="err" role="alert"></div>
   <button type="button" id="cancel">Back</button><button type="submit">Enter</button>
 </form></dialog>
+<dialog id="entry" aria-labelledby="entryTitle"><form id="entryForm" novalidate>
+  <p id="entryTitle">Abnormal Es</p>
+  <input id="entryCode" type="password" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code">
+  <div class="err" id="entryErr" role="alert"></div>
+  <button type="button" id="entryBack">Back</button><button type="submit">Enter</button>
+</form></dialog>
+<script>
+// Code pour entrer dans Abnormal Es (demandé une fois par onglet)
+(function () {
+  const CODE = '1203XX';
+  const box = document.getElementById('entry'), field = document.getElementById('entryCode'), msg = document.getElementById('entryErr');
+  let open = false;
+  try { open = sessionStorage.getItem('ab_unlocked') === '1'; } catch (e) {}
+  function unlock() { open = true; document.body.classList.remove('locked'); }
+  if (open) return unlock();
+  document.getElementById('entryForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (field.value.trim().toUpperCase() !== CODE) { msg.textContent = 'Wrong code'; field.value = ''; field.focus(); return; }
+    try { sessionStorage.setItem('ab_unlocked', '1'); } catch (e) {}
+    unlock(); box.close();
+  });
+  document.getElementById('entryBack').addEventListener('click', function () { location.href = '../index.html'; });
+  box.addEventListener('cancel', function (e) { e.preventDefault(); });   // Échap ne ferme pas
+  box.addEventListener('close', function () { if (!open) box.showModal(); });
+  box.showModal(); field.focus();
+})();
+</script>
 <script>
 // Liste des mondes de Abnormal Es. Pour en ajouter un : remplace une carte « soon » (url: null) par son nom, son image et son url.
 // image : image dans world-looser-girl/images/ (jpg, png ou webp : la page essaie les trois ; si rien, fond sombre)
