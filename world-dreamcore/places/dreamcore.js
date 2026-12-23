@@ -2443,7 +2443,7 @@ export function createDreamcore(o) {
     animate(dt);
     showAll();
     if (state !== 'hill') { hunt.hideUI(); if (cat) cat.userData.hunt = false; }
-    if (state === 'room' || state === 'hill' || state === 'park') guideCat(dt);
+    if (state === 'room' || state === 'hill' || state === 'park') { if (o.seen) o.seen(camera.position); guideCat(dt); }
     if (state === 'hill' || state === 'park') scene.children.forEach(c => { if (c.visible && !c.isLight && c !== cat && c !== hill && c !== park && c !== camera && c !== trap && c !== room && c !== hunt.cord) { c.visible = false; hidden.push(c); } });
     if (state === 'room' || state === 'hill' || state === 'park') {
       const r = renderer.domElement.getBoundingClientRect();

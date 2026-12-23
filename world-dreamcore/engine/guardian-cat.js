@@ -883,9 +883,10 @@ export function createGuardianCat(ctx) {
     if (bug.parent !== scene) scene.add(bug);
     bug.visible = act === 'fly'; bug.position.set(ACT.bx, ACT.by, ACT.bz);
     bug.children.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * Math.sin(tNow * 22); });
-    const dx = camera.position.x - A.x, dz = camera.position.z - A.z, dist = Math.hypot(dx, dz);
+    const eyeAt = mode === 'dream' && A.eye ? A.eye : camera.position;      // dans le rêve : là où tes yeux sont vraiment dessinés
+    const dx = eyeAt.x - A.x, dz = eyeAt.z - A.z, dist = Math.hypot(dx, dz);
     const hy = dist > 9 ? 0 : clamp(angDiff(Math.atan2(dx, dz), A.yaw), -1, 1);
-    const hp = clamp(-Math.atan2(camera.position.y - (A.h || 0) - 0.55, Math.max(0.4, dist)), -1, 0.3);
+    const hp = clamp(-Math.atan2(eyeAt.y - (A.h || 0) - 0.55, Math.max(0.4, dist)), -1, 0.3);
     A.headYaw += (hy - A.headYaw) * Math.min(1, dt * 4); A.headPitch += (hp - A.headPitch) * Math.min(1, dt * 4);
     m.head.rotation.order = 'YXZ';                                              // tourne puis baisse la tête : elle reste droite
     m.head.rotation.set(A.headPitch + (talk ? Math.sin(tNow * 12) * 0.05 : 0), A.headYaw, 0);
@@ -1125,6 +1126,7 @@ export function createGuardianCat(ctx) {
     moveCat: (x, z) => { stopWalk(); A.x = x; A.z = z; A.fake = 0; },
     fresh: (k, arr) => fresh(k, arr),                                                  // phrase du rêve, sans répétition
     dreamMode: on => { if (on) { if (mode === 'follow' || mode === 'rest') mode = 'dream'; } else if (mode === 'dream') mode = 'follow'; },
+    seen: p => { (A.eye || (A.eye = p.clone())).copy(p); },                              // position des yeux du joueur, donnée par le rêve
     place: (x, y, z, yaw, walk) => {                                                   // le rêve place le chat (position, hauteur, direction, vitesse de marche)
       if (mode === 'follow' || mode === 'rest') mode = 'dream';
       stopWalk(); A.h = y; A.x = x; A.z = z; A.yaw = yaw; A.faceTarget = yaw; A.fake = walk || 0; A.want = walk ? 'walk' : 'stand';
