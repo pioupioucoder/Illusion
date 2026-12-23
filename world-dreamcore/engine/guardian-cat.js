@@ -353,6 +353,10 @@ function nextAct(dt, free) {
   const order = ['fly', 'ahead', 'happy', 'sleepy', 'wiggle', 'ahead', 'scared', 'fly'];
   let next; do next = order[Math.floor(Math.random() * order.length)]; while (next === ACT.last); ACT.kind = ACT.last = next; ACT.say = ACTS[ACT.kind][1];
 }
+const ACT_MORE = {
+  ahead: ['I scouted ahead.| All clear.| You may proceed.', 'Race you!| ...I already started.', 'This way looks interesting.| Come on!', 'I will go first.| If something bites,| it bites me.'],
+  fly: ['It landed on my nose!| Did you see?', 'I almost had it.| Almost is my speciality.', 'That one looks like a tiny letter.']
+};
 export function makeWalker() {
   let entry = null, wait = 0, hop = 0, sx = 0, sz = 0;
   let trail = [], pos = null, prev = null, going = false, clock = 0, f = 0, hx = 0, hz = -1;
@@ -366,9 +370,11 @@ export function makeWalker() {
     if (turning) { face += diff(toYou) * Math.min(1, dt * 5); if (Math.abs(diff(toYou)) < 0.15) turning = false; }
     return face;
   }
-  const walk = function (p, floor, dt, goal, look) {
+  let ps = 0;
+  const walk = function (p, floor, dt, goal, look, ahead) {
     if (!pos) pos = { x: p.x + 0.9, y: floor, z: p.z - 1.2 };
-    if (prev) { const mx = p.x - prev.x, mz = p.z - prev.z, m = Math.hypot(mx, mz); if (m > 0.005 && m < 1) { hx = mx / m; hz = mz / m; } }
+    if (prev) { const mx = p.x - prev.x, mz = p.z - prev.z, m = Math.hypot(mx, mz); if (m > 0.005 && m < 1) { hx = mx / m; hz = mz / m; }
+      ps += ((m < 1 ? m / Math.max(dt, 0.001) : ps) - ps) * Math.min(1, dt * 6); walk.pspeed = ps; }
     if (prev && Math.hypot(p.x - prev.x, p.z - prev.z) > 1.5) {          // le monde se recale : le chat se recale avec toi
       const dx = p.x - prev.x, dy = floor - prev.y, dz = p.z - prev.z;
       trail.concat(pos).forEach(q => { q.x += dx; q.y += dy; q.z += dz; });
@@ -379,21 +385,30 @@ export function makeWalker() {
     const gap = Math.hypot(p.x - pos.x, p.z - pos.z);
     if (gap > 3.2) going = true; else if (gap < 2) going = false;          // marge : il ne hoquette plus
     stay = Math.max(0, stay - dt); stroll = (stroll + dt) % 14;
-    let left = going && !goal && !stay ? dt * Math.min(5, 1.6 + trail.length * 0.15) : 0, moved = 0, yaw = null;
+    const leading = !!ahead && !goal && !stay;
+    let left = going && !goal && !stay && !leading ? dt * Math.min(5, 1.6 + trail.length * 0.15) : 0, moved = 0, yaw = null;
     while (left > 0 && trail.length) {
       const q = trail[0], dx = q.x - pos.x, dy = q.y - pos.y, dz = q.z - pos.z, d = Math.hypot(dx, dy, dz);
       if (dx || dz) yaw = Math.atan2(dx, dz);
       if (d <= left) { pos.x = q.x; pos.y = q.y; pos.z = q.z; trail.shift(); left -= d; moved += d; }
       else { pos.x += dx / d * left; pos.y += dy / d * left; pos.z += dz / d * left; moved += left; left = 0; }
     }
+    if (leading) {                                // dehors, il prend les devants : il trotte ou court devant toi
+      const far = Math.hypot(p.x - pos.x, p.z - pos.z) > 5, moving = ps > 0.4;
+      if (moving || far) {
+        const d = moving ? (ps > 4 ? 4 : 2.6) : 1.6, tx = p.x + hx * d - pos.x, tz = p.z + hz * d - pos.z, td = Math.hypot(tx, tz);
+        if (td > 0.3) { const s = Math.min(td, Math.max(2.2, ps * 1.5) * dt); pos.x += tx / td * s; pos.z += tz / td * s; moved = s; yaw = Math.atan2(tx, tz); }
+      }
+      pos.y += (floor - pos.y) * Math.min(1, dt * 4); trail.length = 0;
+    }
     if (goal) {                                   // 2,5 s de marche, puis il s'arrête et te regarde ; il t'attend si tu restes loin
       const gx = goal.x - pos.x, gz = goal.z - pos.z, gd = Math.hypot(gx, gz);
       if (lead > 0) { if ((lead -= dt) <= 0) rest = 0.6 + Math.random() * 2; }
-      else if ((rest -= dt) <= 0) lead = 3 + Math.random() * 5;
+      else if ((rest -= dt) <= 0 || ps > 1) lead = 3 + Math.random() * 5;
       const behind = Math.hypot(goal.x - p.x, goal.z - p.z) < gd;     // tu l'as dépassé : il court repasser devant
       const lost = !behind && gap > 9;                         // il est devant et tu t'es éloigné : il revient te chercher
       const tx = lost ? p.x - pos.x : gx, tz = lost ? p.z - pos.z : gz, td = Math.hypot(tx, tz);
-      if (!stay && (lost || behind || (lead > 0 && gap < 6)) && td > 0.15) { const s = Math.min(td, (behind ? 4.5 : (lost || gap < 2.5 ? 3.4 : 1.6)) * dt); pos.x += tx / td * s; pos.z += tz / td * s; moved = s; yaw = Math.atan2(tx, tz); }
+      if (!stay && (lost || behind || (lead > 0 && gap < 8)) && td > 0.15) { const s = Math.min(td, Math.max(behind ? 4.5 : (lost || gap < 2.5 ? 3.4 : 2.4), ps * 1.3) * dt); pos.x += tx / td * s; pos.z += tz / td * s; moved = s; yaw = Math.atan2(tx, tz); }
       pos.y += (floor - pos.y) * Math.min(1, dt * 3);
       trail.length = 0;
     }
@@ -463,7 +478,10 @@ export function createGuardianCat(ctx) {
   let lastLine = '';
   function fresh(key, arr) {
     let used = M.used[key] || [], left = arr.filter(l => used.indexOf(l) < 0);
-    if (!left.length) { used = []; left = arr.filter(l => l !== lastLine); }
+    if (!left.length) {
+      if (/^(dream:|s2:|act:)/.test(key)) return '';                  // dans le rêve : plutôt se taire que se répéter
+      used = []; left = arr.filter(l => l !== lastLine);
+    }
     const l = pick(left.length ? left : arr);
     M.used[key] = used.concat(l); lastLine = l; save(); return l;
   }
@@ -529,8 +547,9 @@ export function createGuardianCat(ctx) {
   const font = document.createElement('link'); font.rel = 'stylesheet'; font.href = 'https://fonts.googleapis.com/css2?family=VT323&display=swap'; document.head.appendChild(font);
   const css = document.createElement('style');
   css.textContent =
-    '.gcat-bubble{position:fixed;z-index:9500;left:0;top:0;box-sizing:border-box;width:max-content;max-width:min(520px,90vw);padding:8px 12px;pointer-events:none;display:none;' +
+    '.gcat-bubble{position:fixed;z-index:9500;left:0;top:0;box-sizing:border-box;width:max-content;max-width:min(520px,90vw);padding:8px 26px 14px 12px;pointer-events:auto;cursor:pointer;touch-action:manipulation;display:none;' +
     'background:#000;border:3px solid #fff;color:#fff;font:20px/1.1 VT323,"Courier New",monospace}' +
+    '.gcat-bubble .gnext{position:absolute;right:8px;bottom:3px;font-size:13px;color:#ffe14d;animation:gnext .8s ease-in-out infinite}@keyframes gnext{50%{transform:translateY(3px)}}' +
     '.gcat-bubble .w{display:inline-block;white-space:nowrap}.gcat-bubble i{display:inline-block;font-style:normal;visibility:hidden}.gcat-bubble i.v{visibility:visible}' +
     '.gcat-bubble i.wave{animation:gwave .9s ease-in-out infinite}.gcat-bubble i.shake{animation:gshake .12s steps(2) infinite}' +
     '.gcat-bubble i.gold{color:#ffe14d}.gcat-bubble i.pink{color:#ff9ac4}.gcat-bubble i.blue{color:#7cc8ff}' +
@@ -567,6 +586,7 @@ export function createGuardianCat(ctx) {
   function say(text, opts) {
     opts = opts || {};
     return new Promise(resolve => {
+      if (!text) return resolve();
       if (cat.userData.hunt && !opts.urgent) return resolve();      // les anciennes phrases se taisent
       if (cat.userData.mute && !opts.urgent) return resolve();      // on ne voit pas son corps : il se tait
       const wait = lockUntil - performance.now();                   // laisse finir sa réaction (poussé à la fenêtre)
@@ -575,19 +595,33 @@ export function createGuardianCat(ctx) {
       const id = ++sayId, letters = typeset(text);
       const pitch = /\{shake/.test(text) ? 260 : (/\{blue/.test(text) ? 390 : 520);
       bubbleVisible = true; lastBubbleAt = tNow; A.talk = 1;
-      let i = 0;
+      let i = 0, timer = 0, ended = false;
+      const close = () => { if (ended) return; ended = true; if (advance === skip) advance = null; if (id === sayId && !opts.keep) hideBubble(); resolve(); };
+      const skip = () => {                                            // 1er clic : toute la phrase ; 2e clic : la suite
+        if (id !== sayId) return;
+        clearTimeout(timer); lockUntil = 0;
+        if (i < letters.length) { while (i < letters.length) letters[i++].el.classList.add('v'); A.talk = 0; timer = setTimeout(close, 3200 + letters.length * 65); }
+        else close();
+      };
+      advance = skip;
       (function step() {
         if (id !== sayId) return resolve();
         if (i >= letters.length) {
           A.talk = 0;
-          return setTimeout(() => { if (id === sayId && !opts.keep) hideBubble(); resolve(); }, opts.urgent ? 1500 + letters.length * 45 : Math.max(opts.hold || 0, 3200 + letters.length * 65));
+          timer = setTimeout(close, opts.urgent ? 1500 + letters.length * 45 : Math.max(opts.hold || 0, 3200 + letters.length * 65));
+          return;
         }
         const L = letters[i++]; L.el.classList.add('v');
         if (/[a-z0-9]/i.test(L.ch) && i % 2) blip(pitch);
-        setTimeout(step, (opts.urgent ? 0.5 : 1) * (L.pause + (/[.?!]/.test(L.ch) ? 650 : (L.ch === ',' ? 300 : (L.fx === 'wave' ? 110 : 75)))));
+        timer = setTimeout(step, (opts.urgent ? 0.5 : 1) * (L.pause + (/[.?!]/.test(L.ch) ? 650 : (L.ch === ',' ? 300 : (L.fx === 'wave' ? 110 : 75)))));
       })();
     });
   }
+  let advance = null;
+  const arrow = document.createElement('span'); arrow.className = 'gnext'; arrow.textContent = '▼'; bubble.appendChild(arrow);
+  ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(n => bubble.addEventListener(n, e => { e.stopPropagation(); if (n === 'click' && advance) advance(); }));
+  addEventListener('pointerdown', () => { if (document.pointerLockElement && bubbleVisible && advance) advance(); });   // souris capturée : un clic suffit
+  addEventListener('keydown', e => { if (e.code === 'Enter' && !e.repeat && bubbleVisible && advance) advance(); });
   function hideBubble() { bubbleVisible = false; bubble.style.display = 'none'; }
   const canTalk = () => S.met && !introRunning && choicesEl.style.display !== 'flex' && Math.hypot(camera.position.x - A.x, camera.position.z - A.z) < 6;
   async function sayAll(lines) { for (let i = 0; i < lines.length; i++) await say(lines[i], { keep: i < lines.length - 1, hold: i < lines.length - 1 ? 900 + lines[i].length * 30 : undefined }); }
@@ -1064,7 +1098,7 @@ export function createGuardianCat(ctx) {
       }
       return;
     }
-    if (ACT.say) { const txt = ACT.say; ACT.say = ''; enqueue(async () => { await say(txt); }); return; }
+    if (ACT.say) { const txt = fresh('act:' + ACT.kind, [ACT.say].concat(ACT_MORE[ACT.kind] || [])); ACT.say = ''; if (txt) enqueue(async () => { await say(txt); }); return; }
     if (cat.userData.hunt) return;                // pendant la chasse à la corde, seule la mission parle
     const at = camera.position.x.toFixed(1) + camera.position.z.toFixed(1);
     idleT = at === where ? idleT + dt : idleT + dt * 0.35; where = at;       // il parle plus vite quand tu ne fais rien
@@ -1113,6 +1147,8 @@ export function createGuardianCat(ctx) {
     fresh: (k, arr) => fresh(k, arr),                                                  // phrase du rêve, sans répétition
     dreamMode: on => { if (on) { if (mode === 'follow' || mode === 'rest') mode = 'dream'; } else if (mode === 'dream') mode = 'follow'; },
     seen: p => { (A.eye || (A.eye = p.clone())).copy(p); },                              // position des yeux du joueur, donnée par le rêve
+    newGame: () => { M.used = {}; save(); },                                             // nouvelle partie : toutes les phrases redeviennent inédites
+    name: () => M.name || '',
     place: (x, y, z, yaw, walk) => {                                                   // le rêve place le chat (position, hauteur, direction, vitesse de marche)
       if (mode === 'follow' || mode === 'rest') mode = 'dream';
       stopWalk(); A.h = y; A.x = x; A.z = z; A.yaw = yaw; A.faceTarget = yaw; A.fake = walk || 0; A.want = walk ? 'walk' : 'stand';
