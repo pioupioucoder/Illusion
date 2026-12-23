@@ -3076,9 +3076,6 @@ function buildRoom() {
     g.strokeStyle = '#d8b77a'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h * .42 - 14); g.strokeRect(14, h * .42 + 14, w - 28, h * .58 - 28);
     g.fillStyle = '#d8b77a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 7 : 16; g.lineTo(w / 2 + Math.cos(a) * r, h * .25 + Math.sin(a) * r); } g.closePath(); g.fill();
   }, [1, 1]);
-  const dotT = canvasTex(32, 32, g => puff(g, 16, 16, 16, 1), [1, 1]);
-  const haloT = canvasTex(128, 128, g => puff(g, 64, 64, 64, 1), [1, 1]);
-  const orbT = canvasTex(128, 128, g => { puff(g, 64, 64, 64, 1, '255,225,170'); puff(g, 64, 64, 22, 1, '255,250,235'); }, [1, 1]);
   const spillT = canvasTex(128, 256, (g, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) * 2 - 1), v = y / (h - 1); g.fillStyle = 'rgba(255,255,255,' + (Math.pow(1 - v, 1.6) * Math.pow(1 - u, 1.4)).toFixed(3) + ')'; g.fillRect(x, y, 1, 1); } }, [1, 1]);
 
   // ── la pièce : sol, plafond, murs (le mur du fond est percé pour la porte), corniche ──
@@ -3130,7 +3127,7 @@ function buildRoom() {
 
   // ── l'omnichord, posé sur la table : il compose et joue tout seul ; clique dessus : un autre morceau, inventé sur le moment ──
   const omni = createOmnichord();
-  const om = new THREE.Group(); om.position.set(0, .815, TZ + .45); sc.add(om);
+  const om = new THREE.Group(); om.position.set(0, .815, TZ); sc.add(om);
   const oBody = new THREE.Mesh(new THREE.BoxGeometry(.54, .04, .28), Lm(0xf4ecf8)); oBody.position.y = .02; om.add(oBody);
   const oTrim = new THREE.Mesh(new THREE.BoxGeometry(.56, .012, .30), Lm(0xb59be0)); oTrim.position.y = .006; om.add(oTrim);
   const oPlate = new THREE.Mesh(new THREE.BoxGeometry(.40, .006, .075), Lm(0x24224e)); oPlate.position.set(0, .043, .085); om.add(oPlate);
@@ -3138,41 +3135,15 @@ function buildRoom() {
   for (let i = 0; i < 14; i++) { const m = new THREE.MeshLambertMaterial({ color: 0x5a5fa8, emissive: 0x000000 }); const sg = new THREE.Mesh(new THREE.BoxGeometry(.021, .006, .05), m); sg.position.set(-.182 + i * .028, .048, .085); om.add(sg); segM.push(m); }   // la bande : 14 zones qui s'allument
   for (let i = 0; i < 12; i++) { const m = new THREE.MeshLambertMaterial({ color: i % 2 ? 0xf2d9a6 : 0xe9b8d8, emissive: 0x000000 }); const b = new THREE.Mesh(new THREE.BoxGeometry(.036, .012, .036), m); b.position.set(-.2 + (i % 6) * .048, .046, -.085 + Math.floor(i / 6) * .052); om.add(b); btnM.push(m); }   // 12 boutons d'accords
   const gm = Lm(0x6c5a8c); for (let i = 0; i < 9; i++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.007, .007, .004, 8), gm); d.position.set(.124 + (i % 3) * .026, .042, -.09 + Math.floor(i / 3) * .026); om.add(d); }   // la grille du haut-parleur
-  const hitOm = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .34), new THREE.MeshBasicMaterial({ visible: false })); hitOm.position.set(0, .865, TZ + .45); sc.add(hitOm);
-
-  // ── les tableaux ──
-  const HALO = { lanterneChaude: 0xffb88a, fleurRose: 0xff9fd8, foretBleue: 0x7fe8ff, lac: 0xb8c8ff, nuages: 0xa8b8ff, papillons: 0xffc0e8, ronde: 0xffe0a0, foretRose: 0xff9ad8, lanterneBleue: 0x9ae0ff, fleurBleue: 0x9ac4ff };
-  const SPEC = [   // [mur : B fond, F devant (derrière toi), L gauche, R droite ; position le long du mur ; largeur ; hauteur ; scène ; palette ; graine]
-    ['B', -2.95, 1.7, 2.1, 'lanternes', 'lanterneChaude', 11], ['B', 2.95, 1.7, 2.1, 'fleur', 'fleurRose', 12],
-    ['L', -3.2, 1.5, 1.9, 'foret', 'foretBleue', 13], ['L', -6.5, 2.5, 1.6, 'lac', 'lac', 14], ['L', -9.8, 1.5, 1.9, 'nuages', 'nuages', 15],
-    ['R', -3.2, 1.5, 1.9, 'papillons', 'papillons', 16], ['R', -6.5, 2.5, 1.6, 'ronde', 'ronde', 17], ['R', -9.8, 1.5, 1.9, 'foret', 'foretRose', 18],
-    ['F', -2.6, 1.3, 1.7, 'lanternes', 'lanterneBleue', 19], ['F', 2.6, 1.3, 1.7, 'fleur', 'fleurBleue', 20]
-  ];
-  const halos = [], backM = Lm(0x2a1a14);
-  SPEC.forEach(s => {
-    const wall = s[0], at = s[1], w = s[2], h = s[3], y = 1.9;
-    const tex = new THREE.CanvasTexture(PAINT.make(s[4], s[5], Math.round(w * 280), Math.round(h * 280), s[6])); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const gp = new THREE.Group();
-    if (wall === 'B') gp.position.set(at, y, ZB); else if (wall === 'F') { gp.position.set(at, y, 0); gp.rotation.y = Math.PI; }
-    else if (wall === 'L') { gp.position.set(XL, y, at); gp.rotation.y = Math.PI / 2; } else { gp.position.set(XR, y, at); gp.rotation.y = -Math.PI / 2; }
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w + .04, h + .04, .05), backM); back.position.z = .025; gp.add(back);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); pic.position.z = .052; gp.add(pic);
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.9, h * 1.6), new THREE.MeshBasicMaterial({ map: haloT, color: HALO[s[5]], transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    halo.position.z = .004; gp.add(halo); halos.push(halo); sc.add(gp);
-  });
+  const hitOm = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .34), new THREE.MeshBasicMaterial({ visible: false })); hitOm.position.set(0, .865, TZ); sc.add(hitOm);
 
   // ── lumières : une petite lueur flotte au-dessus de la table ; la porte éclaire quand elle s'ouvre ──
   sc.add(new THREE.AmbientLight(0xb9a8e0, .85));
   const key = new THREE.PointLight(0xffd9a8, 1.15, 18, 1.2); sc.add(key);
   const dl = new THREE.PointLight(0xcfe0ff, 0, 7, 1.5); dl.position.set(0, 1.8, ZB + 1); sc.add(dl);
-  const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); orb.scale.set(1.3, 1.3, 1); sc.add(orb);
-  const NP = 170, pa = new Float32Array(NP * 3); for (let i = 0; i < NP * 3; i += 3) { pa[i] = XL + rn() * RW; pa[i + 1] = .2 + rn() * (RH - .4); pa[i + 2] = ZB + rn() * RD; }
-  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
-  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: dotT, color: 0xfff0d8, size: .07, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending })); dust.frustumCulled = false; sc.add(dust);
-
   let t = 0, fade = 0; const rc = new THREE.Raycaster();
   const apply = () => { const e = ss(door.k, 0, 1); pv.rotation.y = 1.75 * e; mSpill.opacity = .85 * e; dl.intensity = .9 * e; };
-  orb.position.set(0, 2.4, TZ); key.position.copy(orb.position); apply();
+  key.position.set(0, 2.4, TZ); apply();
   return {
     scene: sc, fog: FOG, isRoom: true,
     reset() { door.asked = false; door.k = 0; t = 0; fade = 0; apply(); omni.start(); },
@@ -3192,11 +3163,6 @@ function buildRoom() {
     update(dt, p, cp) {
       t += dt;
       if (door.asked && door.k < 1) { door.k = Math.min(1, door.k + dt / 1.4); apply(); }
-      orb.position.y = 2.4 + Math.sin(t * .8) * .08; key.position.copy(orb.position); key.intensity = 1.15 + .08 * Math.sin(t * 1.7);
-      halos.forEach((m, i) => { m.material.opacity = .26 + .08 * Math.sin(t * .9 + i * 1.3); });
-      const arr = dg.attributes.position.array;
-      for (let i = 0; i < NP; i++) { const j = i * 3; arr[j + 1] += dt * (.02 + .03 * ((i * 7) % 5) / 5); arr[j] += Math.sin(t * .4 + i) * dt * .03; if (arr[j + 1] > RH - .1) arr[j + 1] = .2; }
-      dg.attributes.position.needsUpdate = true;
       const lv = omni.update(dt, 1 - ss(Math.hypot(p.x - om.position.x, p.z - om.position.z), 1.5, 9));   // l'omnichord joue ; plus tu t'approches, plus on l'entend
       for (let i = 0; i < 14; i++) segM[i].emissive.setRGB(lv.strip[i], lv.strip[i] * .75, lv.strip[i] * .95);
       for (let i = 0; i < 12; i++) btnM[i].emissive.setRGB(lv.btn[i] * .95, lv.btn[i] * .8, lv.btn[i] * .3);
@@ -3204,7 +3170,8 @@ function buildRoom() {
       return { exit: fade >= 1, white: Math.max(fade, 1 - ss(t, 0, 2.6)) };                         // (blanc au début : on arrive depuis la porte du tunnel)
     },
     click(ray) { sc.updateMatrixWorld(true); rc.ray.copy(ray); rc.far = 12; if (rc.intersectObject(hitOm, false).length) { omni.next(); return true; }   // l'omnichord : morceau suivant
-      return false; }   // la porte du fond reste fermée : la chambre vide n'a pas de fin, on y reste
+      if (!door.asked && rc.intersectObject(hit, false).some(h => h.distance < 4)) { door.asked = true; return true; }   // la porte du fond : elle s'ouvre, on la traverse, le rêve se termine
+      return false; }
   };
 }
 

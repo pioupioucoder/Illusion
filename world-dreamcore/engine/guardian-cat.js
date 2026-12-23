@@ -74,11 +74,6 @@ function createStory(h) {
         ['I do not know yet.', 'control', ['Some things make sense| only at breakfast.', 'It will come.| No hurry.']]]);
     }
   ];
-  async function lastDoor() {
-    await say(any(['This is the last door.| I can open it now.', 'Here is the way out.| I will open it for you.']), { keep: true });
-    const c = await ask('Are you ready?', ['Yes. Wake me up.', 'Not yet.']);
-    await line(c ? 'I will count with you.| Three.| Two.| One.| {gold:Open your eyes.}' : 'Thank you for trusting me.| {gold:Open your eyes.}', 'sweet');
-  }
   const touch = ['{wave:Prrr...}| That was behind the ear.| Correct.', 'You touched me.| I am still here.', 'Careful with the tie.', 'Again?| All right.| Once more.', 'Your hand is warm,| for a dream.', '{wave:Mrrp.}', 'You may scratch.| You may not squeeze.', 'If I purr,| pretend you did not hear.', 'That feels real.| Good sign.', 'You imagined me very soft.'];
   const idle = [
     ['Look at me for a moment.| I have something to explain.', 'Do not wander far.| This dream changes quickly.', 'I will sit here until you are ready.', 'You are safe.| You are only asleep.', 'Take a look around.| Then we go.'],
@@ -96,7 +91,7 @@ function createStory(h) {
     await say('Would you catch me| if I fell?', { keep: true, hold: 1800 });
   }
   return {
-    T, chapters, lastDoor, bridge,
+    T, chapters, bridge,
     touch() { touches++; if (h.meow) h.meow(0.25); return line(fresh('s2:touch', touch), ''); },
     idle() { const i = step === 0 ? 0 : (step < 4 ? 1 : 2); return line(fresh('s2:idle' + i, idle[i]), ''); },
     epilogue: () => touches ? 'You reached out to him ' + touches + ' times.' : 'You never touched him.'
@@ -1021,26 +1016,17 @@ export function createGuardianCat(ctx) {
     if (petRay.intersectObject(cat, true).length) petCat();
   }, true);
   window.addEventListener('keydown', e => { if (e.code === 'KeyE' && Math.hypot(camera.position.x - A.x, camera.position.z - A.z) < 3) petCat(); });
-  // son unique : une mélodie tirée de ton prénom et de tes choix
-  function mySong() {
-    const a = audio(); if (!a) return;
-    const seed = 'dream' + T.close + T.hide + T.control, scale = [0, 2, 4, 7, 9, 12];
-    [...seed].slice(0, 9).forEach((ch, i) => {
-      const t = a.currentTime + i * 0.4, o = a.createOscillator(), v = a.createGain();
-      o.frequency.value = 392 * Math.pow(2, scale[ch.charCodeAt(0) % 6] / 12);
-      v.gain.setValueAtTime(0.09, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
-      o.connect(v); v.connect(a.destination); o.start(t); o.stop(t + 0.8);
-    });
-  }
   let roomT = 0, roomDone = false, ended = false;
   window.__catRoom = function (dt) {
     if (roomDone || busy || running || (roomT += dt) < 4) return;
     roomDone = true;
     enqueue(async () => {
-      await say('Hear that?| Every note from that omnichord is wrong.');
-      mySong();
-      await say('Except {gold:this one}.| It is yours.| It sounds like waking up.', { hold: 3000 });
-      await story.lastDoor();
+      await say('Hear that?| Just random notes,| played by the omnichord in this room.', { hold: 3000 });
+      await say('You will probably be the only one| to ever hear| {gold:this exact sound}.', { hold: 3500 });
+      await say('See that door?| Go through it,| and the dream ends.', { hold: 3500 });
+      setMood('sweet');
+      await say('I am so happy| I got to cross this dream| {gold:with you}.', { hold: 3500 });
+      setMood('');
     });
   };
   window.__catEnd = function () {
