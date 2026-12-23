@@ -10,7 +10,6 @@
 // Effets dans les textes : {wave:...} {shake:...} {gold:...} {pink:...} {blue:...}   et | = petite pause.
 // ==========================================================================
 import * as THREE from 'three';
-import { createStory } from './cat-story.js';
 import { createDreamcore } from '../places/dreamcore.js';
 
 const CAT_SCALE = 1.15, KEY = 'dreamcore.cat', LOOK_UP = 0.6;
@@ -19,6 +18,91 @@ const GX0 = -13.6, GX1 = 13.6, GZ0 = -12.9, GZ1 = 8.4;
 const NX = Math.ceil((GX1 - GX0) / CELL), NZ = Math.ceil((GZ1 - GZ0) / CELL);
 const FOLLOW_DIST = 1.7;
 const DOOR_SPOT = { x: 0.95, z: -11.45 }, REST_SPOT = { x: 1.45, z: -10.9 };
+// ─── L'HISTOIRE (ancien cat-story.js) : un chat créé par ton imagination, le seul qui peut t'aider à sortir du rêve.
+// Il ne répète jamais ta réponse.
+function createStory(h) {
+  const { say, ask, mood, fresh, M, save, askName } = h;
+  const T = { close: 0, hide: 0, control: 0 };
+  let touches = 0, step = 0;
+  const any = a => a[Math.floor(Math.random() * a.length)];
+  const line = async (text, m) => { mood(m || ''); await say(text); mood(''); };
+  const tell = async (...groups) => { for (const g of groups) await say(any(g)); };
+  async function choose(questions, opts) {
+    const o = opts[await ask(any(questions), opts.map(x => x[0]))];
+    T[o[1]]++; step++;
+    await line(any(o[2]), o[1] === 'close' ? 'sweet' : '');
+  }
+  const chapters = [
+    // première scène (la pièce aux yeux) : tant qu'elle n'est pas finie, il garde la fenêtre
+    async () => {
+      await tell(['Oh.| {gold:There you are.}| Are you conscious?', 'Hey.| Can you hear me?| Your eyes are open.'],
+        ['You took your time| waking up.| Well...| waking up {blue:inside} a dream.', 'I have been poking your cheek| for ages.| You sleep like a stone.']);
+      await choose(['So.| How do you feel?', 'Say something.| Anything.'], [
+        ['Where am I?', 'close', ['In your head.| Your body is in bed,| perfectly fine.', 'In a dream.| Yours.| Nice and strange.']],
+        ['Who are you?', 'control', ['A cat.| Your imagination made me.| It did a decent job.', 'The part of you| that stayed awake.| With ears.']],
+        ['Five more minutes...', 'hide', ['No.| That is how people get {blue:stuck} here.', 'You already had| about a hundred of those.']]]);
+      await tell(['I am the only one who can help you {gold:get out}.| So we go together.', 'Only I know the way {gold:out}.| So do not run off without me.']);
+      if (!M.name && askName) {
+        await say('By the way,| what should I call you?', { keep: true });
+        M.name = await askName(); save();
+        await say('Good,| ' + M.name + '.| Now I will not lose you.');
+      }
+      await choose(['Will you follow me?', 'Shall we look for the way out?'], [
+        ['Yes.', 'close', ['Good.| We go slowly.', 'Thank you.| Stay where I can see you.']],
+        ['I can manage alone.', 'control', ['You may try.| But the doors only open with me.', 'Very well.| I will stay near, just in case.']],
+        ['I am a little scared.', 'hide', ['That is all right.| One room at a time.', 'Then stay close.| Nothing has to happen fast.']]]);
+    },
+    async () => {
+      await tell(['Dreams feel calm.| That is why it is hard to leave them.', 'It is quiet here.| Quiet can make you forget to wake up.']);
+      await choose(['What is waiting for you| when you wake?', 'Why would you want to wake up?'], [
+        ['People who care about me.', 'close', ['That is a good reason| to keep walking.', 'Then keep their faces in mind.']],
+        ['I am not sure.', 'hide', ['You can find out later.| First, wake up.', 'Not knowing is fine.| Morning gives you time.']],
+        ['Too many things to do.', 'control', ['Choose only one for the morning.', 'They can wait in line.| One at a time.']]]);
+    },
+    async () => {
+      await tell(['The longer you stay,| the more this place feels like home.| {blue:That is the danger.}', 'Be careful.| After a while,| a dream starts to feel true.']);
+      await choose(['If you forget you are dreaming,| what should I do?', 'And if you want to stay here?'], [
+        ['Call me until I hear you.', 'close', ['I can do that.| I am very loud for my size.', 'I will.| Listen for me.']],
+        ['Let me rest a little.', 'hide', ['A little.| Then I will pull your sleeve.', 'Rest.| I will keep count of the time.']],
+        ['I will not forget.', 'control', ['I hope so.| I will watch anyway.', 'Good.| Say it again at the next door.']]]);
+    },
+    async () => {
+      await tell(['Morning is close.| The colours are getting thin.', 'I can feel it.| You are almost awake.']);
+      await choose(['What will you keep from this dream?', 'When you wake,| what do you want to remember?'], [
+        ['Being kinder to myself.', 'close', ['Then this walk was worth it.', 'Keep that one carefully.']],
+        ['You.', 'hide', ['Keep the memory of me.| Not the sleep.', 'You made me once.| You can think of me awake.']],
+        ['I do not know yet.', 'control', ['Some things make sense| only at breakfast.', 'It will come.| No hurry.']]]);
+    }
+  ];
+  async function lastDoor() {
+    await say(any(['This is the last door.| I can open it now.', 'Here is the way out.| I will open it for you.']), { keep: true });
+    const c = await ask('Are you ready?', ['Yes. Wake me up.', 'Not yet.']);
+    await line(c ? 'I will count with you.| Three.| Two.| One.| {gold:Open your eyes.}' : 'Thank you for trusting me.| {gold:Open your eyes.}', 'sweet');
+  }
+  const touch = ['{wave:Prrr...}| That was behind the ear.| Correct.', 'You touched me.| I am still here.', 'Careful with the tie.', 'Again?| All right.| Once more.', 'Your hand is warm,| for a dream.', '{wave:Mrrp.}', 'You may scratch.| You may not squeeze.', 'If I purr,| pretend you did not hear.', 'That feels real.| Good sign.', 'You imagined me very soft.'];
+  const idle = [
+    ['Look at me for a moment.| I have something to explain.', 'Do not wander far.| This dream changes quickly.', 'I will sit here until you are ready.', 'You are safe.| You are only asleep.', 'Take a look around.| Then we go.'],
+    ['Take your time.| I will not leave without you.', 'Still with me?| Good.', 'If something looks familiar,| do not stay too long.', 'I like it when you stop.| My legs are short.', 'Somewhere,| your real pillow is waiting.', 'Do you remember falling asleep?| Few people do.', 'This place came from your head.| You have odd taste.| I like it.', 'Breathe.| Then take one more step.'],
+    ['Keep your eyes open.| Doors like to hide.', 'The dream is getting thinner.', 'I wonder what you will do first| when you wake.', 'You have come a long way.', 'I am still with you.']
+  ];
+  // sur le pont : il retient le joueur, parle un peu, puis saute le premier
+  async function bridge() {
+    await say('{shake:Wait.}| Not yet.| Talk with me first.');
+    const c = await ask('Have you ever dreamed| of jumping off a bridge?', ['Yes.', 'No, never.', 'I do not remember.']);
+    await say(['Then you know that feeling.| I am glad you are here.', 'Good.| Then we take this one slowly.', 'That is all right.| Dreams hide things.'][c]);
+    await say('The one who made me| dreamed it many times.');
+    await say('{blue:I am so glad it never happened.}| If it had,| I would not exist.', { hold: 4000 });
+    await say('Listen.| In this dream,| falling from here| {gold:takes you to the next dream.}| Only here.| Only asleep.', { hold: 4500 });
+    await say('Would you catch me| if I fell?', { keep: true, hold: 1800 });
+  }
+  return {
+    T, chapters, lastDoor, bridge,
+    touch() { touches++; if (h.meow) h.meow(0.25); return line(fresh('s2:touch', touch), ''); },
+    idle() { const i = step === 0 ? 0 : (step < 4 ? 1 : 2); return line(fresh('s2:idle' + i, idle[i]), ''); },
+    epilogue: () => touches ? 'You reached out to him ' + touches + ' times.' : 'You never touched him.'
+  };
+}
+
 // ─── OUTILS ──────────────────────────────────────────────────────────────
 const rnd = function (a, b) { return a + Math.random() * (b - a); };
 const pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
@@ -149,7 +233,16 @@ function buildCatModel() {
   mesh(new THREE.TorusGeometry(0.038, 0.006, 8, 20, Math.PI), ink, snarl);
   [-1, 1].forEach(s => { mesh(new THREE.ConeGeometry(0.008, 0.028, 8), fang, snarl, s * 0.019, 0.017, 0.006).rotation.z = Math.PI; });
   mesh(new THREE.TorusGeometry(0.02, 0.0045, 8, 16, Math.PI), ink, onFace(group(sad, 0, 0, 0), 0, -0.065, 0.008));
-  return { root, body, head, eyes, eyeMat, mouthOpen, smile, ears, arms, legs, tail, white, blue, ink, angry, sad };
+  // visage terrifié : sourcils levés, grande bouche qui crie, reflets dans les yeux, larmes
+  const fright = group(head, 0, 0, 0); fright.visible = false;
+  const scream = onFace(group(fright, 0, 0, 0), 0, -0.078, 0.008);
+  ell(ink, 0.042, 0.05, 0.006, scream, 0, 0, 0); ell(pink, 0.026, 0.018, 0.004, scream, 0, -0.024, 0.006);
+  [-1, 1].forEach(s => {
+    mesh(new THREE.BoxGeometry(0.07, 0.013, 0.006), ink, onFace(group(fright, 0, 0, 0), s * 0.078, 0.062, 0.012)).rotation.z = -s * 0.45;
+    ell(flat(0xffffff), 0.009, 0.01, 0.003, onFace(group(fright, 0, 0, 0), s * 0.064, 0.008, 0.014), 0, 0, 0);
+    ell(tear, 0.012, 0.022, 0.006, onFace(group(fright, 0, 0, 0), s * 0.128, 0.008, 0.012), 0, 0, 0);
+  });
+  return { fright, scream, root, body, head, eyes, eyeMat, mouthOpen, smile, ears, arms, legs, tail, white, blue, ink, angry, sad };
 }
 
 // ─── CHEMINS (A*) ───
@@ -475,11 +568,15 @@ export function createGuardianCat(ctx) {
     String(text).split(/(\{\w+:[^}]*\})/).forEach(part => { const m = part.match(/^\{(\w+):([^}]*)\}$/); if (m) add(m[2], m[1]); else add(part, ''); });
     return letters;
   }
-  let bubbleVisible = false, sayId = 0;
+  let bubbleVisible = false, sayId = 0, lockUntil = 0;
   function say(text, opts) {
     opts = opts || {};
     return new Promise(resolve => {
       if (cat.userData.hunt && !opts.urgent) return resolve();      // les anciennes phrases se taisent
+      if (cat.userData.mute && !opts.urgent) return resolve();      // on ne voit pas son corps : il se tait
+      const wait = lockUntil - performance.now();                   // laisse finir sa réaction (poussé à la fenêtre)
+      if (wait > 0 && !opts.cut && !opts.urgent) return setTimeout(() => say(text, opts).then(resolve), wait);
+      if (opts.cut) lockUntil = performance.now() + 2600;
       const id = ++sayId, letters = typeset(text);
       const pitch = /\{shake/.test(text) ? 260 : (/\{blue/.test(text) ? 390 : 520);
       bubbleVisible = true; lastBubbleAt = tNow; A.talk = 1;
@@ -507,12 +604,14 @@ export function createGuardianCat(ctx) {
     hideBubble();
   }
   function urgent(text) { const gen = urgentGen; urgentChain = urgentChain.then(() => { if (gen !== urgentGen) return; meow(0.5); return say(text, { urgent: true }); }); }
-  function ask(question, options) {
+  function ask(question, options, o) {
+    const free = !!(o && o.free);
     return new Promise(function (resolve) {
       try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
       say(question, { keep: true, hold: 200 }).then(function () {
-        if (cat.userData.hunt) return resolve(0);
-        cancelAsk = () => done(0);
+        if (cat.userData.hunt || cat.userData.mute) return resolve(free ? -1 : 0);
+        cancelAsk = () => done(free ? -1 : 0);
+        const timer = free ? setTimeout(() => done(-1), 25000) : 0;
         choicesEl.innerHTML = '';
         options.forEach(function (label, i) {
           const b = document.createElement('button'); b.type = 'button';
@@ -521,10 +620,10 @@ export function createGuardianCat(ctx) {
           choicesEl.appendChild(b);
         });
         choicesEl.style.display = 'flex';
-        function key(e) { if (/^(Arrow|Key[WASDZQ]|Space)/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; } const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); e.stopImmediatePropagation(); done(n - 1); } }
+        function key(e) { if (!free && /^(Arrow|Key[WASDZQ]|Space)/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; } const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); e.stopImmediatePropagation(); done(n - 1); } }
         window.addEventListener('keydown', key, true);
         function done(i) {
-          window.removeEventListener('keydown', key, true); cancelAsk = null;
+          window.removeEventListener('keydown', key, true); cancelAsk = null; clearTimeout(timer);
           choicesEl.style.display = 'none'; choicesEl.innerHTML = ''; hideBubble(); resolve(i);
         }
       });
@@ -801,7 +900,27 @@ export function createGuardianCat(ctx) {
     m.eyeMat.color.set(A.demon ? 0xff2a3c : (dark ? 0xffe98a : 0x0d0c10));
     const open = !!talk && !dark && Math.sin(tNow * 22) > 0;
     m.mouthOpen.visible = open;
-    if (A.demon || A.mood) moodAnim();                                    // colère / tristesse : par-dessus l'animation normale
+    if (A.demon || A.mood) moodAnim();
+    frightAnim(dt);                                    // colère / tristesse : par-dessus l'animation normale
+  }
+  // emporté dans le ciel (mission de la colline) ou poussé vers la fenêtre : il a peur et il crie
+  let screamT = 0.3, wasFright = false;
+  function frightAnim(dt) {
+    const m = model, on = cat.visible && !!(cat.userData.hunt || cat.userData.shoved);
+    m.fright.visible = on;
+    if (!on) {
+      if (wasFright) { wasFright = false; m.tail.scale.setScalar(1); m.eyes.forEach(e => { e.scale.x = e.scale.z = 1; }); m.smile.visible = A.mood !== 'angry' && A.mood !== 'sad'; m.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * 0.42; }); screamT = 0.3; }
+      return;
+    }
+    wasFright = true;
+    m.smile.visible = m.mouthOpen.visible = m.angry.visible = m.sad.visible = false;
+    m.eyes.forEach(e => { e.scale.set(1.45, 1.55, 1); });
+    m.scream.scale.setScalar(1 + Math.sin(tNow * 17) * 0.18);                       // la bouche tremble en criant
+    m.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * 1.25; });
+    m.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (2.3 + Math.sin(tNow * 13 + i * 2) * 0.5); });
+    m.legs.forEach((L, i) => { L.rotation.x = Math.sin(tNow * 12 + i * 3) * 0.9; });
+    m.tail.scale.setScalar(1.45); m.tail.rotation.y = Math.sin(tNow * 18) * 0.8;
+    if (cat.userData.hunt && (screamT -= dt) <= 0) { screamT = rnd(2.2, 3.8); meow(0.9); }
   }
   // suit le joueur : chemin jusqu'a lui, on s'arrete a FOLLOW_DIST
   function followStep(dt) {
@@ -940,16 +1059,26 @@ export function createGuardianCat(ctx) {
     document.body.appendChild(el);
     try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
   };
-  let talkI = 0, talkT = 4, idleT = 0, idleAt = 18, where = '';
+  let roomTalking = false, talkI = 1, talkT = 0, idleT = 0, idleAt = 18, where = '';
   function dreamTalk(dt) {
     if (mode !== 'dream' || busy || running) return;
+    if (cat.userData.mute || cat.userData.scripted) return;
+    const zone = window.__dreamZone;
+    // la première scène se joue dans la pièce aux yeux, tout de suite
+    if (zone === 'room' && !window.__catIntroDone) {
+      if (!roomTalking && queue.length < 3 && (talkT += dt) > 1.2) {
+        roomTalking = true; talkT = 0;
+        enqueue(async () => { try { await talks[0](); } finally { roomTalking = false; if (window.__roomTalkDone) window.__roomTalkDone(); } });
+      }
+      return;
+    }
     if (ACT.say) { const txt = ACT.say; ACT.say = ''; enqueue(async () => { await say(txt); }); return; }
     if (cat.userData.hunt) return;                // pendant la chasse à la corde, seule la mission parle
     const at = camera.position.x.toFixed(1) + camera.position.z.toFixed(1);
     idleT = at === where ? idleT + dt : idleT + dt * 0.35; where = at;       // il parle plus vite quand tu ne fais rien
     if (idleT > idleAt) { idleT = 0; idleAt = rnd(10, 24); enqueue(() => story.idle()); return; }
-    if (talkI >= talks.length || Math.hypot(camera.position.x - A.x, camera.position.z - A.z) > 6) return;
-    if ((talkT += dt) > (talkI ? 70 : 6)) { talkT = 0; enqueue(talks[talkI++]); }
+    if (zone === 'room' || talkI >= talks.length || Math.hypot(camera.position.x - A.x, camera.position.z - A.z) > 6) return;
+    if ((talkT += dt) > 70 && queue.length < 3) { talkT = 0; enqueue(talks[talkI++]); }
   }
   // les mondes qui ont leur propre scène (tunnel, métro, chambre vide) : le chat y entre, avec sa voix
   let hallAt = 0, hallScene = null, hallWalk = null, eye = 1.7;
@@ -972,6 +1101,18 @@ export function createGuardianCat(ctx) {
     scene: scene, camera: camera, floor6: floor6, setView: ctx.setView, bubble: bubble, outside: outside,
     teleport: (x, z) => { const p = nav.nearestFree(x, z); if (p) { camera.position.set(p.x, 1.7, p.z); stopWalk(); A.x = p.x; A.z = p.z; } },
     say: t => enqueue(() => say(t)),
+    bump: t => { meow(0.35); if (choicesEl.style.display !== 'flex') say(t, { cut: true }); },   // réaction immédiate (on le pousse)
+    ask: (q, options, done) => {                                                       // choix libre : réponse, ou -1
+      if (running || queue.length) return false;
+      enqueue(async () => { done(await ask(q, options, { free: true })); });
+      return true;
+    },
+    bridge: done => {
+      if (running || queue.length) return false;
+      enqueue(async () => { try { await story.bridge(); } finally { done(); } });
+      return true;
+    },
+    hush: () => { hideBubble(); if (cancelAsk) cancelAsk(); },
     interrupt: interrupt, urgent: urgent,
     isMet: () => S.met && !introRunning,
     choosing: () => choicesEl.style.display === 'flex',

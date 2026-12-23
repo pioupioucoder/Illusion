@@ -463,6 +463,17 @@ const GUIDE = {
   fallStart: ['{shake:I told you!}| Oh no,| I am coming too!', '{shake:Not the hole!}| Not the hole!', '{shake:Hold on!}| I am right behind you!', 'Of course.| Of course you opened it.| {shake:Aaaa!}', 'The floor is leaving us!', '{wave:Mrrrooow!}| This is the part I hate.', 'I knew it.| I {shake:knew} it.', 'Do not let go of me!| Or I of you!'],
   fallMid: ['Remember,| cats land on their feet!| Usually!', 'Tail tucked.| Eyes closed.| {shake:Breathe!}', 'Down,| down,| down...| {blue:Do not look at the walls.}', 'If we hit the bottom,| I was never scared.', '{wave:Falling is just flying with bad planning.}', 'Stay close!| The dream catches the rest!', 'This hole is longer than the house!'],
   land: ['Ow.| Everyone alright?| ...Good.', '{shake:Ow.}| That goes on my list.', 'Four paws.| I told you.| Mostly.', 'We are down.| {blue:Breathe.}| It is only a dream.', 'That was a long way down.| Let me fix my tie.', 'Still in one piece.| Do not move yet.', '...I am fine.| I meant to land like that.'],
+  caughtUp: ['You came after me.| {gold:You caught up.}', 'There you are.| I was waiting at the bottom.'],
+  winPush: ['{shake:Hey!}| You are pushing me!', '{shake:Whoa!}| I am standing on a ledge here!', 'Excuse me?| {shake:That is my whole body} you are pushing.', 'We were talking!| {shake:Stop shoving.}', '{shake:Careful!}| It is a long way down.| Probably.', 'Push me again| and I will remember it| {gold:forever.}'],
+  winBack: ['Thank you.| My tie nearly went out the window.', 'Much better.| Now,| where was I?', 'There.| Personal space.'],
+  winGo: ['All right.| {gold:Now} we can go.| Watch me.', 'Good talk.| The window is the way.| I go first.'],
+  catFirst: ['There you are.| I kept the fog warm for you.', 'What took you so long?| I have already counted the stairs.', 'You made it.| Good.| This place likes company.'],
+  youFirst: ['{shake:Hey!}| You got here before me.| Wait for me!', 'Wait up!| My legs are {gold:very} short.', 'You went through without me.| {blue:I did not like that.}'],
+  calm: ['I am never flying again.| Ever.', 'Ground.| Lovely,| boring ground.', 'Do not tell anyone| that I screamed.'],
+  walkOk: ['Good.| I want to feel the grass a bit.| Say when.', 'A little walk, then.| The door is not going anywhere.'],
+  goOk: ['Then follow me.| It is right there,| it always was.', 'Straight to the black door.| Keep up.'],
+  noAnswer: ['No rush.| We can just walk.'],
+  comeBack: ['{wave:Hellooo?}| I went through and you did not.| The door is {gold:that} way.'],
   windowGo: ['Wait!| I am coming!', 'Through the window?| Fine.| After you.', '{wave:Here we go...}', 'Brave.| Or foolish.| I will follow.', 'The sky is not glass.| Probably.| Go on.'],
   // la pièce aux yeux
   roomIntro: ['You are asleep.| All of this is your dream.| Stay near me.', 'This room is not real.| You are dreaming it.| I will help you leave.', 'You are inside a dream.| Your imagination made me,| to show you the way out.', 'Do not be afraid.| You are only dreaming.| I know the way out.'],
@@ -1189,8 +1200,9 @@ function createPark({ park, eye, lift, setView, getYaw, getPitch, onBed }) {
   const sun = add(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0xf0647e, fog: false, toneMapped: false }));
   sun.position.set(0, eye, 0).addScaledVector(sunDir, 100);
 
-  let at = -1, time = 0;
+  let at = -1, time = 0, gate = null;
   return {
+    setGate: v => { gate = v; }, onBridge: () => zone === 'park' && at === -2, END,
     uLift, inArc: () => inArc, zone: () => zone, click,
     // sauvegarde exacte du parc : la zone (dehors / galerie / couloir / métro), l'escalier, le pont, la chute, la porte à loquet, le décalage du monde
     getSave() { return { zone: zone, at: at, asked: asked, ouv: +ouv.toFixed(3), ox: park.position.x, oz: park.position.z, fall: at === -3 ? { vy: vy, fy: fy, fx: fx, fz: fz } : undefined }; },
@@ -1249,6 +1261,7 @@ function createPark({ park, eye, lift, setView, getYaw, getPitch, onBed }) {
       if (fade > 0) { fade = Math.max(0, fade - dt / 1.5); mist.style.opacity = fade; }
       if (at >= 0 && path[at].y > 10 && x > 5.3 && z > -26.3) at = -2;      // en haut : tout droit = le pont
       if (at === -2) {
+        if (gate !== null) x = Math.min(x, gate);
         if (x < 5.2) { at = 0; for (let i = 1; i <= N; i++) if (path[i].y > 10 && (at === 0 || d2(i) < d2(at))) at = i; }
         else if (x > END + 0.2) { at = -3; vy = 0; fy = 10.7; fx = x + 0.5; fz = z; }
         else { p.set(park.position.x + x, eye + 10.7, park.position.z + clamp(z, -26.5, -24.8)); return; }
@@ -1800,11 +1813,106 @@ export function createDreamcore(o) {
   const WINSPOT = { x: WIN.x + 1.3, z: -hd + 1.1 };                          // où il t'attend, près de la fenêtre
   const FRAME_PTS = [onWall(178, 72, 0.01), onWall(566, 122, 0.01)];
   const walk = makeWalker(); let hop = 0, lastState = '';
+  // ── la fenêtre gardée, et ses passages (fenêtre, porte noire) ──
+  const CAT_SIZE = 1.15, ROOMKEY = 'dreamcore.roomtalk';
+  const W8 = { jump: -1, shove: 0, pushing: false, pushed: false, sayT: 0, openT: 0, stuck: 0 };   // fenêtre
+  const DR = { t: -1, from: null, first: false, away: 0, greet: false };                             // porte noire
+  try { window.__catIntroDone = localStorage.getItem(ROOMKEY) === '1'; } catch (e) { window.__catIntroDone = false; }
+  window.__roomTalkDone = () => { window.__catIntroDone = true; try { localStorage.setItem(ROOMKEY, '1'); } catch (e) {} };
+  const sayNow = key => { const t = guideLine(key); if (t && o.say) o.say(t); };
+  function resetPassages() {
+    W8.jump = -1; W8.shove = W8.openT = W8.stuck = W8.sayT = 0; W8.pushing = W8.pushed = false;
+    DR.t = -1; DR.first = DR.greet = false; DR.away = 0;
+    if (cat) { cat.userData.mute = cat.userData.shoved = false; cat.scale.setScalar(CAT_SIZE); }
+  }
+  function vanish() { cat.visible = false; if (!cat.userData.mute && o.hush) o.hush(); cat.userData.mute = true; }
+  const windowOpen = () => W8.jump >= 1;                     // on ne passe qu'après lui
+
+  function roomWindowCat(dt, p, pos) {                       // renvoie la pose près de la fenêtre, ou null
+    const sill = { x: ROOM.x + WIN.x, y: (WIN.y || 1.2) - 0.4, z: ROOM.z - hd + 0.32 };
+    const near = Math.hypot(p.x - sill.x, p.z - sill.z) < 3.2, done = !!window.__catIntroDone;
+    if (!done && !(o.choosing && o.choosing()) && (W8.stuck += dt) > 240) window.__roomTalkDone();          // sécurité : jamais bloqué pour toujours
+    if (W8.jump >= 0) {                                      // il saute par la fenêtre : on le voit partir
+      W8.jump = Math.min(1, W8.jump + dt / 1.1); const k = W8.jump;
+      cat.scale.setScalar(CAT_SIZE * (1 - 0.92 * k * k));
+      return { x: sill.x, y: sill.y + Math.sin(Math.PI * k) * 0.55 + k * 0.25, z: sill.z - k * 0.26, yaw: Math.PI, tilt: k * 0.7, gone: k >= 1 };
+    }
+    if (near) hop = Math.min(1, hop + dt * 2.2); else hop = Math.max(0, hop - dt * 1.4);
+    if (done && near && hop >= 1) {                          // fin de la discussion : un mot, puis le saut
+      if (!W8.openT) sayNow('winGo');
+      if ((W8.openT += dt) > 3.2) W8.jump = 0;
+    }
+    if (!hop) return null;
+    const s = W8.shove, wob = Math.sin(G.t * 19) * 0.3 * s;
+    return { x: pos.x + (sill.x - pos.x) * hop + wob * 0.2, y: sill.y * hop + Math.sin(Math.PI * hop) * 0.6,
+      z: pos.z + (sill.z - pos.z) * hop - 0.2 * s, yaw: Math.atan2(p.x - sill.x, p.z - sill.z), roll: wob, tilt: -0.35 * s };
+  }
+  function blockWindow(dt, p) {                              // appelé à chaque image dans la pièce
+    if (windowOpen()) return;
+    const limit = ROOM.z - hd + 1.3, facing = Math.abs(p.x - ROOM.x - WIN.x) < 1.5;
+    W8.pushing = facing && p.z < limit - 0.001; W8.sayT -= dt;
+    if (W8.pushing) {
+      p.z = limit; W8.shove = Math.min(1, W8.shove + dt * 2.5);
+      if (W8.sayT <= 0 && hop > 0.8 && W8.jump < 0) { W8.sayT = 3.5; W8.pushed = true; const t = guideLine('winPush'); if (t && o.bump) o.bump(t); }
+    } else {
+      W8.shove = Math.max(0, W8.shove - dt * 1.8);
+      if (W8.pushed && p.z > limit + 0.9) { W8.pushed = false; sayNow('winBack'); }
+    }
+    if (cat) cat.userData.shoved = W8.shove > 0.15;
+  }
+
+  // la porte noire : s'il passe le premier, on le voit entrer dedans
+  function doorCat(dt, p) {
+    const door = { x: HILL.x + DOORX - off.x, z: HILL.z + DOORZ - off.z }, dd = Math.hypot(p.x - door.x, p.z - door.z);
+    if (DR.t < 0) {
+      if (hunt.choice !== 'go' || dd > 11 || dd < 3) return null;
+      const look = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(look.x, look.z) || 1;
+      if ((look.x * (door.x - p.x) + look.z * (door.z - p.z)) / (l * dd) < 0.85) return null;       // seulement si tu regardes
+      DR.t = 0; DR.from = { x: cat.position.x + off.x, z: cat.position.z + off.z };
+    }
+    const fx = DR.from.x - off.x, fz = DR.from.z - off.z, len = Math.max(1, Math.hypot(door.x - fx, door.z - fz));
+    DR.t = Math.min(len / 3.6 + 0.5, DR.t + dt);
+    const k = Math.min(1, DR.t / (len / 3.6)), v = clamp((DR.t - len / 3.6) / 0.5, 0, 1);
+    const x = fx + (door.x - fx) * k, z = fz + (door.z + 0.15 - fz) * k - 0.12 * v;
+    cat.scale.setScalar(CAT_SIZE * (1 - 0.9 * v));
+    if (v > 0.99) {
+      DR.away = dd > 18 ? DR.away + dt : 0;                  // tu repars : il ressort te chercher
+      if (DR.away > 6) { DR.t = -1; DR.away = 0; hunt.choose('stay'); walk.at(x, height(x - HILL.x + off.x, z - HILL.z + off.z), z + 0.8); cat.userData.mute = false; cat.scale.setScalar(CAT_SIZE); sayNow('comeBack'); return null; }
+    }
+    return { x: x, y: height(x - HILL.x + off.x, z - HILL.z + off.z), z: z, yaw: Math.atan2(door.x - fx, door.z - fz), walk: k < 1 ? 3 : 0, gone: v > 0.99 };
+  }
+
+  // ── le pont : tant qu'il n'a pas parlé et sauté, on ne passe pas ──
+  const BRKEY = 'dreamcore.bridge', BR = { done: false, phase: '', t: 0, x: 0, greet: false };
+  try { BR.done = localStorage.getItem(BRKEY) === '1'; } catch (e) {}
+  function resetBridge() { BR.done = BR.greet = false; BR.phase = ''; if (cat) cat.userData.scripted = false; try { localStorage.removeItem(BRKEY); } catch (e) {} }
+  function bridgeCat(dt, p) {                              // renvoie true tant que c'est le pont qui place le chat
+    if (BR.done || !o.bridge) { parc.setGate(null); return false; }
+    parc.setGate(parc.END - 4.2);
+    const ox = park.position.x, oz = park.position.z, lx = p.x - ox, spot = parc.END - 2;
+    if (!BR.phase) { if (!parc.onBridge()) return false; BR.phase = 'go'; BR.x = Math.min(spot, lx + 1.2); }
+    else if (!parc.onBridge() && BR.phase !== 'leap') { BR.phase = ''; cat.userData.scripted = false; if (o.interrupt) o.interrupt(); return false; }   // tu redescends : il te suit
+    cat.userData.scripted = true; cat.userData.mute = false; cat.visible = true; cat.scale.setScalar(CAT_SIZE);
+    let x = BR.x, y = 10.7, tilt = 0, walkSpeed = 0, yaw = -Math.PI / 2;
+    if (BR.phase === 'go') {                                // il court se mettre devant toi
+      x = BR.x = Math.min(spot, BR.x + 5 * dt); walkSpeed = x < spot ? 3 : 0; if (x < spot) yaw = Math.PI / 2;
+      if (x >= spot && lx > parc.END - 8 && o.bridge(() => { if (BR.phase === 'talk') { BR.phase = 'leap'; BR.t = 0; } })) BR.phase = 'talk';
+    } else if (BR.phase === 'leap') {                       // il saute le premier : on le voit tomber
+      BR.t += dt; const k = Math.min(1, BR.t / 2.4);
+      x = spot + k * 4.6; y = 10.7 + Math.sin(Math.PI * Math.min(1, k * 2)) * 0.9 - Math.max(0, k - 0.45) ** 2 * 22; tilt = k * 1.6; yaw = Math.PI / 2;
+      if (k >= 1) { BR.done = BR.greet = true; BR.phase = ''; cat.userData.scripted = false; try { localStorage.setItem(BRKEY, '1'); } catch (e) {} vanish(); return true; }
+    }
+    o.place(ox + x, y, oz - 25.6, yaw, walkSpeed); cat.rotation.x = 0; cat.rotation.z = tilt; cat.updateMatrixWorld(true);
+    return true;
+  }
+
   function guideCat(dt) {
     if (!cat || !o.place) return;
     const p = camera.position;
     cat.userData.dream = true; cat.visible = true;
     cat.userData.hunt = state === 'hill' && !hunt.done;
+    if (state !== 'room') cat.userData.shoved = false;
+    if (state !== lastState) { cat.userData.mute = false; cat.scale.setScalar(CAT_SIZE); }
     if (cat.userData.hunt) {                         // il flotte, le visage toujours tourné vers toi
       lastState = state;
       const q = hunt.place(dt, p);
@@ -1814,35 +1922,62 @@ export function createDreamcore(o) {
       cat.position.x += Math.cos(yw) * side; cat.position.z -= Math.sin(yw) * side; cat.position.y += 0.4 * (1 - Math.cos(q.roll));
       cat.updateMatrixWorld(true); return;
     }
-    let wx, wy, wz, moved;
+    if (lastState !== state) {
+      if (lastState) {
+        if (state === 'park' && DR.t >= 0) { walk.at(p.x + 0.6, p.y - EYE, p.z - 3.5); DR.first = true; DR.greet = true; }   // il t'attend déjà
+        else { walk.enter(p, p.y - EYE); DR.first = false; DR.greet = state === 'park'; }
+        DR.t = -1;
+      }
+      if (state === 'park' && o.interrupt) o.interrupt();      // les phrases de la colline ne le suivent pas
+      lastState = state;
+    }
+    if (state === 'hill') {
+      const q = doorCat(dt, p);
+      if (q) { o.place(q.x, q.y, q.z, q.yaw, q.walk); cat.rotation.x = cat.rotation.z = 0; if (q.gone) vanish(); cat.updateMatrixWorld(true); return; }
+    }
+    if (state === 'park') {
+      if (bridgeCat(dt, p)) return;
+      if (BR.done && !parc.inArc()) { vanish(); return; }          // il est déjà tombé : on le retrouve en bas
+      if (BR.greet && parc.inArc()) { BR.greet = false; walk.at(p.x + 0.7, p.y - EYE, p.z - 2); cat.userData.mute = false; sayNow('caughtUp'); }
+    }
     let goal = null;                                  // ce qu'il part faire devant toi
-    if (state === 'room' && G.zoneT > 35) goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
-    else if (state === 'hill') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z };
+    if (state === 'room' && (G.zoneT > 35 || window.__catIntroDone)) goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
+    else if (state === 'hill' && hunt.choice === 'go') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z };
       const gx = goal.x - p.x, gz = goal.z - p.z, gd = Math.hypot(gx, gz);     // loin de la route : il reste près de toi, tourné vers elle
       if (gd > 5.5) goal = { x: p.x + gx / gd * 3, z: p.z + gz / gd * 3 };
     }
-    if (lastState !== state) { if (lastState) walk.enter(p, p.y - EYE); lastState = state; }
     const w = walk(p, p.y - EYE, dt, goal, camera.getWorldDirection(new THREE.Vector3()));
-    cat.visible = w.show;              // la même marche partout
-    wx = w.x; wy = w.y; wz = w.z; moved = w.moved; catYaw = w.yaw;
+    let wx = w.x, wy = w.y, wz = w.z, yaw = w.yaw, roll = w.roll, tilt = 0, gone = false;
+    catYaw = w.yaw;
     if (state === 'hill') wy = height(wx - HILL.x + off.x, wz - HILL.z + off.z) + w.lift;          // toujours posé sur la colline
-    // la fenêtre de la première pièce : il saute sur le rebord
-    if (state === 'room' && Math.hypot(p.x - ROOM.x - WINSPOT.x, p.z - ROOM.z - WINSPOT.z) < 2.2) {
-      hop = Math.min(1, hop + dt * 1.4);
-      wx += (ROOM.x + WIN.x - wx) * hop; wz += (ROOM.z - hd + 0.15 - wz) * hop;
-      wy = ((WIN.y || 1.2) - 0.4) * hop + Math.sin(Math.PI * hop) * 0.6;
-      catYaw = Math.atan2(p.x - wx, p.z - wz);
-    } else hop = 0;
-    o.place(wx, wy, wz, catYaw, moved > 0.002 ? Math.min(3.2, moved / Math.max(dt, 1e-3)) : 0);
-    cat.rotation.x = 0; cat.rotation.z = hop ? 0 : w.roll;
+    if (state === 'room') {                                       // la fenêtre de la première pièce
+      const q = roomWindowCat(dt, p, { x: wx, z: wz });
+      if (q) { wx = q.x; wy = q.y; wz = q.z; yaw = q.yaw; roll = q.roll || 0; tilt = q.tilt || 0; gone = q.gone; }
+    }
+    o.place(wx, wy, wz, yaw, w.moved > 0.002 && !hop ? Math.min(3.2, w.moved / Math.max(dt, 1e-3)) : 0);
+    cat.rotation.x = tilt; cat.rotation.z = roll;
+    cat.visible = w.show || hop > 0;
+    if (gone) vanish(); else if (!cat.visible) vanish(); else cat.userData.mute = false;
+    if (state === 'park' && DR.greet && cat.visible) { DR.greet = false; sayNow(DR.first ? 'catFirst' : 'youFirst'); }
     cat.updateMatrixWorld(true);
+  }
+
+  // sur la colline, une fois rattrapé : partir ou se promener (jamais obligatoire)
+  let asking = false, askAt = 0;
+  function hillChoice(dt) {
+    if (!hunt.done || hunt.choice || asking || !o.ask) return;
+    if ((askAt += dt) < 6) return;
+    asking = o.ask('So...| we leave now,| or walk around a little first?', ['Let us go.', 'Walk a little.'], c => {
+      asking = false; askAt = 0; if (state !== 'hill') return;
+      hunt.choose(c === 0 ? 'go' : 'stay'); sayNow(c === 0 ? 'goOk' : (c === 1 ? 'walkOk' : 'noAnswer'));
+    });
   }
 
   // ─── ce que dit le guide : selon l'endroit, ce que tu regardes, ce que tu fais ───
   const G = { t: 0, cool: 6, lastTell: 0, zone: '', zoneT: 0, prev: null, walked: 0, still: 0, said: {}, inside: {}, intro: {}, doorSeen: false, longN: 0, nextWalk: 25, edgeT: 0 };
   const guideLine = key => { const arr = GUIDE[key]; if (!arr || !arr.length) return ''; return o.fresh ? o.fresh('dream:' + key, arr) : arr[Math.floor(Math.random() * arr.length)]; };
   function tell(key, gap, per) {
-    if (!o.say || G.cool > 0 || (state === 'room' && !window.__catIntroDone)) return false;   // rien ne coupe le réveil
+    if (!o.say || G.cool > 0 || (cat && (cat.userData.mute || cat.userData.scripted)) || (state === 'room' && !window.__catIntroDone)) return false;   // rien ne coupe le réveil
     if (per && G.t - (G.said[key] === undefined ? -1e9 : G.said[key]) < per) return false;
     const txt = guideLine(key); if (!txt) return false;
     G.said[key] = G.t; G.lastTell = G.t; G.cool = (gap || 9) * 1.6; o.say(txt); return true;
@@ -1874,10 +2009,9 @@ export function createDreamcore(o) {
 
     // arrivée dans le lieu
     const introKey = state === 'room' ? 'roomIntro' : (state === 'hill' ? 'hillArrive' : 'parkArrive');
-    if (!G.intro[state] && G.zoneT > (state === 'room' ? 5 : 1.2) && tell(introKey, 8)) G.intro[state] = 1;
+    if (state !== 'room' && !G.intro[state] && G.zoneT > (state === 'room' ? 5 : 1.2) && tell(introKey, 8)) G.intro[state] = 1;
 
     if (state === 'room') {
-      near('win', WIN.x, -hd + 0.5, 2.6, 'roomWindow', 40);
       near('tv', TV.x, TV.z, 2.2, 'roomTv', 45);
       eyes.forEach((e, i) => near('eye' + i, e.position.x, e.position.z, 2.8, 'roomEyes', 45));
       near('beam', left.b.x, left.b.z, 2.0, 'roomBeam', 60);
@@ -1887,6 +2021,8 @@ export function createDreamcore(o) {
       if (pitch > 0.6) tell('roomCeiling', 8, 60);
       if (G.still > 12) tell('roomIdle', 10, 25);
     } else if (state === 'hill' && hunt.done) {
+      hillChoice(dt);
+      if (hunt.choice !== 'go') { if (pitch > 0.25) tell('hillSky', 9, 50); if (G.walked > G.nextWalk && tell('hillWalk', 10)) G.nextWalk = G.walked + 28 + Math.random() * 20; return; }
       const d = START - z, offRoad = Math.abs(x - roadX(d)), dd = Math.hypot(x - DOORX, z - DOORZ);
       if (G.intro.hill && !G.intro.hillHint && G.zoneT > 9 && tell('hillRoadHint', 9)) G.intro.hillHint = 1;
       if (dd < 30 && !G.doorSeen && tell('hillDoor', 8)) G.doorSeen = true;
@@ -1953,7 +2089,7 @@ export function createDreamcore(o) {
   // ═══ LA MISSION DE LA COLLINE : il s'envole, tu trouves la corde dans le blé, tu la lances pour le ramener ═══
   function createHunt() {
     const HK = 'dreamcore.hill', W = { x: -33.32, z: 31.17 };
-    const S = { v: 2, rope: false, done: false, rx: 0, rz: 0 };
+    const S = { v: 2, rope: false, done: false, choice: '', rx: 0, rz: 0 };
     let t = 0, from = null, pos = null, fly = null, pull = null, hintT = 0, lastD = 0, told = 0, doorT = 0;
     const rope = new THREE.Group(), ropeMat = flat(0xb98a4a, { fog: false, toneMapped: false });
     for (let i = 0; i < 4; i++) { const c = mesh(new THREE.TorusGeometry(0.28 - i * 0.025, 0.03, 6, 28), ropeMat, rope, 0, i * 0.04, 0); c.rotation.x = Math.PI / 2; }
@@ -1971,7 +2107,7 @@ export function createDreamcore(o) {
       const a = Math.random() * 6.2832, r = 0.3 + Math.random() * 0.4;
       S.rx = W.x + Math.cos(a) * r * 18; S.rz = W.z + Math.sin(a) * r * 12;
     }
-    function reset() { S.rope = S.done = false; hide(); t = told = 0; from = pos = fly = pull = null; cord.visible = false; store(); }
+    function reset() { S.rope = S.done = false; S.choice = ''; hide(); t = told = 0; from = pos = fly = pull = null; cord.visible = false; store(); }
     try { const old = JSON.parse(localStorage.getItem(HK)); if (old && old.v === 2) Object.assign(S, old); } catch (e) {}
     if (!S.rx) hide();
     const local = (vx, vz) => ({ x: HILL.x + vx - off.x, z: HILL.z + vz - off.z });
@@ -2051,15 +2187,15 @@ export function createDreamcore(o) {
         pos = { x: a.x - off.x + (x - a.x + off.x) * k, y: a.y + (y - a.y) * k, z: a.z - off.z + (z - a.z + off.z) * k };
         if (k >= 1) {
           S.done = true; store(); pull = null; cord.visible = false; btn.style.display = 'none'; walk.at(pos.x, pos.y, pos.z);
-          say(caughtLine()); say('Now the black door will open.| I will take you there.');
+          say(caughtLine()); say(guideLine('calm'));
         }
       } else pos = floating(p);
       const amp = pull ? 1 - smooth(pull.t / 3) : (S.done ? 0 : smooth((t - 1.5) / 3));
       const shiver = !pull && t < 5 ? Math.sin(t * 40) * 0.04 : 0;
       return { x: pos.x + shiver, y: pos.y, z: pos.z, roll: Math.sin(t * 1.4) * 2.1 * amp };
     }
-    function locked() { if (G.t - doorT > 9 || !doorT) { doorT = G.t || 0.1; say('The door goes nowhere without me.| {gold:Catch me first.}'); } }
-    return { cord: cord, step: step, place: place, reset: reset, locked: locked, get done() { return S.done; }, hideUI() { btn.style.display = 'none'; cord.visible = false; } };
+    function locked() { if (G.t - doorT > 9 || !doorT) { doorT = G.t || 0.1; say('I know,| the door is right there.| But it leads nowhere without me.| {gold:Catch me first.}'); } }
+    return { cord: cord, step: step, place: place, reset: reset, locked: locked, get done() { return S.done; }, get choice() { return S.choice; }, choose(c) { S.choice = c; store(); }, hideUI() { btn.style.display = 'none'; cord.visible = false; } };
   }
   const hunt = createHunt();
 
@@ -2130,6 +2266,7 @@ export function createDreamcore(o) {
     trap.position.set(from.x - Math.sin(yaw0) * 0.35, floorY, from.z - Math.cos(yaw0) * 0.35);
     flaps.forEach(f => { f.rotation.z = 0; f.visible = true; }); trap.visible = true; shaft.visible = false;
     state = 'trap'; t = 0; lines.length = 0; sound('trap');
+    resetPassages(); resetBridge(); window.__catIntroDone = false; try { localStorage.removeItem(ROOMKEY); } catch (e) {}
     catFall = null;
     if (cat && o.place) {                                  // le chat saute à côté de toi, au bord du trou, et tombe avec toi
       const sy = Math.sin(yaw0), cy = Math.cos(yaw0), rx = cy, rz = -sy, fx = -sy, fz = -cy;
@@ -2246,7 +2383,7 @@ export function createDreamcore(o) {
     state = 'house'; resume = null; here = null; lines.length = 0;
     showAll(); room.visible = hill.visible = park.visible = trap.visible = false;
     if (cat) { cat.position.y = 0; cat.rotation.x = cat.rotation.z = 0; cat.userData.dream = false; }
-    catV = null; catP = null; catFall = null; G.zone = ''; if (o.dreamMode) o.dreamMode(false);
+    catV = null; catP = null; catFall = null; G.zone = ''; if (cat) cat.userData.scripted = false; BR.phase = ''; resetPassages(); lastState = ''; hop = 0; window.__dreamZone = ''; if (o.dreamMode) o.dreamMode(false);
     film.style.display = 'none'; flash.style.opacity = 0;
     if (o.moveCat) o.moveCat(0.95, -11.45);       // le chat retourne près de la porte
   }
@@ -2289,7 +2426,7 @@ export function createDreamcore(o) {
     }
     return true;
   }
-  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); } catch (e) {} location.reload(); } };
+  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); localStorage.removeItem('dreamcore.roomtalk'); localStorage.removeItem('dreamcore.bridge'); } catch (e) {} location.reload(); } };
   return {
     fall,
     active: () => state !== 'house',
@@ -2297,6 +2434,7 @@ export function createDreamcore(o) {
     update() {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       const p = camera.position;
+      window.__dreamZone = state;
       if (state === 'room' || state === 'hill' || state === 'park') { const pl = state === 'park' ? parc.zone() : state; notePlace(pl); music.play(MUSIC[pl] || null); }   // la musique suit le lieu
       else if (state === 'house' || state === 'bed') music.play(null);
       if (state === 'house') {   // on reprend exactement où on était
@@ -2330,7 +2468,8 @@ export function createDreamcore(o) {
       }
       if (state === 'room') {
         collideRoom(p);
-        if (Math.abs(p.x - ROOM.x - WIN.x) < 1.1 && p.z - ROOM.z < -hd + 0.8) { state = 'window'; t = 0; from.copy(p); say(0.1, 'windowGo'); }
+        blockWindow(dt, p);
+        if (windowOpen() && Math.abs(p.x - ROOM.x - WIN.x) < 1.1 && p.z - ROOM.z < -hd + 0.8) { state = 'window'; t = 0; from.copy(p); say(0.1, 'windowGo'); }
       } else if (state === 'hill') {
         let vx = p.x - HILL.x + off.x, vz = p.z - HILL.z + off.z;
         // traverser la porte noire : on arrive dans le parc
