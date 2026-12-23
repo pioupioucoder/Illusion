@@ -901,7 +901,12 @@ export function createGuardianCat(ctx) {
     const open = !!talk && !dark && Math.sin(tNow * 22) > 0;
     m.mouthOpen.visible = open;
     if (A.demon || A.mood) moodAnim();
-    frightAnim(dt);                                    // colère / tristesse : par-dessus l'animation normale
+    frightAnim(dt);
+    if (cat.userData.dance) {                            // dos tourné, les fesses qui se trémoussent
+      m.body.rotation.y = Math.PI + Math.sin(tNow * 11) * 0.55; m.body.rotation.z = Math.sin(tNow * 11) * 0.14;
+      m.body.position.y = Math.abs(Math.sin(tNow * 11)) * 0.07; m.head.rotation.y = Math.sin(tNow * 5.5) * 0.5;
+      m.tail.rotation.y = Math.sin(tNow * 22) * 0.8; m.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (1.6 + Math.sin(tNow * 11) * 0.3); });
+    }                                    // colère / tristesse : par-dessus l'animation normale
   }
   // emporté dans le ciel (mission de la colline) ou poussé vers la fenêtre : il a peur et il crie
   let screamT = 0.3, wasFright = false;
@@ -1062,7 +1067,7 @@ export function createGuardianCat(ctx) {
   let roomTalking = false, talkI = 1, talkT = 0, idleT = 0, idleAt = 18, where = '';
   function dreamTalk(dt) {
     if (mode !== 'dream' || busy || running) return;
-    if (cat.userData.mute || cat.userData.scripted) return;
+    if (cat.userData.mute || cat.userData.scripted || cat.userData.quiet) return;
     const zone = window.__dreamZone;
     // la première scène se joue dans la pièce aux yeux, tout de suite
     if (zone === 'room' && !window.__catIntroDone) {

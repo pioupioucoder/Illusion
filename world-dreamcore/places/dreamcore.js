@@ -452,7 +452,9 @@ function createOmnichord() {
 // ═══ LE GUIDE : ce que dit le chat selon l'endroit (anglais, effets {shake:} {wave:} {gold:} {blue:} {pink:}, | = pause) ═══
 // Chaque liste tourne sans répéter une phrase tant qu'il en reste d'autres (fresh() du chat, mémorisé d'une partie à l'autre).
 const GUIDE = {
-  arcDoor: ['That sign says {gold:exit.}| The door with the latch.| Click it.', 'The latch.| Click it.| That is the way out.'],
+  arcOpen: ['Just open the door on the side| to get out.'],
+  arcRun: ['Running in this tunnel| would be {gold:really} fun.'],
+  arcExit: ['The exit is on the other side.'],
   hallArrive: ['So green.| So quiet.| {blue:School is over forever.}', 'A hallway.| The light is at the end.| Walk.', 'The floor remembers the window.| Look down.'],
   hallDoor: ['A glass door.| I can smell {gold:leaves.}', 'It opens by itself.| Polite door.', 'Something grows on the other side.'],
   hallIdle: ['The other doors are asleep.| Leave them.', 'The window is waiting.| So am I.'],
@@ -464,6 +466,9 @@ const GUIDE = {
   fallMid: ['Remember,| cats land on their feet!| Usually!', 'Tail tucked.| Eyes closed.| {shake:Breathe!}', 'Down,| down,| down...| {blue:Do not look at the walls.}', 'If we hit the bottom,| I was never scared.', '{wave:Falling is just flying with bad planning.}', 'Stay close!| The dream catches the rest!', 'This hole is longer than the house!'],
   land: ['Ow.| Everyone alright?| ...Good.', '{shake:Ow.}| That goes on my list.', 'Four paws.| I told you.| Mostly.', 'We are down.| {blue:Breathe.}| It is only a dream.', 'That was a long way down.| Let me fix my tie.', 'Still in one piece.| Do not move yet.', '...I am fine.| I meant to land like that.'],
   caughtUp: ['You came after me.| {gold:You caught up.}', 'There you are.| I was waiting at the bottom.'],
+  netGot: ['{gold:You have the net!}| Now,| gently.'],
+  netMiss: ['Almost!| Get closer| and try again.', 'It is quick.| Look right at it,| then swing.'],
+  netDone: ['{gold:You caught it!}| {wave:Look at me go!}', '{wave:Blue butterfly,| blue butterfly!}| Thank you!'],
   winPush: ['{shake:Hey!}| You are pushing me!', '{shake:Whoa!}| I am standing on a ledge here!', 'Excuse me?| {shake:That is my whole body} you are pushing.', 'We were talking!| {shake:Stop shoving.}', '{shake:Careful!}| It is a long way down.| Probably.', 'Push me again| and I will remember it| {gold:forever.}'],
   winBack: ['Thank you.| My tie nearly went out the window.', 'Much better.| Now,| where was I?', 'There.| Personal space.'],
   winGo: ['All right.| {gold:Now} we can go.| Watch me.', 'Good talk.| The window is the way.| I go first.'],
@@ -715,7 +720,7 @@ function createArcade() {
   { const c = mkCv(512, 320), x = c.getContext('2d'); x.fillStyle = '#0d1208'; x.fillRect(0, 0, 512, 320); x.strokeStyle = '#d8f07a'; x.lineWidth = 10; x.strokeRect(12, 12, 488, 296);
     x.fillStyle = '#f0ffb8'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = 'bold 150px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif'; 
-    x.font = 'bold 82px Arial,Helvetica,sans-serif'; 
+    x.fillText('出口', 256, 168);
     const dir = new THREE.Vector3((474 - 360) / A_F, 0, 0), yc = (480 - 366) / A_F;          // rayon vers l'ancienne enseigne (pixel de la photo)
     dir.y = yc * pco - ps; dir.z = -yc * ps - pco;
     const a = A_HALL[8], b = A_HALL[9], n = inN(a, b), eye = new THREE.Vector3(0, A_CAM, 0);
@@ -1028,15 +1033,32 @@ function createMetro() {
     return { b, wings, x: (rnd() - 0.5) * 3, y: 0.7 + rnd() * 1.7, z: -1.5 - rnd() * (len - 5), ph: rnd() * 9, sp: 0.25 + rnd() * 0.5 };
   });
 
-  let t = 0;
-  return { group: g, step(dt, x, z, doorway) {
+  // le papillon bleu, plus grand et lumineux, et le filet
+  const blueT = tex(128, 128, c => { c.beginPath(); c.moveTo(4, 64); c.bezierCurveTo(30, -6, 128, 0, 118, 40); c.bezierCurveTo(112, 62, 70, 66, 50, 68); c.bezierCurveTo(100, 76, 104, 122, 70, 122); c.bezierCurveTo(36, 120, 14, 90, 4, 64);
+    c.fillStyle = '#2f8cff'; c.fill(); c.lineWidth = 9; c.strokeStyle = '#06164a'; c.stroke(); c.fillStyle = '#bff0ff'; [[90, 30], [72, 100]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 9, 0, 6.29); c.fill(); }); });
+  const blue = new THREE.Group(); g.add(blue);
+  const blueM = mat(0xffffff, { map: blueT, alphaTest: 0.4 });
+  const blueWings = [-1, 1].map(k => { const p = new THREE.Group(), geo = new THREE.PlaneGeometry(0.24, 0.24); geo.rotateX(-Math.PI / 2); geo.translate(0.12, 0, 0); p.add(new THREE.Mesh(geo, blueM)); p.scale.x = k; blue.add(p); return p; });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x4aa8ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.scale.set(0.55, 0.55, 1); blue.add(halo);
+  const net = new THREE.Group(); net.visible = false; g.add(net);
+  { const wood = mat(0x9a6a36), rim = mat(0xf2f2e8);
+    add(new THREE.CylinderGeometry(0.016, 0.02, 0.8, 8), wood, 0, 0, 0, net);
+    add(new THREE.TorusGeometry(0.17, 0.012, 8, 28), rim, 0, 0.56, 0, net);
+    add(new THREE.ConeGeometry(0.17, 0.3, 16, 4, true), mat(0xffffff, { wireframe: true, transparent: true, opacity: 0.6 }), 0, 0.56, -0.15, net).rotation.x = -Math.PI / 2; }
+  function fly(time, hover) {
+    if (hover) blue.position.set(hover.x, hover.y + Math.sin(time * 2) * 0.05, hover.z);
+    else blue.position.set(Math.sin(time * 0.55) * 1.0, 1.5 + Math.sin(time * 1.7) * 0.28, -7 + Math.sin(time * 0.31) * 2.6);
+    blue.rotation.y = time * 0.5; const f = Math.sin(time * 9) * 0.9; blueWings[0].rotation.z = -f; blueWings[1].rotation.z = f;
+  }
+  let t = 0, locked = false;
+  return { group: g, blue, net, fly, lock: v => { locked = v; }, step(dt, x, z, doorway) {
     t += dt; wind.value = t;
     flies.forEach(f => { const a = t * f.sp + f.ph, px = f.x + Math.sin(a) * 0.7 + Math.sin(a * 2.3) * 0.2, pz = f.z + Math.cos(a * 0.8) * 0.9;
       f.b.rotation.y = Math.atan2(px - f.b.position.x, pz - f.b.position.z); f.b.position.set(px, f.y + Math.sin(a * 3.1) * 0.18, pz);
       const flap = Math.sin(t * 13 + f.ph * 3) * 0.95; f.wings[0].rotation.z = -flap; f.wings[1].rotation.z = flap; });
     dust.position.y = Math.sin(t * 0.25) * 0.12; dust.position.x = Math.sin(t * 0.17) * 0.1;
     // la porte du fond s'ouvre toute seule quand on approche (et reste ouverte) : du blanc derrière
-    if (!asked && z < z1 + 5.8 && Math.abs(x) < 2.1) asked = true;
+    if (!asked && !locked && z < z1 + 5.8 && Math.abs(x) < 2.1) asked = true;
     if (asked && openK < 1) openK = Math.min(1, openK + dt / 1.15);
     const ok = smooth(openK); door.rotation.y = -ok * 1.75; spill.material.opacity = ok * 0.9;
     x = clamp(x, -1.65, 1.65);
@@ -1202,7 +1224,7 @@ function createPark({ park, eye, lift, setView, getYaw, getPitch, onBed }) {
 
   let at = -1, time = 0, gate = null;
   return {
-    setGate: v => { gate = v; }, onBridge: () => zone === 'park' && at === -2, END,
+    setGate: v => { gate = v; }, doorAsked: () => asked, metro, park, onBridge: () => zone === 'park' && at === -2, END,
     uLift, inArc: () => inArc, zone: () => zone, click,
     // sauvegarde exacte du parc : la zone (dehors / galerie / couloir / métro), l'escalier, le pont, la chute, la porte à loquet, le décalage du monde
     getSave() { return { zone: zone, at: at, asked: asked, ouv: +ouv.toFixed(3), ox: park.position.x, oz: park.position.z, fall: at === -3 ? { vy: vy, fy: fy, fx: fx, fz: fz } : undefined }; },
@@ -1906,6 +1928,65 @@ export function createDreamcore(o) {
     return true;
   }
 
+  // ── le métro : le papillon bleu (on peut refuser) ──
+  const NETKEY = 'dreamcore.net', N = { s: '', asking: false, wait: 0, dance: 0, swing: 0, t: 0, spot: null };   // s : '' | floor | have | done | no
+  try { N.s = localStorage.getItem(NETKEY) || ''; } catch (e) {}
+  const netSave = s => { N.s = s; try { localStorage.setItem(NETKEY, s); } catch (e) {} };
+  function resetNet() { N.s = ''; N.asking = false; N.wait = N.dance = N.swing = 0; netBtn.style.display = 'none'; if (cat) cat.userData.dance = false; try { localStorage.removeItem(NETKEY); } catch (e) {} }
+  const netBtn = document.createElement('button'); netBtn.type = 'button'; netBtn.textContent = 'SWING THE NET (F)';
+  netBtn.style.cssText = 'position:fixed;z-index:9550;right:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;font:22px VT323,monospace;background:#000;color:#fff;border:3px solid #fff;padding:10px 16px;touch-action:manipulation';
+  ['pointerdown', 'mousedown', 'touchstart'].forEach(n => netBtn.addEventListener(n, e => e.stopPropagation()));
+  netBtn.addEventListener('click', e => { e.stopPropagation(); swingNet(); });
+  document.body.appendChild(netBtn);
+  addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) swingNet(); });
+  addEventListener('pointerdown', () => { if (document.pointerLockElement) swingNet(); });
+  function swingNet() {
+    if (N.s !== 'have' || N.swing > 0 || state !== 'park' || parc.zone() !== 'metro') return;
+    N.swing = 0.5; sound('trap');
+    const b = parc.metro.blue.getWorldPosition(new THREE.Vector3()).sub(camera.position), d = b.length();
+    if (d < 3.4 && camera.getWorldDirection(new THREE.Vector3()).angleTo(b.normalize()) < 0.45) { netSave('done'); N.dance = 8; if (o.interrupt) o.interrupt(); const t = guideLine('netDone'); if (o.bump) o.bump(t); }
+    else sayNow('netMiss');
+  }
+  function netGame(dt, p) {                                 // renvoie true quand c'est la danse qui place le chat
+    const M = parc.metro, here = parc.zone() === 'metro';
+    N.t += dt; N.swing = Math.max(0, N.swing - dt);
+    netBtn.style.display = here && N.s === 'have' ? 'block' : 'none';
+    M.lock(N.s === 'floor' || N.s === 'have' || N.dance > 0 || (here && !N.s));
+    M.net.visible = N.s === 'floor' || N.s === 'have';
+    const me = M.group.worldToLocal(p.clone());
+    M.fly(N.t, N.s === 'done' && N.spot ? { x: N.spot.x, y: 1.25, z: N.spot.z } : null);
+    if (!here) return false;
+    if (!N.s && !N.asking && o.ask && !cat.userData.mute && (N.wait += dt) > 3.5) {
+      N.asking = o.ask('See that {blue:blue} butterfly?| It is not like the others.| Will you catch it for me?', ['Yes, I will.', 'No, thank you.'], c => {
+        N.asking = false; if (state !== 'park') return;
+        if (c !== 0) { netSave('no'); if (o.say) o.say('That is all right.| It can stay free.'); return; }
+        const q = M.group.worldToLocal(cat.position.clone());
+        N.spot = { x: clamp(q.x, -1.2, 1.2), z: clamp(q.z, METRO.z1 + 7, METRO.z0 - 1) };
+        netSave('floor'); if (o.say) o.say('I found a {gold:butterfly net.}| Here,| pick it up.');
+      });
+    }
+    if (N.s === 'floor') {
+      if (!N.spot) N.spot = { x: 0, z: clamp(me.z - 1.5, METRO.z1 + 7, METRO.z0 - 1) };
+      M.net.position.set(N.spot.x, 0.05, N.spot.z); M.net.rotation.set(Math.PI / 2, 0, 0.6);
+      if (Math.hypot(me.x - N.spot.x, me.z - N.spot.z) < 0.8) { netSave('have'); sayNow('netGot'); }
+    } else if (N.s === 'have') {                             // dans ta main, en bas à droite
+      const k = Math.sin(Math.PI * N.swing / 0.5);
+      M.net.position.copy(M.group.worldToLocal(new THREE.Vector3(0.38 - 0.35 * k, -0.62 + 0.18 * k, -0.95 - 0.35 * k).applyQuaternion(camera.quaternion).add(camera.position)));
+      M.net.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5 - k * 0.9, 0, -0.25 + k * 0.8)));
+    }
+    if (N.dance > 0) {                                       // la danse des fesses, devant toi
+      if ((N.dance -= dt) <= 0) { cat.userData.dance = false; walk.at(cat.position.x, p.y - EYE, cat.position.z); return false; }
+      const v = camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(v.x, v.z) || 1;
+      const w = M.group.worldToLocal(new THREE.Vector3(p.x + v.x / l * 1.8, p.y - EYE, p.z + v.z / l * 1.8));
+      if (!N.spot || N.dance > 7.9) N.spot = { x: clamp(w.x, -1.3, 1.3), z: clamp(w.z, METRO.z1 + 1.5, METRO.z0 - 0.5) };
+      const at = M.group.localToWorld(new THREE.Vector3(N.spot.x, 0, N.spot.z));
+      cat.userData.dance = true; cat.visible = true; cat.userData.mute = false;
+      o.place(at.x, p.y - EYE, at.z, Math.atan2(p.x - at.x, p.z - at.z), 0); cat.rotation.x = cat.rotation.z = 0; cat.updateMatrixWorld(true);
+      return true;
+    }
+    return false;
+  }
+
   function guideCat(dt) {
     if (!cat || !o.place) return;
     const p = camera.position;
@@ -1940,6 +2021,10 @@ export function createDreamcore(o) {
       if (BR.done && !parc.inArc()) { vanish(); return; }          // il est déjà tombé : on le retrouve en bas
       if (BR.greet && parc.inArc()) { BR.greet = false; walk.at(p.x + 0.7, p.y - EYE, p.z - 2); cat.userData.mute = false; sayNow('caughtUp'); }
     }
+    if (state === 'park') {
+      cat.userData.quiet = parc.inArc() && (parc.zone() === 'arc' || N.asking || N.s === 'floor' || N.s === 'have' || N.dance > 0);
+      if (netGame(dt, p)) return;
+    } else { cat.userData.quiet = false; netBtn.style.display = 'none'; }
     let goal = null;                                  // ce qu'il part faire devant toi
     if (state === 'room' && (G.zoneT > 35 || window.__catIntroDone)) goal = { x: ROOM.x + WINSPOT.x, z: ROOM.z + WINSPOT.z };
     else if (state === 'hill' && hunt.choice === 'go') { const s = START - (p.z - HILL.z + off.z), a = clamp(s + 5, 0, DIST - 1.6); goal = { x: HILL.x + roadX(a) + 0.9 - off.x, z: HILL.z + START - a - off.z };
@@ -1986,8 +2071,15 @@ export function createDreamcore(o) {
     G.t += dt; G.cool -= dt;
     if (state === 'park' && parc.inArc()) {          // pas de phrases du parc à l'intérieur ; le couloir et le métro ont les leurs
       const z = parc.zone();
-      if (z === 'arc') { G.cool -= dt; G.t += dt; const lx = p.x - park.position.x - SIDE.M[0], lz = p.z - park.position.z - SIDE.M[1]; if (Math.hypot(lx, lz) < 2.6) tell('arcDoor', 8, 40); return; }
+      if (z === 'arc') {
+        if (G.zone !== z) { G.zone = z; G.arcT = 0; G.arcSaid = 0; }
+        G.arcT += dt; const hidden = cat && cat.userData.mute;
+        if (!hidden && G.arcSaid === 0 && G.arcT > 2.5) { sayNow('arcOpen'); sayNow('arcRun'); G.arcSaid = 1; }
+        if (!hidden && G.arcSaid < 2 && parc.doorAsked()) { sayNow('arcExit'); G.arcSaid = 2; }
+        return;
+      }
       G.t += dt; G.cool -= dt; if (G.zone !== z) { G.zone = z; G.zoneT = 0; G.prev = null; G.still = 0; G.saw = {}; }
+      if (cat && cat.userData.quiet) return;
       G.zoneT += dt;
       const mv = G.prev ? Math.hypot(p.x - G.prev.x, p.z - G.prev.z) : 0; G.prev = { x: p.x, z: p.z };
       G.still = mv / Math.max(dt, 1e-3) < 0.25 ? G.still + dt : 0;
@@ -2266,7 +2358,7 @@ export function createDreamcore(o) {
     trap.position.set(from.x - Math.sin(yaw0) * 0.35, floorY, from.z - Math.cos(yaw0) * 0.35);
     flaps.forEach(f => { f.rotation.z = 0; f.visible = true; }); trap.visible = true; shaft.visible = false;
     state = 'trap'; t = 0; lines.length = 0; sound('trap');
-    resetPassages(); resetBridge(); window.__catIntroDone = false; try { localStorage.removeItem(ROOMKEY); } catch (e) {}
+    resetPassages(); resetBridge(); resetNet(); window.__catIntroDone = false; try { localStorage.removeItem(ROOMKEY); } catch (e) {}
     catFall = null;
     if (cat && o.place) {                                  // le chat saute à côté de toi, au bord du trou, et tombe avec toi
       const sy = Math.sin(yaw0), cy = Math.cos(yaw0), rx = cy, rz = -sy, fx = -sy, fz = -cy;
@@ -2382,6 +2474,7 @@ export function createDreamcore(o) {
     if (state === 'hill' || state === 'park' || state === 'bed') { scene.fog = prevFog; if (prevFar) { camera.far = prevFar; camera.updateProjectionMatrix(); prevFar = 0; } }
     state = 'house'; resume = null; here = null; lines.length = 0;
     showAll(); room.visible = hill.visible = park.visible = trap.visible = false;
+    netBtn.style.display = 'none'; N.asking = false; N.dance = 0; if (cat) cat.userData.dance = cat.userData.quiet = false;
     if (cat) { cat.position.y = 0; cat.rotation.x = cat.rotation.z = 0; cat.userData.dream = false; }
     catV = null; catP = null; catFall = null; G.zone = ''; if (cat) cat.userData.scripted = false; BR.phase = ''; resetPassages(); lastState = ''; hop = 0; window.__dreamZone = ''; if (o.dreamMode) o.dreamMode(false);
     film.style.display = 'none'; flash.style.opacity = 0;
@@ -2426,7 +2519,7 @@ export function createDreamcore(o) {
     }
     return true;
   }
-  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); localStorage.removeItem('dreamcore.roomtalk'); localStorage.removeItem('dreamcore.bridge'); } catch (e) {} location.reload(); } };
+  window.IllusionDreamcore = { goto: grimGoto, leave, parkLift(v) { parc.uLift.value = v; return v; }, reset() { noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('dreamcore.last'); localStorage.removeItem('dreamcore.hill'); localStorage.removeItem('dreamcore.roomtalk'); localStorage.removeItem('dreamcore.bridge'); localStorage.removeItem('dreamcore.net'); } catch (e) {} location.reload(); } };
   return {
     fall,
     active: () => state !== 'house',
