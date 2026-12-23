@@ -1911,7 +1911,7 @@ export function createDreamcore(o) {
     const p = camera.position;
     cat.userData.dream = true; cat.visible = true;
     cat.userData.hunt = state === 'hill' && !hunt.done;
-    if (state !== 'room') cat.userData.shoved = false;
+    if (state !== 'room') { cat.userData.shoved = false; hop = 0; }
     if (state !== lastState) { cat.userData.mute = false; cat.scale.setScalar(CAT_SIZE); }
     if (cat.userData.hunt) {                         // il flotte, le visage toujours tourné vers toi
       lastState = state;
