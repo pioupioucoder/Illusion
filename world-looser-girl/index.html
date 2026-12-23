@@ -35,7 +35,7 @@
   .card small.desc{display:flex;align-items:center;gap:8px}
   .play{flex:none;width:22px;height:22px}
   .card.soon{filter:grayscale(1) brightness(.55)}
-  .card .bg{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(14px) brightness(.7)}
+  .card .bg{position:absolute;inset:0;background:center/cover no-repeat}
   .card .lock{position:absolute;z-index:1;inset:0 0 30% 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:20px}
   .lock svg{width:40px;height:40px;filter:drop-shadow(0 0 8px #8e2b38)}
   .share{position:absolute;z-index:2;top:10px;right:10px;width:40px;height:40px;padding:9px;background:#12080a;border:2px solid #5e1f29;color:#d9c3c5;cursor:pointer;box-shadow:3px 3px 0 #050001}
@@ -85,8 +85,7 @@
 </div></header>
 <main id="list"></main>
 <div id="toast" role="status"></div>
-<dialog id="gate"><form id="form" novalidate>
-  <p>Private world</p>
+<dialog id="gate" aria-label="Code"><form id="form" novalidate>
   <input id="code" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code">
   <div class="err" id="err" role="alert"></div>
   <button type="button" id="cancel">Back</button><button type="submit">Enter</button>
@@ -125,8 +124,8 @@
 const WORLDS = [
   { id: 'finally-mine', name: 'Loveit', share: true, text: 'You can\'t escape Es', image: 'images/finally-mine', url: '../world_base.html?launch=1&world=finally-mine.js' },
   { id: 'eternal', name: 'Eternal', share: true, text: 'Time goes by', image: 'images/eternal', url: 'eternal/index.html' },
-  { id: 'home', name: 'Memory', private: true, code: '1203', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
-  { id: 'lytd', name: 'LYTD', private: true, image: 'images/LYTD', url: 'LoveYouToDeath/index.html' }
+  { id: 'home', name: 'Memory', image: 'images/home', url: '../world_base.html?launch=1&world=home.js' },
+  { id: 'lytd', name: 'LYTD', image: 'images/LYTD', url: 'LoveYouToDeath/index.html' }
 ];
 const list = document.getElementById('list');
 const gate = document.getElementById('gate'), input = document.getElementById('code'), err = document.getElementById('err');
@@ -166,7 +165,7 @@ WORLDS.forEach(function (w, i) {
   let art = c;                                          // élément qui reçoit l'image
   if (w.private) {
     art = document.createElement('div'); art.className = 'bg'; c.prepend(art);
-    c.insertAdjacentHTML('beforeend', '<div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private world</div>');
+    c.insertAdjacentHTML('beforeend', '<div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>');
   }
   if (w.code) c.addEventListener('click', function (e) {  // code demandé avant le loader
     e.preventDefault(); locked = w; input.value = ''; err.textContent = ''; gate.showModal(); input.focus();
