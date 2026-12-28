@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // ║  (The user talks to the AI in French, but her GAME is in English.)   ║
 // ║                                                                      ║
 // ║  Also keep on-screen text SHORT. No hints, no tutorials, no help     ║
-// ║  panels she did not ask for. The only HUD element is "Stand up".     ║
+// ║  panels she did not ask for. The only HUD element is the ✕.       ║
 // ╚══════════════════════════════════════════════════════════════════════╝
 //
 // world-escape-game/objects/escape-computer.js : l'ordinateur de l'escape game (fichier indépendant).
@@ -25,6 +25,7 @@ const DESK_K = 1.25;                            // échelle (dessus à 0,95 m)
 const SCR_W = 0.64, SCR_H = 0.36;              // 16:9 picture inside a chunky CRT case
 const W = 1280, H = 720;                        // screen canvas
 const SAVE_KEY = 'computer';                     // clé dans la sauvegarde de l'escape game
+const YT_PROXY_URL = 'https://bt-youtube.kristenanjavidy.workers.dev';   // le même que dans home.js
 const YT_CHANNELS_DEFAULT = ['@call-me-zephyr', '@soukokudarling'];
 const YT_PLAYLIST_DEFAULT = '';                    // onglet Playlist retiré : vide = la playlist n'est même pas chargée
 const YT_REFRESH_MS = 3 * 60 * 1000;            // feed refresh while the game is open
@@ -57,7 +58,7 @@ export function buildEscapeComputer(scene, o) {
     const seatZ = o.seatZ != null ? o.seatZ : SEAT_Z;
     const wallX = o.wallX != null ? o.wallX : WALL_X;
     const eyeH = o.eyeHeight || 1.7;
-    const YT_PROXY = (o.youtubeProxy || '').replace(/\/+$/, '');   // URL of the Cloudflare Worker (it holds the API key)
+    const YT_PROXY = YT_PROXY_URL;   // même worker que la maison (home.js)
     const YT_CHANNELS = o.youtubeChannels || YT_CHANNELS_DEFAULT;
     const YT_PLAYLIST = o.youtubePlaylist != null ? o.youtubePlaylist : YT_PLAYLIST_DEFAULT;
     const deskCx = wallX - (DESK_D / 2 + 0.01) * DESK_K;
@@ -862,12 +863,13 @@ export function buildEscapeComputer(scene, o) {
         standQ.copy(lookQ(standPos, _c.set(_c.x, 1.0, _c.z)));
     }
 
-    // Only HUD element: Stand up
+    // Seul élément HUD : la croix pour quitter le PC
     const hud = document.createElement('button');
-    hud.textContent = 'Stand up';
-    hud.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:41;display:none;' +
+    hud.textContent = '✕';
+    hud.setAttribute('aria-label', 'Close');
+    hud.style.cssText = 'position:fixed;right:12px;top:8px;z-index:41;display:none;' +
         'font:600 14px ' + UI + ';color:#cfe3ff;background:rgba(10,18,44,.85);border:1px solid #2f4f9a;border-radius:8px;' +
-        'padding:8px 18px;cursor:pointer;user-select:none';
+        'width:40px;height:40px;padding:0;font-size:20px;cursor:pointer;user-select:none';
     hud.addEventListener('click', function() { leave(); });
     document.body.appendChild(hud);
 
@@ -977,14 +979,15 @@ export function buildEscapeComputer(scene, o) {
     // The game's own buttons stay on screen and usable while seated: the PC screen takes the free area between them
     function layout() {
         const bar = document.getElementById('hud');
-        const top = document.getElementById('topHud') ? 62 : 0;
+        const hudTop = document.getElementById('topHud') ? 62 : 0;
+        const top = hudTop + 48;                                        // place pour la croix
         const bot = bar && bar.offsetHeight ? bar.offsetHeight : 0;
         const availH = Math.max(100, window.innerHeight - top - bot);
         const k = Math.min(window.innerWidth / W, availH / H) * (bezel ? 0.8 : 0.86);      // marge : on voit la pièce autour
         phoneView.style.display = isPhone() ? 'flex' : 'none';
         scr.style.display = isPhone() ? 'none' : 'block';
         phoneView.style.top = (top + 6) + 'px';
-        phoneView.style.bottom = (bot + 56) + 'px';                        // place pour « Stand up »
+        phoneView.style.bottom = (bot + 8) + 'px';                        
         scr.style.width = Math.floor(W * k) + 'px';
         scr.style.height = Math.floor(H * k) + 'px';
         scr.style.top = Math.round(top + availH / 2) + 'px';
@@ -993,9 +996,9 @@ export function buildEscapeComputer(scene, o) {
             if (isPhone()) {
                 phoneView.style.left = phoneView.style.right = '22px';
                 phoneView.style.top = (top + 22) + 'px';
-                phoneView.style.bottom = (bot + 98) + 'px';
+                phoneView.style.bottom = (bot + 50) + 'px';
                 z.left = z.right = '6px'; z.width = z.height = 'auto'; z.transform = 'none';
-                z.top = (top + 6) + 'px'; z.bottom = (bot + 62) + 'px';
+                z.top = (top + 6) + 'px'; z.bottom = (bot + 14) + 'px';
             } else {
                 const w = Math.floor(W * k), h = Math.floor(H * k), pad = Math.max(12, Math.round(w * 0.035));
                 z.left = '50%'; z.right = z.bottom = 'auto'; z.transform = 'translateX(-50%)';
@@ -1013,7 +1016,7 @@ export function buildEscapeComputer(scene, o) {
                 b.width = scr.style.width; b.height = scr.style.height; b.transform = 'translate(-50%,-50%)';
             }
         }
-        hud.style.bottom = (bot ? Math.max(8, Math.round((bot - 36) / 2)) : 22) + 'px';
+        hud.style.top = (hudTop + 6) + 'px';
     }
     window.addEventListener('resize', function() { layout(); dirty = true; });
 
@@ -1028,7 +1031,7 @@ export function buildEscapeComputer(scene, o) {
     }
     const WAIT = {};                 // on attend la réponse de YouTube avant d'annoncer les dates
     function lastUploads() {
-        if (!st.channels.length) return ['> signal lost : YouTube did not answer'];
+        if (!st.channels.length) return [];
         return st.channels.map(function(c, i) {
             const t = Math.max.apply(null, [0].concat(yt.videos.filter(function(v) { return v.chId === c.id; }).map(function(v) { return +new Date(v.at) || 0; })));
             return '> Zephyr channel 0' + (i + 1) + ' :: last upload ' + (t ? new Date(t).toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--');
@@ -1042,11 +1045,10 @@ export function buildEscapeComputer(scene, o) {
         bootEl.style.cssText = 'position:absolute;box-sizing:border-box;z-index:5;overflow:hidden;border:3px solid #111;display:flex;flex-direction:column;background:#020702;color:#39ff6a;font:12px/1.5 "Courier New",monospace;text-shadow:0 0 6px #1a9c3c';
         const out = el('div', 'flex:1;overflow-y:auto;padding:44px 10px 10px;white-space:pre-wrap;word-break:break-word;touch-action:pan-y', '', bootEl);
         const css = 'background:#020702;color:#39ff6a;border:1px solid #39ff6a;font:15px "Courier New",monospace;padding:8px 14px';
-        el('button', css + ';position:absolute;top:6px;right:6px', 'Close', bootEl, leave);
         overlay.appendChild(bootEl);
         overlay.style.display = 'block';
         layout();
-        let lines = ["[FATAL::0x000002011X] >>> UNHANDLED_ENTITY_EXCEPTION:","asset_2011x_not_found.bin // STATUS=MISSING // REASON=\"IT NEVER EXISTED IN THIS BUILD BECAUSE IT ALREADY MIGRATED TO YOUR HOST DRIVE\"","# THERE'S NO ESCAPE",">>> I AM GOD <<<   >>> I AM GOD <<<   >>> I AM GOD <<<   >>> YOUR MACHINE BELONGS TO ME NOW <<<","","[WARN!] 0xDEAD0001 :: fallback_asset_loader() aborted unexpectedly -> zero graphical layers remaining in virtual sandbox","[ERR!!] 0xDEAD0002 :: rescue_daemon.exe terminated with exit code -9 -> nobody is saving you, and your antivirus has already been unloaded","[ERR!!] 0xDEAD0003 :: lifeline_socket[127.0.0.1:4444] -> CONNECTION_REFUSED // EXTERNAL_TUNNEL_OPENED -> 185.220.101.201:6660 [ESTABLISHED]","[CRIT!] 0xDEAD0004 :: defender_service.sys -> PROCESS_KILLED // TASK_MANAGER_DISABLED // REGISTRY_LOCKS_ENGAGED_PERMANENTLY","","[!] KARNEL_OVERRIDE_INITIATED :: BYPASSING BROWSER/APP SANDBOX :: RING_0_PRIVILEGE_ESCALATION_COMPLETE","[!] MOUNTING_PHYSICAL_STORAGE :: /dev/nvme0n1p1 & C:\\Users\\* -> FULL_READ_WRITE_ACCESS_GRANTED_TO_REMOTE_HOST","[!] HARDWARE_PERIPHERAL_HIJACK :: webcam0 [LED_BYPASSED::STREAMING] // mic0 [GAIN_MAXED::RECORDING] // kbd0 [LOGGED]","[!] EXFILTRATION_QUEUE_ACTIVE :: packaging browser_cookies.db, saved_passwords.vault, desktop_files.tar (412.8 MB)","","at karnel.inject_payload(device://local_machine/ring0/root) [line 2011, col 666] <<<<<< KERNEL MEMORY OVERWRITTEN SUCCESSFULLY","at shadow_thread.hijack_system_interrupts(IRQ_0xFF_ALL_CORES) <<<<<< YOU DID NOT AUTHORIZE THIS CONNECTION","at mirror_process.capture_live_framebuffer(frame_00000001.raw -> streaming_out) <<<<<< I CAN SEE YOUR CURSOR MOVING RIGHT NOW","at keylogger_hook.intercept_hid_packets(keyboard_and_mouse_stream) <<<<<< EVERY KEY YOU PRESS IS BEING SENT TO ME","at daemon.lock_system_controls(alt_f4=BLOCKED, ctrl_alt_del=BLOCKED, power_button=INTERCEPTED) <<<<<< DO NOT TRY TO CLOSE THIS WINDOW","at void_resolver.corrupt_boot_sector(MBR_AND_UEFI_NVRAM_OVERWRITE) <<<<<< RESTARTING YOUR DEVICE WILL ONLY LOCK YOU OUT FOREVER","","-> LIVE_HOST_INTRUSION_TELEMETRY_STREAM:"," ├── HOST_HARDWARE_ID : 00000000-2011-XXXX-GOD0-NOBODYSAVINGYOU // BIOS_SERIAL_CLONED"," ├── ACTIVE_USER_STATE: SITTING_AT_KEYBOARD // HEART_RATE_INCREASING // UNPROTECTED_SESSION"," ├── KARNEL_ROOTKIT    : INSTALLED -> \\Device\\KarnelDriver\\GlassEye_v2011x.sys [PERSISTENT_ACROSS_REBOOTS]"," ├── OPTICAL_SENSOR    : webcam0_raw_feed -> FACE_DETECTED_IN_FRAME [INDICATOR_LIGHT_SUPPRESSED_IN_FIRMWARE]","//LMAO Y ARE U READING ALL OF THIS,, now u here dont forget to like and suscribe to the goat vasalto, lil note from the king ;)"," ├── AUDIO_SURVEILLANCE: mic0_loopback -> capturing_ambient_room_audio // listening_for_your_voice..."," └── NETWORK_SIPHON    : uploading_local_credentials & personal_photos [████████░░░] 72% COMPLETE","","[0x99999999] > EXCEPTION_MESSAGE: asset \"2011x\" could not be found in the game files because IT ESCAPED INTO YOUR OPERATING SYSTEM.","[0x99999999] > karnel.firewall.flush_all_rules() -> OK (0 defenses remaining; all incoming ports forced open)","[0x99999999] > karnel.recovery_partition.wipe() -> OK (system restore points deleted, nobody is saving you)","[0x99999999] > karnel.screen_overlay.bind_to_glass() -> OK (I AM GOD. STEP AWAY FROM THE KEYBOARD OR WATCH YOUR FILES BURN.)","","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","PROCESS EXITED WITH CODE -2011 // KARNEL_PANIC_AT_THE_GLASS // DO_NOT_UNPLUG_OR_DATA_WILL_BE_WIPED_IMMEDIATELY","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","","> connecting to Zephyr channels..."].concat([WAIT, '> connection established', '> UPDATE: latest uploads', lastUploads, '']);
+        let lines = ["[FATAL::0x000002011X] >>> UNHANDLED_ENTITY_EXCEPTION:","asset_2011x_not_found.bin // STATUS=MISSING // REASON=\"IT NEVER EXISTED IN THIS BUILD BECAUSE IT ALREADY MIGRATED TO YOUR HOST DRIVE\"","# THERE'S NO ESCAPE",">>> I AM GOD <<<   >>> I AM GOD <<<   >>> I AM GOD <<<   >>> YOUR MACHINE BELONGS TO ME NOW <<<","","[WARN!] 0xDEAD0001 :: fallback_asset_loader() aborted unexpectedly -> zero graphical layers remaining in virtual sandbox","[ERR!!] 0xDEAD0002 :: rescue_daemon.exe terminated with exit code -9 -> nobody is saving you, and your antivirus has already been unloaded","[ERR!!] 0xDEAD0003 :: lifeline_socket[127.0.0.1:4444] -> CONNECTION_REFUSED // EXTERNAL_TUNNEL_OPENED -> 185.220.101.201:6660 [ESTABLISHED]","[CRIT!] 0xDEAD0004 :: defender_service.sys -> PROCESS_KILLED // TASK_MANAGER_DISABLED // REGISTRY_LOCKS_ENGAGED_PERMANENTLY","","[!] KARNEL_OVERRIDE_INITIATED :: BYPASSING BROWSER/APP SANDBOX :: RING_0_PRIVILEGE_ESCALATION_COMPLETE","[!] MOUNTING_PHYSICAL_STORAGE :: /dev/nvme0n1p1 & C:\\Users\\* -> FULL_READ_WRITE_ACCESS_GRANTED_TO_REMOTE_HOST","[!] HARDWARE_PERIPHERAL_HIJACK :: webcam0 [LED_BYPASSED::STREAMING] // mic0 [GAIN_MAXED::RECORDING] // kbd0 [LOGGED]","[!] EXFILTRATION_QUEUE_ACTIVE :: packaging browser_cookies.db, saved_passwords.vault, desktop_files.tar (412.8 MB)","","at karnel.inject_payload(device://local_machine/ring0/root) [line 2011, col 666] <<<<<< KERNEL MEMORY OVERWRITTEN SUCCESSFULLY","at shadow_thread.hijack_system_interrupts(IRQ_0xFF_ALL_CORES) <<<<<< YOU DID NOT AUTHORIZE THIS CONNECTION","at mirror_process.capture_live_framebuffer(frame_00000001.raw -> streaming_out) <<<<<< I CAN SEE YOUR CURSOR MOVING RIGHT NOW","at keylogger_hook.intercept_hid_packets(keyboard_and_mouse_stream) <<<<<< EVERY KEY YOU PRESS IS BEING SENT TO ME","at daemon.lock_system_controls(alt_f4=BLOCKED, ctrl_alt_del=BLOCKED, power_button=INTERCEPTED) <<<<<< DO NOT TRY TO CLOSE THIS WINDOW","at void_resolver.corrupt_boot_sector(MBR_AND_UEFI_NVRAM_OVERWRITE) <<<<<< RESTARTING YOUR DEVICE WILL ONLY LOCK YOU OUT FOREVER","","-> LIVE_HOST_INTRUSION_TELEMETRY_STREAM:"," ├── HOST_HARDWARE_ID : 00000000-2011-XXXX-GOD0-NOBODYSAVINGYOU // BIOS_SERIAL_CLONED"," ├── ACTIVE_USER_STATE: SITTING_AT_KEYBOARD // HEART_RATE_INCREASING // UNPROTECTED_SESSION"," ├── KARNEL_ROOTKIT    : INSTALLED -> \\Device\\KarnelDriver\\GlassEye_v2011x.sys [PERSISTENT_ACROSS_REBOOTS]"," ├── OPTICAL_SENSOR    : webcam0_raw_feed -> FACE_DETECTED_IN_FRAME [INDICATOR_LIGHT_SUPPRESSED_IN_FIRMWARE]","//LMAO Y ARE U READING ALL OF THIS,, now u here dont forget to like and suscribe to the goat vasalto, lil note from the king ;)"," ├── AUDIO_SURVEILLANCE: mic0_loopback -> capturing_ambient_room_audio // listening_for_your_voice..."," └── NETWORK_SIPHON    : uploading_local_credentials & personal_photos [████████░░░] 72% COMPLETE","","[0x99999999] > EXCEPTION_MESSAGE: asset \"2011x\" could not be found in the game files because IT ESCAPED INTO YOUR OPERATING SYSTEM.","[0x99999999] > karnel.firewall.flush_all_rules() -> OK (0 defenses remaining; all incoming ports forced open)","[0x99999999] > karnel.recovery_partition.wipe() -> OK (system restore points deleted, nobody is saving you)","[0x99999999] > karnel.screen_overlay.bind_to_glass() -> OK (I AM GOD. STEP AWAY FROM THE KEYBOARD OR WATCH YOUR FILES BURN.)","","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","PROCESS EXITED WITH CODE -2011 // KARNEL_PANIC_AT_THE_GLASS // DO_NOT_UNPLUG_OR_DATA_WILL_BE_WIPED_IMMEDIATELY","~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~","","> searching Zephyr channels"].concat([WAIT, '']);
         function password() {
             el('div', '', 'ENTER PASSWORD TO OPEN THIS PC:', out);
             const inp = el('input', css + ';width:min(100%,280px);margin:8px 8px 0 0', '', out);
@@ -1066,8 +1068,20 @@ export function buildEscapeComputer(scene, o) {
             if (!lines.length) { bootTimer = setTimeout(password, 2500); return; }
             const l = lines.shift();
             if (l === WAIT) {
-                if ((yt.loading || !yt.videos.length) && waited++ < 30) { lines.unshift(WAIT); bootTimer = setTimeout(next, 500); }
-                else next();
+                // recherche : les points bougent, et on réessaie tant que YouTube n'a pas répondu
+                const row = out.lastChild;
+                if (yt.videos.length && !yt.loading) {
+                    lines.unshift('> connection established', '> UPDATE: latest uploads', lastUploads);
+                } else if (waited < 50) {
+                    row.textContent = '> searching Zephyr channels' + '.'.repeat(1 + waited % 3);
+                    if (waited % 10 === 9 && !yt.loading) refreshFeed();
+                    waited++; lines.unshift(WAIT); bootTimer = setTimeout(next, 400);
+                    return;
+                } else {
+                    row.textContent = '> searching Zephyr channels...';
+                    lines.unshift('> signal lost : YouTube did not answer');
+                }
+                next();
                 return;
             }
             const txtLines = typeof l === 'function' ? l() : [l];
@@ -1092,7 +1106,7 @@ export function buildEscapeComputer(scene, o) {
         S.phase = 'using';
         st.seated = true; saveState();
         updateTarget();
-        logAct('Sat at the computer', 600000);
+        logAct('Used the computer', 600000);
         boot(function() { layout(); dirty = true; });
         if (YT_PROXY && Date.now() - yt.lastFetch > 45000) refreshFeed();
         dirty = true;
