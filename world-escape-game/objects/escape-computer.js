@@ -444,6 +444,14 @@ export function buildEscapeComputer(scene, o) {
     }
 
     if (st.ytOpen) { apps.youtube.open = true; order = ['youtube']; }
+    if (st.screen) {
+        apps.youtube.min = !!st.screen.min;
+        yt.page = st.screen.page || yt.page; yt.filter = st.screen.filter || null; yt.scroll = st.screen.scroll || 0;
+    }
+    function rememberScreen() {
+        const now = { min: !!apps.youtube.min, page: yt.page, filter: yt.filter, scroll: Math.round(yt.scroll), watch: yt.watch };
+        if (JSON.stringify(now) !== JSON.stringify(st.screen)) { st.screen = now; saveState(); }
+    }
 
     // ═════════ DRAWING HELPERS ═════════
     function rr(x, y, w, h, r) {
@@ -822,6 +830,7 @@ export function buildEscapeComputer(scene, o) {
         else syncFrame();
         tex.needsUpdate = true;
         if (S.phase === 'using') {
+            rememberScreen();
             let over = false;
             for (let i = hits.length - 1; i >= 0; i--) {
                 const h = hits[i];
@@ -1055,7 +1064,7 @@ export function buildEscapeComputer(scene, o) {
             inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocapitalize = 'off'; inp.autocomplete = 'off';
             const msg = el('div', '', '', out);
             function check() {
-                if (passOk(inp.value)) { stopBoot(); done(); }
+                if (passOk(inp.value)) { st.unlocked = true; saveState(); stopBoot(); done(); }
                 else { inp.value = ''; msg.textContent = '> ACCESS DENIED'; }
             }
             el('button', css, 'OK', out, check);
@@ -1099,7 +1108,7 @@ export function buildEscapeComputer(scene, o) {
         if (S.phase !== 'idle') return;
         if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         layout();
-        if (yt.page === 'channels') yt.page = 'shorts';
+        yt.watch = (st.screen && st.screen.watch) || null;     // on retrouve la vidéo qui était là
         savedPos.copy(camera.position); savedQ.copy(camera.quaternion);
         if (isPhone()) { apps.youtube.open = true; apps.youtube.min = false; order = ['youtube']; }
         hud.style.display = 'block';
@@ -1107,12 +1116,14 @@ export function buildEscapeComputer(scene, o) {
         st.seated = true; saveState();
         updateTarget();
         logAct('Used the computer', 600000);
-        boot(function() { layout(); dirty = true; });
+        if (st.unlocked) { overlay.style.display = 'block'; layout(); }
+        else boot(function() { layout(); dirty = true; });
         if (YT_PROXY && Date.now() - yt.lastFetch > 45000) refreshFeed();
         dirty = true;
     }
     function leave() {
         if (S.phase !== 'using') return;
+        rememberScreen();
         stopBoot();
         overlay.style.display = 'none';
         camera.position.copy(savedPos); camera.quaternion.copy(savedQ);
