@@ -66,6 +66,8 @@
         phones:    'bt_phones_v1',        // les téléphones (engine/phones.js) : contacts de chaque téléphone + journal d'appels
         messages:  'bt_society_msgs_v1',  // les SMS entre tous les personnages (engine/phones.js)
         blocks:    'bt_blocks_v1',        // qui a bloqué qui (engine/society.js)
+        // ── ESCAPE GAME : UNE SEULE clé ; son contenu est géré par world-escape-game/save-data.js ──
+        escapeGame: 'escape-game.save',
         dreamcore: 'dreamcore.save',       // DREAMCORE : où tu es exactement (dernier lieu + position + regard) : world-dreamcore/places/dreamcore.js
         dreamLast: 'dreamcore.last',       // DREAMCORE : le dernier rêve visité (world-dreamcore/places/dreamcore.js)
         dreamcoreCat: 'dreamcore.cat',     // DREAMCORE : le chat gardien (visites, phrases déjà dites) : world-dreamcore/engine/guardian-cat.js
@@ -105,6 +107,7 @@
         neigeDoors:   function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         houseTv:       function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         houseComputer: function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o) && o.v); },
+        escapeGame:       function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         eternalSave:      function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcore:        function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
         dreamcoreCat:     function (o) { return !!(o && typeof o === 'object' && !Array.isArray(o)); },
@@ -157,6 +160,7 @@
         };
         if (d.save || d.player) return true;
         if (d.neigeSave || d.neigeChoices || d.neigeAccueil || d.neigeEvelyn) return true;      // une partie de la neige compte aussi comme une progression
+        if (d.escapeGame) return true;
         if (d.eternalSave || d.housePdfPage || d.houseTv || d.houseComputer) return true;   // une partie d'Eternal compte aussi comme une progression (export, reset)
         if (d.looserFinallySave || d.looserFinallyEnd) return true;   // une partie de Looser Girl > Finally mine compte aussi (cloud, export, reset)
         if (d.dreamcore || d.dreamcoreChoices) return true;     // une partie de Dreamcore compte comme une progression (cloud, export, reset)
