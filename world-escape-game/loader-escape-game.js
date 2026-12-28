@@ -56,7 +56,7 @@
   var DIR = 'world-escape-game/avatars/Etoile/';
   var FILES = ['Etoile.fbx', 'Idle.fbx', 'Walking.fbx', 'texture_diffuse.png', 'texture_normal.png', 'texture_roughness.png', 'texture_metallic.png'];
   var MIN_MS = 1600, MAX_MS = 90000, CELLS = 24;
-  var active = true, started = false, worldReady = false, closing = false, loaded = 0, t0 = 0, timer = 0, queue = [];
+  var active = true, started = false, worldReady = false, closing = false, loaded = 0, t0 = 0, timer = 0, queue = [], tapQueue = [];
 
   // Musique : la même que HOME, mêmes réglages volume / muet. Elle part au toucher de « tap to start ».
   var music = new Audio('audio/Abnormal.mp3'), vol = 0.7;
@@ -136,6 +136,8 @@
     cells = [].slice.call(root.querySelectorAll('.bar i')); msg = root.querySelector('small'); detail = root.querySelector('.detail');
     lastData = Date.now();
     preload();
+    // le travail lourd démarre après le tap, une fois la barre affichée
+    setTimeout(function () { tapQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } }); }, 100);
     timer = setInterval(tick, 100);
   }
   function tick() {
@@ -166,6 +168,7 @@
   window.BTLoad = {
     active: function () { return active; }, finish: function () { worldReady = true; },
     whenReady: function (fn) { if (!active) fn(); else queue.push(fn); },
+    whenStarted: function (fn) { if (started) fn(); else tapQueue.push(fn); },
     hold: function () { }, release: function () { }, begin: function () { return function () { }; },
     avatarOff: function () { return false; }, skipAvatars: false, light: true, knownFiles: null,
     buildProgress: function () { return loaded / FILES.length; }, mute: function () { music.muted = true; }, unmute: function () { music.muted = false; }

@@ -51,7 +51,7 @@ function loadEtoile(holder) {
     if (color) t.encoding = THREE.sRGBEncoding;
     return t;
   };
-  (async () => {
+  const go = () => (async () => {
     const model = await load('Etoile.fbx');
     const mat = new THREE.MeshStandardMaterial({
       map: tex('texture_diffuse.png', true), normalMap: tex('texture_normal.png'),
@@ -85,6 +85,8 @@ function loadEtoile(holder) {
     state.idle = await clip('Idle.fbx'); state.idle.play();
     state.walk = await clip('Walking.fbx');
   })().catch(e => console.warn('[Escape] Etoile non chargée :', e));
+  // on attend le « tap to start » : lire le FBX bloque la page, le bouton ne répondait plus
+  if (window.BTLoad && window.BTLoad.whenStarted) window.BTLoad.whenStarted(go); else go();
   return (dt, moving) => {
     if (!state.mixer) return;
     if (state.walk && moving !== state.moving) {

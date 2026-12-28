@@ -1126,7 +1126,7 @@ export function buildEscapeComputer(scene, o) {
     }
 
     // While seated, the game gets no keys/clicks (ZQSD must not walk the player)
-    function inHud(e) { return phoneView.contains(e.target) || e.target === hud || !!(bootEl && bootEl.contains(e.target)) || !!(e.target && e.target.closest && e.target.closest('#homeButton, #topHud, .hud-panel, #actionBtn')); }
+    function inHud(e) { return phoneView.contains(e.target) || e.target === hud || !!(bootEl && bootEl.contains(e.target)) || !!(e.target && e.target.closest && e.target.closest('#esc-load, #homeButton, #topHud, .hud-panel, #actionBtn')); }
     function pointerToScreen(ev) {
         const r = scr.getBoundingClientRect();
         const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
@@ -1217,7 +1217,7 @@ export function buildEscapeComputer(scene, o) {
     }
 
     drawScreen();
-    if (st.seated) setTimeout(function() { if (S.phase === 'idle' && !(o.canUse && !o.canUse())) sit(); }, 400);
+    // le PC ne se rouvre jamais tout seul : il bloquait les clics sur « tap to start »
 
     return {
         group: group,
