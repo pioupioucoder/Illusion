@@ -4,6 +4,7 @@
   const KEY = 'illusion_last_game';
   const BASE = 'world_base.html?launch=1&world=';
   const GAMES = {
+    'escape-game':  { name: 'Escape Game',          url: BASE + 'escape-game.js' },
     'dreamcore':    { name: 'Dreamcore',            url: BASE + 'dreamcore.js' },
     'neige':        { name: 'Evelyn the Therapist', url: BASE + 'neige.js' },
     'finally-mine': { name: 'Loveit',               url: BASE + 'finally-mine.js' },

@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { buildRoom } from './escape-game.js';
 import { defineEscapeItems } from '../escape-item.js';
+import { buildEscapeComputer } from '../objects/escape-computer.js';
+
+// COLLE ICI l'adresse de ton Worker YouTube (youtubeProxy) (sinon pas de vidéos)
+const YT_PROXY = '';
 
 export function buildWorld(scene, ctx) {
   const camera = ctx.camera, view = ctx.view;
@@ -14,18 +18,48 @@ export function buildWorld(scene, ctx) {
   const room = buildRoom(scene);
   window.Illusion.whenItems(items => {
     defineEscapeItems(items, THREE);
-    items.placeOnce('escape-key', 'escape_key', [[1.6, -1.6]], { floorY: 0 });
+  });
+  const canvas = ctx.canvas || (ctx.renderer && ctx.renderer.domElement) || document.querySelector('canvas');
+  const computer = buildEscapeComputer(scene, {
+    camera: camera, canvas: canvas, wallX: 2.5, seatX: 0.8, seatZ: 0.3,
+    youtubeProxy: YT_PROXY
+  });
+  room.reflect(computer.group);
+
+  // porte : clic pour ouvrir / fermer, état sauvegardé
+  const save = window.EscapeSave;
+  let open = !!(save && save.flag('doorOpen'));
+  room.setDoor(open, true);
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  canvas.addEventListener('click', ev => {
+    if (computer.isUsing()) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(room.door, true)[0];
+    if (!hit || hit.distance > 3.5) return;
+    open = !open;
+    room.setDoor(open);
+    if (save) save.flag('doorOpen', open);
   });
   let t = 0, lastX = camera.position.x, lastZ = camera.position.z;
   return {
     update: function (dt) {
+      computer.update(dt);
+      room.updateDoor(Math.min(dt, 0.1));
+      if (computer.isUsing()) return;          // devant le PC : on ne bouge pas l'avatar
       room.collide(camera.position);
+      const p = camera.position;               // la table est solide
+      if (p.x > 1.1 && p.z > -0.7 && p.z < 1.3) {
+        const dx = p.x - 1.1, dn = p.z + 0.7, dp = 1.3 - p.z, m = Math.min(dx, dn, dp);
+        if (m === dx) p.x = 1.1; else if (m === dn) p.z = -0.7; else p.z = 1.3;
+      }
       room.moveAvatar(camera.position.x, camera.position.z, view.get().yaw);
       const moving = Math.hypot(camera.position.x - lastX, camera.position.z - lastZ) > dt * 0.3;
       lastX = camera.position.x; lastZ = camera.position.z;
       room.animate(Math.min(dt, 0.1), moving);
-      t += dt;                                 // ampoule qui grésille
-      room.lamp.intensity = 0.8 + Math.sin(t * 13) * 0.04 - (Math.random() < 0.01 ? 0.35 : 0);
+      t += dt;                                 // lumière chaude, très légèrement vivante
+      room.lamp.intensity = 0.85 + Math.sin(t * 7) * 0.02;
     },
     getSaveState: function () { return null; },
     applySaveState: function () {}

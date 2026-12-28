@@ -55,7 +55,7 @@
 
   var DIR = 'world-escape-game/avatars/Etoile/';
   var FILES = ['Etoile.fbx', 'Idle.fbx', 'Walking.fbx', 'texture_diffuse.png', 'texture_normal.png', 'texture_roughness.png', 'texture_metallic.png'];
-  var MIN_MS = 1600, MAX_MS = 90000, CELLS = 12;
+  var MIN_MS = 1600, MAX_MS = 90000, CELLS = 24;
   var active = true, started = false, worldReady = false, closing = false, loaded = 0, t0 = 0, timer = 0, queue = [];
 
   // Musique : la même que HOME, mêmes réglages volume / muet. Elle part au toucher de « tap to start ».
@@ -74,37 +74,80 @@
     '#esc-load h1{margin:0;font-size:clamp(34px,10vw,72px);letter-spacing:.18em;color:#e8dcb4;text-shadow:0 0 22px rgba(214,174,92,.45),0 3px 0 #000}' +
     '#esc-load button{font:inherit;font-size:18px;letter-spacing:.3em;text-transform:uppercase;color:#e8dcb4;background:none;border:1px solid #8a7748;border-radius:4px;padding:16px 30px;cursor:pointer;animation:escp 1.6s ease-in-out infinite}' +
     '@keyframes escp{50%{opacity:.4;box-shadow:0 0 18px rgba(214,174,92,.5)}}' +
-    '#esc-load .bar{display:flex;gap:5px;width:min(320px,76vw)}#esc-load .bar i{flex:1;height:14px;background:#24261a;border:1px solid #454832}' +
+    '#esc-load .bar{display:flex;gap:3px;width:min(320px,76vw)}#esc-load .bar i{flex:1;height:14px;background:#24261a;border:1px solid #454832}' +
     '#esc-load .bar i.on{background:#c9a24e;box-shadow:0 0 8px rgba(214,174,92,.6)}' +
-    '#esc-load small{letter-spacing:.25em;color:#8d8766}';
+    '#esc-load small{letter-spacing:.12em;color:#8d8766;max-width:86vw;min-height:1.3em}';
   (document.head || document.documentElement).appendChild(st);
   var root = document.createElement('div'); root.id = 'esc-load';
   root.innerHTML = '<h1>ESCAPE GAME</h1><button type="button">Tap to start</button>';
   document.documentElement.appendChild(root);
-  var cells = [], msg = null;
+  var cells = [], msg = null, detail = null;
 
+  // Suivi réel : octets reçus / taille annoncée, fichier par fichier
+  var info = {}, lastData = 0, samples = [], shown = 0;
   function preload() {
     FILES.forEach(function (name) {
-      fetch(DIR + name).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
-        .catch(function (e) { console.warn('[loader escape] introuvable : ' + DIR + name, e); })
-        .then(function () { loaded++; });
+      var f = info[name] = { got: 0, size: 0, done: false, failed: false };
+      fetch(DIR + name).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        f.size = +r.headers.get('content-length') || 0; lastData = Date.now();
+        if (!r.body || !r.body.getReader) return r.blob().then(function (x) { f.got = x.size; });
+        var rd = r.body.getReader();
+        return (function read() {
+          return rd.read().then(function (c) {
+            if (c.done) return;
+            f.got += c.value.length; lastData = Date.now();
+            return read();
+          });
+        })();
+      }).catch(function (e) { f.failed = true; console.warn('[loader escape] introuvable : ' + DIR + name, e); })
+        .then(function () { f.done = true; loaded++; lastData = Date.now(); });
     });
+  }
+  // poids d'un fichier : sa taille annoncée, sinon une estimation
+  function weight(n) { var f = info[n]; return f.done ? Math.max(f.got, 1) : (f.size || (n === 'Etoile.fbx' ? 28e6 : 2e6)); }
+  function mb(x) { return (x / 1048576).toFixed(1) + ' MB'; }
+  function status(el) {
+    var now = Date.now(), got = 0, all = 0, big = null, left = 0, failed = 0;
+    FILES.forEach(function (n) {
+      var f = info[n], w = weight(n);
+      got += f.done ? w : Math.min(f.got, w * 0.99); all += w;
+      if (f.failed) failed++;
+      if (!f.done && w - f.got > left) { left = w - f.got; big = n; }
+    });
+    var raw = FILES.reduce(function (t, n) { return t + info[n].got; }, 0);
+    samples.push([now, raw]); while (samples.length > 1 && now - samples[0][0] > 3000) samples.shift();
+    var span = (now - samples[0][0]) / 1000, speed = span > 0.5 ? (raw - samples[0][1]) / span : -1;
+    var what = !big ? '' : /\.png$/.test(big) ? 'textures' : big === 'Etoile.fbx' ? 'the avatar' : 'animations';
+    var text;
+    if (loaded === FILES.length) text = worldReady ? 'ready' : 'files received. building the room, the 3D model is being read…';
+    else if (!raw) text = el > 6000 ? 'still waiting for the server to answer…' : 'connecting…';
+    else if (now - lastData > 5000) text = 'nothing received for a few seconds. check your connection…';
+    else if (speed >= 0 && speed < 250000) text = 'slow connection, loading ' + what + '…';
+    else if (el > 6000) text = 'your connection is fine, ' + what + ' is just a heavy file';
+    else text = 'loading ' + what + '…';
+    if (failed) text += ' (' + failed + ' file(s) missing)';
+    return { ratio: got / all, text: text, detail: mb(raw) + (speed > 0 && loaded < FILES.length ? ' · ' + mb(speed) + '/s' : '') };
   }
   function start() {
     if (started) return; started = true; t0 = Date.now();
     var p = music.play(); if (p && p.catch) p.catch(function () { });
-    root.innerHTML = '<h1>ESCAPE GAME</h1><div class="bar">' + new Array(CELLS + 1).join('<i></i>') + '</div><small>unlocking…</small>';
-    cells = [].slice.call(root.querySelectorAll('.bar i')); msg = root.querySelector('small');
+    root.innerHTML = '<h1>ESCAPE GAME</h1><div class="bar">' + new Array(CELLS + 1).join('<i></i>') + '</div><small></small><small class="detail"></small>';
+    cells = [].slice.call(root.querySelectorAll('.bar i')); msg = root.querySelector('small'); detail = root.querySelector('.detail');
+    lastData = Date.now();
     preload();
     timer = setInterval(tick, 100);
   }
   function tick() {
-    var el = Date.now() - t0;
+    var el = Date.now() - t0, st = status(el);
     var done = loaded === FILES.length && worldReady && el >= MIN_MS;
-    var p = done ? 1 : Math.min(0.92, loaded / FILES.length);
-    cells.forEach(function (c, i) { c.className = i < Math.round(p * CELLS) ? 'on' : ''; });
-    if (el > 8000) msg.textContent = 'still unlocking…';
-    if (done || el >= MAX_MS) close();
+    // 90 % = les téléchargements, les 10 derniers = la construction de la chambre
+    shown = done ? 1 : Math.max(shown, st.ratio * 0.9);
+    cells.forEach(function (c, i) { c.className = i < Math.floor(shown * CELLS) ? 'on' : ''; });
+    msg.textContent = st.text;
+    detail.textContent = Math.floor(shown * 100) + '% · ' + st.detail;
+    // secours : on ne lâche l'écran que si plus rien n'avance depuis MAX_MS
+    if (done || Date.now() - lastData >= MAX_MS) close();
   }
   function close() {
     if (!active || closing) return; closing = true; clearInterval(timer);
