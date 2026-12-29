@@ -389,7 +389,7 @@ export function buildEscapeComputer(scene, o) {
 
     // ═════════ OS STATE ═════════
     const apps = { youtube: { open: false, min: false }, files: { open: false, min: false } };
-    let fileOpen = false, phoneFiles = 0;        // clickme.txt
+    let fileOpen = false;                        // clickme.txt
     const APP_NAMES = { youtube: 'YouTube', files: 'File Explorer' };
     const FILE_NAME = 'clickme.txt';
     const FILE_LINES = ['very easy right?', 'i love u hehe so much so much', '', 'the code is 120300'];
@@ -957,31 +957,91 @@ export function buildEscapeComputer(scene, o) {
         e.style.cssText = css; if (text) e.textContent = text; if (fn) e.onclick = fn;
         parent.appendChild(e); return e;
     }
+    const clock = function() { return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }); };
+    let phoneClock = null;
+    function phoneIcon(id, s, parent) {
+        if (id === 'youtube') return el('span', 'display:inline-block;background:#f00;color:#fff;border-radius:' + s / 5 + 'px;width:' + s + 'px;height:' + s * 0.7 + 'px;line-height:' + s * 0.7 + 'px;text-align:center;font-size:' + s * 0.4 + 'px', '▶', parent);
+        return el('span', 'display:inline-block;font-size:' + s * 0.85 + 'px;line-height:1', '📁', parent);
+    }
+    // Barre des tâches : comme sur PC, seules les applis ouvertes y apparaissent
     function taskbar() {
-        const t = el('div', 'order:9;display:flex;align-items:center;gap:10px;padding:6px 10px;background:#080e24;border-top:1px solid #22336e;flex:none;font:13px ' + UI, '', phoneView);
-        el('span', 'font-size:28px;color:#6ea8ff;padding:0 8px;cursor:pointer', '⊞', t, function() { phoneFiles = phoneFiles ? 0 : 1; drawScreen(); });
-        el('span', 'background:#f00;border-radius:5px;padding:1px 8px;font-size:11px', '▶', t);
-        el('span', 'margin-left:auto', new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), t);
+        const t = el('div', 'order:9;display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:34px;background:#080e24;border-top:1px solid #22336e;flex:none;font:13px ' + UI, '', phoneView);
+        el('span', 'font-size:28px;color:#6ea8ff;padding:0 8px;cursor:pointer', '⊞', t, function() { startOpen = !startOpen; drawScreen(); });
+        ['youtube', 'files'].forEach(function(id) {
+            if (!apps[id].open) return;
+            const active = topApp() === id;
+            const b = el('span', 'padding:5px 10px;border-radius:5px;cursor:pointer;border-bottom:2px solid ' + (active ? '#5aa9ff;background:rgba(90,140,255,.22)' : 'transparent'), '', t,
+                function() { startOpen = false; if (topApp() === id) minApp(id); else openApp(id); drawScreen(); });
+            phoneIcon(id, 24, b);
+        });
+        phoneClock = el('span', 'margin-left:auto', clock(), t);
+    }
+    function startMenu() {
+        if (!startOpen) return;
+        const m = el('div', 'order:8;flex:none;padding:6px;background:#0e1634;border-top:1px solid #2b3d78', '', phoneView);
+        ['youtube', 'files'].forEach(function(id) {
+            const row = el('div', 'display:flex;align-items:center;gap:14px;padding:10px;cursor:pointer', '', m, function() { openApp(id); drawScreen(); });
+            phoneIcon(id, 30, row); el('span', '', APP_NAMES[id], row);
+        });
+    }
+    // En-tête de fenêtre : « — » réduit, « ✕ » ferme l'appli (on retombe sur le bureau)
+    function windowHead(id, title) {
+        const h = el('div', 'display:flex;align-items:center;gap:6px;padding:6px 10px;background:#1b2a5c;flex:none;font:14px ' + UI, '', phoneView);
+        el('span', 'margin-right:auto', title, h);
+        el('button', 'background:#2b3d78;border:0;color:#fff;width:36px;height:30px', '—', h, function() { startOpen = false; minApp(id); drawScreen(); });
+        el('button', 'background:#c42b1c;border:0;color:#fff;width:36px;height:30px', '✕', h, function() { startOpen = false; closeApp(id); drawScreen(); });
+    }
+    function phoneDesktop() {
+        const d = el('div', 'flex:1;overflow-y:auto;touch-action:pan-y;padding:14px;background:linear-gradient(135deg,#050b22,#0e2152 55%,#1d4fa0)', '', phoneView, function() { if (startOpen) { startOpen = false; drawScreen(); } });
+        const icons = el('div', 'display:flex;gap:10px', '', d);
+        ['youtube'].forEach(function(id) {
+            const i = el('div', 'position:relative;width:92px;padding:8px 0;text-align:center;cursor:pointer;font-size:13px', '', icons, function() { openApp(id); drawScreen(); });
+            phoneIcon(id, 52, i);
+            el('div', 'margin-top:6px', APP_NAMES[id], i);
+            const n = id === 'youtube' ? unseenCount() : 0;
+            if (n) el('span', 'position:absolute;top:0;right:10px;background:#e81123;border-radius:10px;padding:1px 6px;font-size:11px', String(n), i);
+        });
+        const act = el('div', 'margin-top:22px;padding:12px 14px;border-radius:12px;background:rgba(8,14,36,.72)', '', d);
+        el('b', 'display:block;margin-bottom:8px', 'Recent activity', act);
+        if (!st.activity.length) el('div', 'color:#9fb4e6', 'Nothing yet', act);
+        st.activity.slice(0, 6).forEach(function(a) {
+            el('div', 'font-size:14px', a.x, act);
+            el('div', 'font-size:12px;color:#9fb4e6;margin-bottom:6px', ago(a.t), act);
+        });
     }
     function renderPhone() {
+        const app = topApp();
         const key = yt.page + '|' + (yt.filter || ''), n = yt.shown[key] || SHOW_FIRST;
         const full = yt.page === 'channels' ? st.channels : listFor(yt.page);
-        const sig = [phoneFiles, key, n, yt.watch && yt.watch.id, yt.loading, yt.moreBusy, full.length, full.length && full[0].id, emptyMsg(yt.page)].join();
-        if (sig === phoneSig) return;
+        const open = [apps.youtube.open, apps.files.open, startOpen].join();
+        // Pendant une vidéo, on ne reconstruit pas l'écran pour un rien : ça la relancerait à zéro
+        const sig = app === 'youtube' && yt.watch ? ['watch', open, yt.watch.id].join()
+            : [app, open, fileOpen, key, n, yt.loading, yt.moreBusy, full.length, full.length && full[0].id, emptyMsg(yt.page),
+               unseenCount(), yt.toast && yt.toast.at, st.activity.length && st.activity[0].t, clock()].join();
+        if (sig === phoneSig) { if (phoneClock) phoneClock.textContent = clock(); return; }
         phoneSig = sig;
         phoneView.textContent = '';
-        if (phoneFiles) {
-            const fh = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#1b2a5c;flex:none', '', phoneView);
-            el('span', '', phoneFiles === 2 ? FILE_NAME : 'File Explorer', fh);
-            el('button', 'background:#c42b1c;border:0;color:#fff;width:32px;height:26px', '✕', fh, function() { phoneFiles = phoneFiles === 2 ? 1 : 0; drawScreen(); });
-            const fb = el('div', 'flex:1;padding:16px;background:#f4f4f4;color:#111;white-space:pre-wrap;font:18px ' + MONO, phoneFiles === 2 ? FILE_LINES.join('\n') : '', phoneView);
-            if (phoneFiles === 1) el('button', 'background:none;border:0;color:#111;font:18px ' + UI, '📄 ' + FILE_NAME, fb, function() { phoneFiles = 2; drawScreen(); });
-            taskbar();
+        taskbar();
+        startMenu();
+        if (yt.toast && app !== 'youtube') {
+            const t = yt.toast;
+            el('div', 'order:7;flex:none;padding:10px;background:#212121;cursor:pointer;font-size:13px', t.head + ' · ' + t.title, phoneView,
+                function() { yt.toast = null; openApp('youtube'); playVideo(t.v); drawScreen(); });
+        }
+        if (!app) { phoneDesktop(); return; }
+        if (app === 'files') {
+            windowHead('files', fileOpen ? FILE_NAME + ' - Notepad' : 'File Explorer');
+            const fb = el('div', 'flex:1;overflow:auto;padding:16px;background:#f4f4f4;color:#111', '', phoneView);
+            if (fileOpen) {
+                el('button', 'background:#e2e2e2;border:0;border-radius:6px;color:#111;padding:8px 14px;margin-bottom:12px', '‹ Back', fb, function() { fileOpen = false; drawScreen(); });
+                el('div', 'white-space:pre-wrap;font:18px ' + MONO, FILE_LINES.join('\n'), fb);
+            } else {
+                el('div', 'font-size:13px;color:#555;margin-bottom:12px', 'This PC  ›  Documents', fb);
+                el('button', 'background:none;border:0;color:#111;font:16px ' + UI, '📄 ' + FILE_NAME, fb, function() { fileOpen = true; drawScreen(); });
+            }
             return;
         }
-        const head = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#1b2a5c;flex:none;font:14px ' + UI, '', phoneView);
-        el('span', '', 'YouTube', head);
-        el('button', 'background:#c42b1c;border:0;color:#fff;width:32px;height:26px', '✕', head, leave);
+        windowHead('youtube', 'YouTube');
         const top = el('div', 'display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none', '', phoneView);
         el('span', 'background:#f00;border-radius:6px;padding:2px 9px;font-size:12px', '▶', top);
         el('b', 'font:bold 18px ' + UI, 'YouTube', top);
@@ -989,7 +1049,6 @@ export function buildEscapeComputer(scene, o) {
         const go = function(page, filter) { yt.page = page; yt.filter = filter || null; yt.watch = null; drawScreen(); };
         const bar = el('div', 'display:flex;gap:6px;padding:8px;flex:none', '', phoneView);
         const btn = 'border:0;border-radius:16px;padding:7px 12px;color:#fff;font:14px ' + UI + ';background:';
-        taskbar();
         if (yt.watch) el('button', btn + '#272727', '‹ Back', bar, function() { yt.watch = null; drawScreen(); });
         else [['shorts', 'Shorts']].forEach(function(t) {
             el('button', btn + (yt.page === t[0] ? '#5a5a5a' : '#272727'), t[1], bar, function() { go(t[0]); });
@@ -1173,7 +1232,6 @@ export function buildEscapeComputer(scene, o) {
         layout();
         yt.watch = (st.screen && st.screen.watch) || null;     // on retrouve la vidéo qui était là
         savedPos.copy(camera.position); savedQ.copy(camera.quaternion);
-        if (isPhone()) { apps.youtube.open = true; apps.youtube.min = false; order = ['youtube']; }
         hud.style.display = 'block';
         S.phase = 'using';
         st.seated = true; saveState();
