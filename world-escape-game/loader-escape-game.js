@@ -105,7 +105,7 @@
     });
   }
   // poids d'un fichier : sa taille annoncée, sinon une estimation
-  function weight(n) { var f = info[n]; return f.done ? Math.max(f.got, 1) : (f.size || (n === 'Etoile.fbx' ? 28e6 : 2e6)); }
+  function weight(n) { var f = info[n]; return f.done ? Math.max(f.got, 1) : (f.size || (/(Etoile|Luna)\.fbx$/.test(n) ? 28e6 : 2e6)); }
   function mb(x) { return (x / 1048576).toFixed(1) + ' MB'; }
   function status(el) {
     var now = Date.now(), got = 0, all = 0, big = null, left = 0, failed = 0;
@@ -118,7 +118,7 @@
     var raw = FILES.reduce(function (t, n) { return t + info[n].got; }, 0);
     samples.push([now, raw]); while (samples.length > 1 && now - samples[0][0] > 3000) samples.shift();
     var span = (now - samples[0][0]) / 1000, speed = span > 0.5 ? (raw - samples[0][1]) / span : -1;
-    var what = !big ? '' : /\.png$/.test(big) ? 'textures' : big === 'Etoile.fbx' ? 'the avatar' : 'animations';
+    var what = !big ? '' : /\.png$/.test(big) ? 'textures' : /(Etoile|Luna)\.fbx$/.test(big) ? 'the avatar' : 'animations';
     var text;
     if (loaded === FILES.length) text = worldReady ? 'ready' : 'files received. building the room, the 3D model is being read…';
     else if (!raw) text = el > 6000 ? 'still waiting for the server to answer…' : 'connecting…';
@@ -131,6 +131,7 @@
   }
   function start() {
     if (started) return; started = true; t0 = Date.now();
+    if (window.EscapeIntroReady) FILES.push('../Luna/Luna.fbx', '../Luna/Walking.fbx', '../Luna/texture_diffuse.png');   // scène du début
     var p = music.play(); if (p && p.catch) p.catch(function () { });
     root.innerHTML = '<h1>ESCAPE GAME</h1><div class="bar">' + new Array(CELLS + 1).join('<i></i>') + '</div><small></small><small class="detail"></small>';
     cells = [].slice.call(root.querySelectorAll('.bar i')); msg = root.querySelector('small'); detail = root.querySelector('.detail');
@@ -142,7 +143,7 @@
   }
   function tick() {
     var el = Date.now() - t0, st = status(el);
-    var done = loaded === FILES.length && worldReady && el >= MIN_MS;
+    var done = loaded === FILES.length && worldReady && el >= MIN_MS && (!window.EscapeIntroReady || window.EscapeIntroReady());
     // 90 % = les téléchargements, les 10 derniers = la construction de la chambre
     shown = done ? 1 : Math.max(shown, st.ratio * 0.9);
     cells.forEach(function (c, i) { c.className = i < Math.floor(shown * CELLS) ? 'on' : ''; });

@@ -1580,7 +1580,10 @@ window.Illusion.prices = prices;
 // OBJETS : tout le moteur (inventaire, objets au sol, main droite, ramassage, coups) est dans engine/items.js
 // (commun à tous les lieux). Pour ajouter un objet ou en poser dans un lieu : lis l'en-tête de engine/items.js.
 // ==========================================================================================
-const { setupItems } = await import('./engine/items.js');
+// L'escape game a son propre moteur (escape-item.js) ; les autres mondes gardent engine/items.js
+const isEscape = worldFile === 'escape-game.js';
+if (isEscape && !window.EscapeSetupItems) console.warn('[escape] escape-item.js pas encore chargé : ancien moteur utilisé');
+const setupItems = (isEscape && window.EscapeSetupItems) || (await import('./engine/items.js')).setupItems;
 
 // ----- OBJETS (inventaire + objets au sol) -----
 const itemsApi = setupItems({

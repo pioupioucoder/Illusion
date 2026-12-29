@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildIntro } from '../places/escape-intro.js';
 
 // ╔══════════════════════════════════════════════════════════════════════╗
 // ║  READ THIS FIRST — LANGUAGE RULE — NEVER FORGET                      ║
@@ -53,6 +54,7 @@ function canvasTex(w, h, fn) {
 export function buildEscapeComputer(scene, o) {
     o = o || {};
     const camera = o.camera;
+    const intro = buildIntro(scene, camera);        // scène du début (Luna)
     const canvas = o.canvas;
     const seatX = o.seatX != null ? o.seatX : SEAT_X;
     const seatZ = o.seatZ != null ? o.seatZ : SEAT_Z;
@@ -386,8 +388,11 @@ export function buildEscapeComputer(scene, o) {
     }
 
     // ═════════ OS STATE ═════════
-    const apps = { youtube: { open: false, min: false } };
-    const APP_NAMES = { youtube: 'YouTube' };
+    const apps = { youtube: { open: false, min: false }, files: { open: false, min: false } };
+    let fileOpen = false, phoneFiles = 0;        // clickme.txt
+    const APP_NAMES = { youtube: 'YouTube', files: 'File Explorer' };
+    const FILE_NAME = 'clickme.txt';
+    const FILE_LINES = ['very easy right?', '', 'the code is 200'];
     let order = [];
     let startOpen = false, startWas = false, menuWas = false;
     let selIcon = null; const lastIcon = { id: null, t: 0 };
@@ -424,15 +429,15 @@ export function buildEscapeComputer(scene, o) {
     function openApp(id) {
         apps[id].open = true; apps[id].min = false;
         order = order.filter(function(x) { return x !== id; }); order.push(id);
-        st.ytOpen = true; saveState();
+        if (id === 'youtube') { st.ytOpen = true; saveState(); logAct('Opened YouTube', 300000); }
         startOpen = false; dirty = true; updateTarget();
-        logAct('Opened YouTube', 300000);
         if (id === 'youtube' && YT_PROXY && Date.now() - yt.lastFetch > 45000) refreshFeed();
     }
     function closeApp(id) {
         apps[id].open = false; apps[id].min = false;
         order = order.filter(function(x) { return x !== id; });
         if (id === 'youtube') { yt.menu = false; stopVideo(); st.ytOpen = false; saveState(); }
+        if (id === 'files') fileOpen = false;
         dirty = true; updateTarget();
     }
     function minApp(id) { apps[id].min = true; dirty = true; updateTarget(); }
@@ -481,6 +486,11 @@ export function buildEscapeComputer(scene, o) {
     }
     function appIcon(id, x, y, s) {
         if (id === 'youtube') { ytLogo(x, y + s * 0.15, s, s * 0.7); return; }
+        if (id === 'files') {
+            ctx.fillStyle = '#c89a2e'; rr(x, y + s * 0.14, s * 0.46, s * 0.2, s * 0.06); ctx.fill();
+            ctx.fillStyle = '#f2c84b'; rr(x, y + s * 0.26, s, s * 0.6, s * 0.08); ctx.fill();
+            return;
+        }
         ctx.fillStyle = '#000'; rr(x, y + s * 0.1, s, s * 0.8, s * 0.12); ctx.fill();
         ctx.strokeStyle = '#1f9a44'; ctx.lineWidth = 2; ctx.stroke();
         txt('>_', x + s / 2, y + s * 0.5, 'bold ' + Math.round(s * 0.36) + 'px ' + MONO, TERM_GREEN, 'center');
@@ -755,7 +765,7 @@ export function buildEscapeComputer(scene, o) {
         ctx.fillStyle = '#5aa9ff';
         for (let i = 0; i < 4; i++) ctx.fillRect(17 + (i % 2) * 12, y + 13 + Math.floor(i / 2) * 12, 10, 10);
         let bx0 = 64;
-        ['youtube'].forEach(function(id) {
+        ['youtube', 'files'].forEach(function(id) {
             if (!apps[id].open) return;
             const active = topApp() === id;
             const hv = hit(bx0, y + 4, 150, 40, function() {
@@ -773,11 +783,11 @@ export function buildEscapeComputer(scene, o) {
         txt(d.toLocaleDateString('en-US'), W - 16, y + 34, '12px ' + UI, '#9fb4e6', 'right');
     }
     function drawStartMenu() {
-        const x = 8, y = H - 48 - 86, w = 250, h = 76;
+        const x = 8, y = H - 48 - 150, w = 250, h = 140;
         ctx.fillStyle = 'rgba(14,22,52,.98)'; rr(x, y, w, h, 10); ctx.fill();
         ctx.strokeStyle = '#2b3d78'; ctx.lineWidth = 1; ctx.stroke();
         hit(x, y, w, h, noop, 'start');
-        ['youtube'].forEach(function(id, i) {
+        ['youtube', 'files'].forEach(function(id, i) {
             const iy = y + 10 + i * 64;
             const hv = hit(x + 8, iy, w - 16, 56, function() { openApp(id); }, 'start');
             if (hv) { ctx.fillStyle = 'rgba(255,255,255,.10)'; rr(x + 8, iy, w - 16, 56, 6); ctx.fill(); }
@@ -811,8 +821,44 @@ export function buildEscapeComputer(scene, o) {
         drawYtHome(c);
     }
 
+    function drawFiles(c) {
+        ctx.fillStyle = '#f4f4f4'; ctx.fillRect(c.x, c.y, c.w, c.h);
+        if (fileOpen) {
+            const hb = hit(c.x + 16, c.y + 12, 90, 34, function() { fileOpen = false; });
+            ctx.fillStyle = hb ? '#d0d0d0' : '#e2e2e2'; rr(c.x + 16, c.y + 12, 90, 34, 6); ctx.fill();
+            txt('‹  Back', c.x + 61, c.y + 30, '15px ' + UI, '#111', 'center');
+            txt(FILE_NAME + ' - Notepad', c.x + 124, c.y + 30, '15px ' + UI, '#444');
+            ctx.fillStyle = '#fff'; ctx.fillRect(c.x + 16, c.y + 58, c.w - 32, c.h - 74);
+            FILE_LINES.forEach(function(l, i) { txt(l, c.x + 36, c.y + 94 + i * 34, '24px ' + MONO, '#111'); });
+            return;
+        }
+        txt('This PC  ›  Documents', c.x + 24, c.y + 30, '16px ' + UI, '#333');
+        ctx.fillStyle = '#ddd'; ctx.fillRect(c.x, c.y + 56, c.w, 1);
+        const x = c.x + 24, y = c.y + 76;
+        const hv = hit(x, y, 130, 120, function(info) {
+            const now = performance.now();
+            if (info.single || (lastIcon.id === 'file' && now - lastIcon.t < 450)) { fileOpen = true; lastIcon.id = null; }
+            else { lastIcon.id = 'file'; lastIcon.t = now; }
+        });
+        if (hv) { ctx.fillStyle = '#cfe4ff'; rr(x, y, 130, 120, 6); ctx.fill(); }
+        ctx.fillStyle = '#fff'; ctx.fillRect(x + 42, y + 12, 46, 60);
+        ctx.strokeStyle = '#777'; ctx.lineWidth = 2; ctx.strokeRect(x + 42, y + 12, 46, 60);
+        ctx.fillStyle = '#999'; for (let i = 0; i < 5; i++) ctx.fillRect(x + 50, y + 24 + i * 9, 30, 2);
+        txt(FILE_NAME, x + 65, y + 96, '15px ' + UI, '#111', 'center');
+    }
+
+    // PC verrouillé : écran vert sur noir, visible aussi de loin
+    function drawLocked() {
+        ctx.fillStyle = '#020702'; ctx.fillRect(0, 0, W, H);
+        ['> SYSTEM LOCKED', '> UNAUTHORIZED ACCESS DETECTED', '', 'ENTER PASSWORD TO OPEN THIS PC:'].forEach(function(l, i) {
+            txt(l, 80, 180 + i * 80, 'bold 48px ' + MONO, TERM_GREEN);
+        });
+        txt(blinkOn ? '> _' : '>', 80, 520, 'bold 48px ' + MONO, TERM_GREEN);
+    }
+
     function drawScreen() {
         hits = [];
+        if (!st.unlocked) { drawLocked(); tex.needsUpdate = true; return; }
         ctx.drawImage(wallC, 0, 0);
         drawIcons();
         drawActivity();
@@ -820,7 +866,7 @@ export function buildEscapeComputer(scene, o) {
             if (!apps[id].open || apps[id].min) return;
             const c = drawWindow(id);
             ctx.save(); ctx.beginPath(); ctx.rect(c.x, c.y, c.w, c.h); ctx.clip();
-            drawYouTube(c);
+            if (id === 'files') drawFiles(c); else drawYouTube(c);
             ctx.restore();
         });
         drawTaskbar();
@@ -913,17 +959,26 @@ export function buildEscapeComputer(scene, o) {
     }
     function taskbar() {
         const t = el('div', 'order:9;display:flex;align-items:center;gap:10px;padding:6px 10px;background:#080e24;border-top:1px solid #22336e;flex:none;font:13px ' + UI, '', phoneView);
-        el('span', 'font-size:20px;color:#6ea8ff', '⊞', t);
+        el('span', 'font-size:28px;color:#6ea8ff;padding:0 8px;cursor:pointer', '⊞', t, function() { phoneFiles = phoneFiles ? 0 : 1; drawScreen(); });
         el('span', 'background:#f00;border-radius:5px;padding:1px 8px;font-size:11px', '▶', t);
         el('span', 'margin-left:auto', new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), t);
     }
     function renderPhone() {
         const key = yt.page + '|' + (yt.filter || ''), n = yt.shown[key] || SHOW_FIRST;
         const full = yt.page === 'channels' ? st.channels : listFor(yt.page);
-        const sig = [key, n, yt.watch && yt.watch.id, yt.loading, yt.moreBusy, full.length, full.length && full[0].id, emptyMsg(yt.page)].join();
+        const sig = [phoneFiles, key, n, yt.watch && yt.watch.id, yt.loading, yt.moreBusy, full.length, full.length && full[0].id, emptyMsg(yt.page)].join();
         if (sig === phoneSig) return;
         phoneSig = sig;
         phoneView.textContent = '';
+        if (phoneFiles) {
+            const fh = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#1b2a5c;flex:none', '', phoneView);
+            el('span', '', phoneFiles === 2 ? FILE_NAME : 'File Explorer', fh);
+            el('button', 'background:#c42b1c;border:0;color:#fff;width:32px;height:26px', '✕', fh, function() { phoneFiles = phoneFiles === 2 ? 1 : 0; drawScreen(); });
+            const fb = el('div', 'flex:1;padding:16px;background:#f4f4f4;color:#111;white-space:pre-wrap;font:18px ' + MONO, phoneFiles === 2 ? FILE_LINES.join('\n') : '', phoneView);
+            if (phoneFiles === 1) el('button', 'background:none;border:0;color:#111;font:18px ' + UI, '📄 ' + FILE_NAME, fb, function() { phoneFiles = 2; drawScreen(); });
+            taskbar();
+            return;
+        }
         const head = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#1b2a5c;flex:none;font:14px ' + UI, '', phoneView);
         el('span', '', 'YouTube', head);
         el('button', 'background:#c42b1c;border:0;color:#fff;width:32px;height:26px', '✕', head, leave);
@@ -1204,6 +1259,7 @@ export function buildEscapeComputer(scene, o) {
     });
 
     function update(dt, time) {
+        if (intro.active()) { intro.update(); return; }
         const tm = time != null ? time : performance.now() / 1000;
         dt = dt || 0;
         if (S.phase === 'using') {
@@ -1221,7 +1277,7 @@ export function buildEscapeComputer(scene, o) {
         if (yt.videos.length && isYtVisible()) markSeen();
 
         blink += dt;
-        if (blink > 0.5) { blink = 0; blinkOn = !blinkOn; if (S.phase === 'using' && target) dirty = true; }
+        if (blink > 0.5) { blink = 0; blinkOn = !blinkOn; if (!st.unlocked || (S.phase === 'using' && target)) dirty = true; }
         const mnt = Math.floor(Date.now() / 60000);
         if (mnt !== lastMin) { lastMin = mnt; dirty = true; }
         if (dirty) { dirty = false; drawScreen(); }
@@ -1236,6 +1292,6 @@ export function buildEscapeComputer(scene, o) {
         sit: sit,
         leave: leave,
         logActivity: function(text) { logAct(String(text)); },
-        isUsing: function() { return S.phase !== 'idle'; }
+        isUsing: function() { return intro.active() || S.phase !== 'idle'; }
     };
 }

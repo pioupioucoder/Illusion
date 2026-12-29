@@ -29,7 +29,8 @@ export function buildWorld(scene, ctx) {
   // porte : clic pour ouvrir / fermer, état sauvegardé
   const save = window.EscapeSave;
   let open = !!(save && save.flag('doorOpen'));
-  room.setDoor(open, true);
+  const opened = () => { open = true; if (save) save.flag('doorOpen', true); };
+  if (room.setDoor(open, true) === false) open = false;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   canvas.addEventListener('click', ev => {
     if (computer.isUsing()) return;
@@ -38,8 +39,9 @@ export function buildWorld(scene, ctx) {
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(room.door, true)[0];
     if (!hit || hit.distance > 3.5) return;
-    open = !open;
-    room.setDoor(open);
+    const want = !open;
+    if (room.setDoor(want, false, opened) === false) return;   // cadenas : on attend le code
+    open = want;
     if (save) save.flag('doorOpen', open);
   });
   let t = 0, lastX = camera.position.x, lastZ = camera.position.z;
