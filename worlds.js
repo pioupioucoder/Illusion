@@ -8,7 +8,7 @@ window.WORLDS = [
     image: 'world-dreamcore/images/dreamcore/1.jpg',
     url: 'world_base.html?launch=1&world=dreamcore.js' },
 
-  { id: 'evelyn', text: 'Evelyn the therapist is an AI who will listen to you in this quiet place.', name: 'Snow house',
+  { id: 'evelyn', text: 'Evelyn the therapist will listen to you in this quiet place.', name: 'Snow house',
     image: 'world-neige/images/snowbound_house.png',
     url: 'world_base.html?launch=1&world=neige.js' },
 

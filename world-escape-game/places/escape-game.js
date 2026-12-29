@@ -185,11 +185,30 @@ function showPickup(def) {
   e.firstElementChild.style.cssText = 'width:100%;height:100%';
   document.body.appendChild(e);
   say('I got the ' + def.name.toLowerCase() + '.');
-  setTimeout(() => {
-    e.style.transition = 'all .6s ease-in';
-    e.style.top = '95%'; e.style.opacity = '0'; e.style.transform = 'translate(-50%,-50%) scale(.3)';
-    setTimeout(() => e.remove(), 700);
-  }, 1300);
+  setTimeout(() => flyToItems(e), 1100);
+}
+// l'icône des objets, dans la barre du haut
+function itemsIcon() {
+  const direct = document.querySelector('#itemButton, #itemsButton, #itemBtn, #itemsBtn, #inventoryButton, #inventoryBtn, [data-panel="itemPanel"], [aria-controls="itemPanel"]');
+  if (direct && direct.getBoundingClientRect().width) return direct;
+  return [...document.querySelectorAll('#topHud *, button')].find(b => b.getBoundingClientRect().width &&
+    /item|inventory|backpack|bag/i.test([b.id, b.getAttribute('aria-label'), b.title, b.getAttribute('data-panel'), b.tagName === 'BUTTON' ? b.textContent : ''].join(' ')));
+}
+function flyToItems(e) {
+  const icon = itemsIcon(), r = icon && icon.getBoundingClientRect();
+  const x = r ? r.left + r.width / 2 : window.innerWidth - 40, y = r ? r.top + r.height / 2 : 36;
+  const from = e.getBoundingClientRect();
+  const dx = x - (from.left + from.width / 2), dy = y - (from.top + from.height / 2);
+  const at = (px, py, k) => 'translate(-50%,-50%) translate(' + px + 'px,' + py + 'px) scale(' + k + ')';
+  e.style.zIndex = '2000';                       // passe au-dessus de la barre du haut
+  e.animate([
+    { transform: at(0, 0, 1), opacity: 1 },
+    { transform: at(dx * 0.35, dy * 0.55, 0.7), opacity: 1, offset: 0.5 },
+    { transform: at(dx, dy, 0.2), opacity: 0.8 }
+  ], { duration: 850, easing: 'cubic-bezier(.5,0,.75,.5)', fill: 'forwards' }).onfinish = () => {
+    e.remove();
+    if (icon) icon.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 350, composite: 'add' });
+  };
 }
 let owned = null, lastHeld = null;             // ce qu'on avait à l'image précédente
 function watchItems() {
