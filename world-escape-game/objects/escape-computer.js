@@ -392,7 +392,7 @@ export function buildEscapeComputer(scene, o) {
     let fileOpen = false, phoneFiles = 0;        // clickme.txt
     const APP_NAMES = { youtube: 'YouTube', files: 'File Explorer' };
     const FILE_NAME = 'clickme.txt';
-    const FILE_LINES = ['very easy right?', '', 'the code is 200'];
+    const FILE_LINES = ['very easy right?', 'i love u hehe so much so much', '', 'the code is 120300'];
     let order = [];
     let startOpen = false, startWas = false, menuWas = false;
     let selIcon = null; const lastIcon = { id: null, t: 0 };
@@ -1091,7 +1091,7 @@ export function buildEscapeComputer(scene, o) {
         let h = 2166136261;
         const k = v.toLowerCase().replace(/[^a-z0-9]/g, '');
         for (let r = 0; r < 3000; r++) for (let i = 0; i < k.length; i++) h = Math.imul(h ^ (k.charCodeAt(i) + r), 16777619);
-        return h === 1653321189;
+        return h === -1747642491;
     }
     const WAIT = {};                 // on attend la réponse de YouTube avant d'annoncer les dates
     function lastUploads() {
@@ -1116,7 +1116,7 @@ export function buildEscapeComputer(scene, o) {
         function password() {
             el('div', '', 'ENTER PASSWORD TO OPEN THIS PC:', out);
             const inp = el('input', css + ';width:min(100%,280px);margin:8px 8px 0 0', '', out);
-            inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocapitalize = 'off'; inp.autocomplete = 'off';
+            inp.type = 'password'; inp.inputMode = 'text'; inp.autocapitalize = 'off'; inp.autocomplete = 'off';
             const msg = el('div', '', '', out);
             function check() {
                 if (passOk(inp.value)) { st.unlocked = true; saveState(); stopBoot(); done(); }
@@ -1124,7 +1124,15 @@ export function buildEscapeComputer(scene, o) {
             }
             el('button', css, 'OK', out, check);
             out.insertBefore(out.lastChild, msg);
-            inp.onkeydown = function(e) { if (e.key === 'Enter') check(); if (e.key === 'Escape') leave(); };
+            inp.onkeydown = function(e) {
+                if (e.key === 'Enter') check();
+                if (e.key === 'Escape') leave();
+                // on écrit la lettre nous-mêmes : les touches de déplacement du jeu ne peuvent plus la bloquer
+                if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault(); e.stopPropagation();
+                    inp.setRangeText(e.key, inp.selectionStart, inp.selectionEnd, 'end');
+                }
+            };
             out.scrollTop = out.scrollHeight;
         }
         let waited = 0;

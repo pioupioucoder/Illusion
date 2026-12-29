@@ -1,10 +1,10 @@
 // world-escape-game/places/escape-game.js : la chambre de départ (chambre vintage : grand miroir + porte)
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { buildTheatre } from './theatre.js';
 
 const W = 5, D = 5, H = 3;                    // taille de la pièce
 const MW = 1.4, MH = 2.3;                     // miroir en pied
-const EXIT_CODE = '200';                      // code du cadenas du placard
 const DW = 1.0, DH = 2.15;                    // porte
 export const MIRROR_Z = -D / 2;
 
@@ -71,64 +71,53 @@ function hangPainting(room, frameMat, x, y, z) {
   img.onerror = () => console.warn('[Escape] image introuvable : ' + PAINTING);
   img.src = PAINTING;
 }
-// mini calendrier : mars, avec le 12 entouré en rouge
-function hangCalendar(room, x, y, z) {
-  const c = document.createElement('canvas'); c.width = 420; c.height = 480;
+// horloge qui marche vraiment : « miss you » à la place des chiffres, plus foncé aux quarts d'heure
+function hangClock(room, frameMat, x, y, z) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#efe4c6'; g.fillRect(0, 0, 420, 480);
-  g.fillStyle = '#5a2d24'; g.fillRect(0, 0, 420, 100);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#efe4c6'; g.font = 'bold 54px Georgia, serif'; g.fillText('MARCH', 210, 54);
-  g.fillStyle = '#2a1710'; g.font = 'bold 26px Georgia, serif';
-  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => g.fillText(d, 30 + i * 60, 135));
-  g.font = '30px Georgia, serif';
-  for (let d = 1; d <= 31; d++) g.fillText(String(d), 30 + ((d - 1) % 7) * 60, 190 + Math.floor((d - 1) / 7) * 62);
-  g.strokeStyle = '#c0141c'; g.lineWidth = 6; g.beginPath(); g.ellipse(30 + 4 * 60, 252, 29, 27, -0.2, 0, 7); g.stroke();
   const t = new THREE.CanvasTexture(c);
-  t.encoding = THREE.sRGBEncoding;
-  mesh(room, new THREE.PlaneGeometry(0.42, 0.48), new THREE.MeshBasicMaterial({ map: t, color: 0xcccccc }), x, y, z).rotation.y = -Math.PI / 2;
-}
-// le cadenas en grand : des molettes de chiffres à faire tourner
-function openPadlock(onOk) {
-  if (document.getElementById('esc-lock')) return;
-  if (document.pointerLockElement) document.exitPointerLock();
-  const div = (parent, css, text) => {
-    const e = document.createElement('div'); e.style.cssText = css; e.textContent = text || ''; parent.appendChild(e); return e;
+  t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+  const hand = (turn, len, width, color) => {
+    const a = turn * Math.PI * 2;
+    g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(256 - Math.sin(a) * 28, 256 + Math.cos(a) * 28);
+    g.lineTo(256 + Math.sin(a) * len, 256 - Math.cos(a) * len); g.stroke();
   };
-  const back = div(document.body, 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;font-family:Georgia,serif');
-  back.id = 'esc-lock';
-  const shackle = div(back, 'width:130px;height:90px;border:18px solid #a9a9a9;border-bottom:0;border-radius:85px 85px 0 0;transition:transform .35s');
-  const body = div(back, 'display:flex;gap:2px;padding:18px 8px;border-radius:18px;background:linear-gradient(#b8934c,#7d5f2a);box-shadow:0 10px 30px #000');
-  const AZ = '0123456789', values = [], faces = [];
-  let current = 0, done = false;
-  const set = (i, v) => {
-    if (done) return;
-    values[i] = (v + AZ.length) % AZ.length; faces[i].textContent = AZ[values[i]];
-    if (values.map(n => AZ[n]).join('') === EXIT_CODE) {
-      done = true; shackle.style.transform = 'translateY(-28px)';
-      setTimeout(() => { close(); onOk(); }, 700);
+  let last = -1;
+  const tick = () => {
+    const now = new Date(), s = now.getSeconds();
+    if (s === last) return;
+    last = s;
+    const m = now.getMinutes() + s / 60, h = now.getHours() % 12 + m / 60;
+    g.fillStyle = '#f1e7cc'; g.beginPath(); g.arc(256, 256, 256, 0, 7); g.fill();
+    for (let i = 0; i < 60; i++) {
+      const a = i * Math.PI / 30, r = i % 5 ? 240 : 232;
+      g.strokeStyle = '#6b5844'; g.lineWidth = i % 5 ? 2 : 5;
+      g.beginPath(); g.moveTo(256 + Math.sin(a) * r, 256 - Math.cos(a) * r); g.lineTo(256 + Math.sin(a) * 248, 256 - Math.cos(a) * 248); g.stroke();
     }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < 12; i++) {
+      const quarter = i % 3 === 0, low = i > 3 && i < 9;
+      g.save(); g.translate(256, 256); g.rotate(i * Math.PI / 6); g.translate(0, -200);
+      if (low) g.rotate(Math.PI);                  // en bas, on retourne le texte pour qu'il reste lisible
+      g.font = quarter ? 'italic bold 27px Georgia, serif' : 'italic 22px Georgia, serif';
+      g.fillStyle = quarter ? '#1d0d08' : '#8d7660';
+      g.fillText('miss you', 0, 0); g.restore();
+    }
+    hand(h / 12, 105, 14, '#22130c');
+    hand(m / 60, 160, 9, '#22130c');
+    hand(s / 60, 180, 3, '#a8232a');
+    g.fillStyle = '#b08a3e'; g.beginPath(); g.arc(256, 256, 13, 0, 7); g.fill();
+    t.needsUpdate = true;
   };
-  for (let i = 0; i < EXIT_CODE.length; i++) {
-    const col = div(body, 'width:52px;text-align:center;cursor:pointer');
-    div(col, 'color:#2a1a08;padding:6px 0', '▲').onclick = () => { current = i; set(i, values[i] + 1); };
-    faces.push(div(col, 'background:linear-gradient(#999,#f4ead0 35%,#f4ead0 65%,#999);color:#1c120c;font-size:22px;padding:8px 0;border-radius:4px', '0'));
-    div(col, 'color:#2a1a08;padding:6px 0', '▼').onclick = () => { current = i; set(i, values[i] - 1); };
-    values.push(0);
-  }
-  const keys = e => {                          // le jeu ne bouge pas pendant qu'on règle le cadenas
-    e.stopImmediatePropagation();
-    if (e.type !== 'keydown') return;
-    const k = e.key.toLowerCase();
-    if (k === 'escape') close();
-    else if (k.length === 1 && AZ.includes(k)) { set(current, AZ.indexOf(k)); current = (current + 1) % EXIT_CODE.length; }
-  };
-  const close = () => { ['keydown', 'keyup'].forEach(n => window.removeEventListener(n, keys, true)); back.remove(); };
-  div(back, 'margin-top:18px;color:#fff;font-size:28px;cursor:pointer;padding:4px 16px', '✕').onclick = close;
-  ['keydown', 'keyup'].forEach(n => window.addEventListener(n, keys, true));
-  ['click', 'mousedown', 'pointerdown', 'touchstart'].forEach(n => back.addEventListener(n, e => e.stopPropagation()));
+  tick();
+  const clock = new THREE.Group(); clock.position.set(x, y, z); clock.rotation.y = Math.PI / 2;
+  mesh(clock, new THREE.CircleGeometry(0.27, 48), new THREE.MeshBasicMaterial({ map: t, color: 0xd8d8d8 }), 0, 0, 0.022);
+  mesh(clock, new THREE.TorusGeometry(0.28, 0.025, 12, 48), frameMat, 0, 0, 0.022);
+  mesh(clock, new THREE.CylinderGeometry(0.28, 0.28, 0.035, 48), frameMat, 0, 0, 0).rotation.x = Math.PI / 2;
+  room.add(clock);
+  return tick;
 }
-
 // texte en bas de l'écran
 function say(text) {
   let e = document.getElementById('esc-say');
@@ -140,29 +129,9 @@ function say(text) {
   e.textContent = text; e.style.display = 'block';
   clearTimeout(e.timer); e.timer = setTimeout(() => { e.style.display = 'none'; }, 3500);
 }
-// porte secouée : trois coups sourds fabriqués en WebAudio (aucun fichier son)
-let audio = null;
-function rattleSound() {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    [0, 0.14, 0.3].forEach(d => {
-      const t = audio.currentTime + d, o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'square'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
-      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.12);
-    });
-  } catch (e) {}
-}
-// la barre à pince doit être tenue en main
-const hasCrowbar = () => {
-  const held = window.EscapeItems && window.EscapeItems.heldInfo();
-  return !!held && held.id === 'crowbar';
-};
-
 // ce que l'avatar tient dans sa main droite (visible dans le miroir)
 // taille réelle et décalage (en mètres) pour que la main tombe sur la poignée
-const GRIP = { crowbar: [1.75, 0.13], crowbar_broken: [1.75, 0.13], escape_key: [1.4, 0.09], music_crank: [1, 0.05] };
+const GRIP = { escape_key: [1.4, 0.09], music_crank: [1, 0.05] };
 function makeHeldModel(id, held) {
   const make = window.EscapeModels && window.EscapeModels[id];
   if (make) return make();
@@ -208,7 +177,7 @@ function handHolder(model, curl) {
 }
 
 // nouvel objet : grande image au milieu de l'écran, qui descend vers l'inventaire
-const PICKUPS = ['crowbar', 'crowbar_broken', 'escape_key', 'music_crank'];
+const PICKUPS = ['escape_key', 'music_crank'];
 function showPickup(def) {
   const e = document.createElement('div');
   e.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:45;width:130px;height:130px;padding:14px;box-sizing:border-box;border-radius:18px;background:rgba(0,0,0,.75);border:2px solid #b08a3e;pointer-events:none';
@@ -246,7 +215,7 @@ function watchItems() {
 }
 
 // ---------- la main se lève quand on clique (même dans le vide) ----------
-const REACH_TIME = 0.6;
+const REACH_TIME = 0.9;
 const reach = { side: 1, t: REACH_TIME, x: 0, y: 0, point: new THREE.Vector3(), hold: new THREE.Vector3() };   // side : 1 = droite, -1 = gauche
 const reachAmount = () => reach.t < REACH_TIME ? Math.sin(Math.PI * reach.t / REACH_TIME) : 0;
 
@@ -401,6 +370,128 @@ function makeAvatar() {
   return g;
 }
 
+// ---------- menu : le bouton home et la fin du jour mènent ici ----------
+// en local : l'index.html du dossier qui contient world-escape-game
+const LOCAL = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.|\[::1\])/.test(location.hostname);
+const MENU_URL = LOCAL ? new URL('../../index.html', import.meta.url).href : 'https://pioupioucoder.github.io/Illusion/';
+['pointerup', 'click'].forEach(type => window.addEventListener(type, e => {
+  if (!e.target.closest || !e.target.closest('#homeButton')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  window.location.href = MENU_URL;
+}, true));
+
+// ---------- cadenas à 6 molettes ----------
+const DOOR_CODE = '120300';
+const LOCK_CSS = `
+#esc-lock,#esc-end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;user-select:none;-webkit-user-select:none}
+#esc-lock{z-index:60;background:radial-gradient(circle,rgba(40,24,14,.88),rgba(0,0,0,.95));touch-action:none}
+#esc-lock .x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;width:44px;height:44px;border-radius:50%;border:1px solid #b08a3e;background:#160d08;color:#f4ead0;font-size:20px;cursor:pointer}
+#esc-lock .pad{position:relative;width:min(380px,94vw);padding-top:150px}
+#esc-lock .shackle{position:absolute;left:19%;right:19%;top:14px;height:170px;box-sizing:border-box;border:30px solid transparent;border-bottom:0;border-radius:130px 130px 0 0;
+ background:linear-gradient(#0000,#0000) padding-box,linear-gradient(100deg,#4b5057,#f4f6f8 22%,#878d95 45%,#e4e7ea 68%,#3d4248) border-box;
+ -webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;transition:transform .45s cubic-bezier(.3,1.8,.5,1)}
+#esc-lock.open .shackle{transform:translateY(-38px)}
+#esc-lock .body{position:relative;padding:34px 16px 40px;border-radius:26px 26px 48px 48px;
+ background:repeating-linear-gradient(0deg,#fff1 0 1px,#0000 1px 3px),linear-gradient(105deg,#6e4f18,#e9c977 20%,#a87f30 45%,#f3dc97 62%,#8b6522 85%,#5a3f12);
+ box-shadow:inset 0 3px 2px #fff8,inset 0 -8px 12px #0007,0 24px 40px #000c}
+#esc-lock .wheels{display:flex;gap:5px;padding:9px;border-radius:12px;background:#140d05;box-shadow:inset 0 4px 10px #000,0 2px 0 #fff6}
+#esc-lock .w{position:relative;flex:1;height:132px;overflow:hidden;border-radius:6px;cursor:ns-resize;touch-action:none;outline:none;
+ background:repeating-linear-gradient(0deg,#0003 0 2px,#0000 2px 8px),linear-gradient(#17191c,#9aa0a8 30%,#f2f3f5 50%,#9aa0a8 70%,#17191c)}
+#esc-lock .w:focus-visible{box-shadow:0 0 0 3px #fff}
+#esc-lock .w b{display:block;height:44px;line-height:44px;text-align:center;font-size:30px;color:#17120c;text-shadow:0 1px 0 #fff9;transform:scaleY(.65);opacity:.7}
+#esc-lock .w b:nth-child(2){transform:none;opacity:1;font-size:36px}
+#esc-lock .screw{position:absolute;bottom:14px;width:13px;height:13px;border-radius:50%;background:linear-gradient(45deg,#0000 42%,#3a2808 43% 57%,#0000 58%),radial-gradient(#f3dc97,#7a5a1e)}
+#esc-end{z-index:100;background:#000;color:#f4ead0;font-size:clamp(34px,9vw,72px);opacity:0;transition:opacity 1.4s}
+`;
+let lockSound = null;
+function clickSound(freq, dur) {
+  try {
+    lockSound = lockSound || new (window.AudioContext || window.webkitAudioContext)();
+    const o = lockSound.createOscillator(), v = lockSound.createGain(), t = lockSound.currentTime;
+    o.type = 'square'; o.frequency.value = freq;
+    v.gain.setValueAtTime(0.07, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(v); v.connect(lockSound.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+// si le jeu est affiché dans un cadre, on change toute la page
+function goMenu() {
+  try { window.top.location.href = MENU_URL; } catch (e) { window.location.href = MENU_URL; }
+}
+function endOfDay() {
+  const end = document.createElement('div'); end.id = 'esc-end'; end.textContent = 'end of Day 1';
+  document.body.appendChild(end);
+  setTimeout(() => { end.style.opacity = '1'; }, 30);
+  const home = document.createElement('button');
+  home.textContent = 'Home';
+  home.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8% + env(safe-area-inset-bottom,0px));font:20px Georgia,serif;letter-spacing:.2em;color:#f4ead0;background:none;border:1px solid #b08a3e;border-radius:6px;padding:14px 34px;cursor:pointer';
+  home.onclick = goMenu;
+  end.appendChild(home);
+  if (document.pointerLockElement) document.exitPointerLock();
+  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(t => end.addEventListener(t, e => e.stopPropagation()));
+  setTimeout(goMenu, 6000);
+}
+let lockBox = null, lockKey = null;
+window.addEventListener('keydown', e => { if (lockKey) { e.stopImmediatePropagation(); lockKey(e); } }, true);
+function showPadlock(onOpen) {
+  if (lockBox) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (!document.getElementById('esc-lock-css')) {
+    const s = document.createElement('style'); s.id = 'esc-lock-css'; s.textContent = LOCK_CSS; document.head.appendChild(s);
+  }
+  const box = lockBox = document.createElement('div'); box.id = 'esc-lock';
+  box.innerHTML = '<button class="x" aria-label="Close">✕</button><div class="pad"><div class="shackle"></div><div class="body"><div class="wheels"></div><i class="screw" style="left:20px"></i><i class="screw" style="right:20px"></i></div></div>';
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
+  const digits = [0, 0, 0, 0, 0, 0], wheels = [];
+  let solved = false;
+  const close = () => { box.remove(); lockBox = null; lockKey = null; window._doorAnimating = false; };
+  const turn = (i, step) => {
+    if (solved) return;
+    digits[i] = (digits[i] + step + 10) % 10;
+    [...wheels[i].children].forEach((n, k) => { n.textContent = (digits[i] + k + 9) % 10; });
+    wheels[i].setAttribute('aria-valuenow', digits[i]);
+    clickSound(1400, 0.03);
+    if (digits.join('') !== DOOR_CODE) return;
+    solved = true;
+    setTimeout(() => { box.classList.add('open'); clickSound(220, 0.25); }, 350);
+    setTimeout(() => { close(); onOpen(); }, 1500);
+  };
+  digits.forEach((d, i) => {
+    const w = document.createElement('div'); w.className = 'w'; w.tabIndex = 0;
+    w.setAttribute('role', 'spinbutton'); w.setAttribute('aria-label', 'Digit ' + (i + 1));
+    w.innerHTML = '<b>9</b><b>0</b><b>1</b>';
+    let y = null, moved = false;
+    w.addEventListener('pointerdown', e => { y = e.clientY; moved = false; w.focus(); w.setPointerCapture(e.pointerId); });
+    w.addEventListener('pointermove', e => {
+      if (y === null || Math.abs(e.clientY - y) < 26) return;
+      turn(i, e.clientY < y ? 1 : -1); y = e.clientY; moved = true;
+    });
+    w.addEventListener('pointerup', e => {
+      const r = w.getBoundingClientRect();
+      if (y !== null && !moved) turn(i, e.clientY < r.top + r.height / 2 ? -1 : 1);
+      y = null;
+    });
+    w.addEventListener('pointercancel', () => { y = null; });
+    w.addEventListener('wheel', e => { e.preventDefault(); turn(i, e.deltaY > 0 ? 1 : -1); }, { passive: false });
+    wheels.push(w); box.querySelector('.wheels').appendChild(w);
+  });
+  lockKey = e => {
+    const i = Math.max(0, wheels.indexOf(document.activeElement));
+    const go = n => wheels[(n + 6) % 6].focus();
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowUp') turn(i, -1);
+    else if (e.key === 'ArrowDown') turn(i, 1);
+    else if (e.key === 'ArrowLeft') go(i - 1);
+    else if (e.key === 'ArrowRight') go(i + 1);
+    else if (/^[0-9]$/.test(e.key)) { turn(i, +e.key - digits[i]); go(i + 1); }
+    else return;
+    e.preventDefault();
+  };
+  box.querySelector('.x').onclick = close;
+  window._doorAnimating = true;          // le PC ignore les clics pendant ce temps
+  document.body.appendChild(box);
+  wheels[0].focus();
+}
+
 export function buildRoom(scene) {
   const room = new THREE.Group();
   const wall = wallpaper(3, 2);
@@ -429,6 +520,35 @@ export function buildRoom(scene) {
   box(door, 0.05, DH - 0.02, DW, woodL, 0, DH / 2, DW / 2);
   [0.55, 1.5].forEach(y => box(door, 0.012, 0.7, DW - 0.3, wood, 0.03, y, DW / 2));
   mesh(door, new THREE.SphereGeometry(0.04, 12, 10), brass, 0.07, 1.02, DW - 0.12);
+  // le cadenas accroché à la porte : moraillon, anse en acier, corps en laiton et 6 molettes
+  const padlock = new THREE.Group(); padlock.name = 'padlock';
+  const metal = (color, m, r) => new THREE.MeshStandardMaterial({ color: color, metalness: m, roughness: r, emissive: color, emissiveIntensity: 0.08 });
+  const gold = metal(0xd6ac52, 0.55, 0.3), steel = metal(0xd5d9de, 0.6, 0.22), iron = metal(0x55585e, 0.5, 0.45);
+  const lock = new THREE.Group(); lock.position.set(0.085, 1.2, DW - 0.1); lock.scale.setScalar(1.25); padlock.add(lock);
+  const shape = new THREE.Shape();                  // corps aux coins arrondis
+  shape.moveTo(-0.065, 0.05); shape.lineTo(0.065, 0.05); shape.lineTo(0.065, -0.025);
+  shape.quadraticCurveTo(0.065, -0.06, 0.03, -0.06); shape.lineTo(-0.03, -0.06);
+  shape.quadraticCurveTo(-0.065, -0.06, -0.065, -0.025);
+  const body3d = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.006, bevelSegments: 4 });
+  body3d.translate(0, 0, -0.015);
+  mesh(lock, body3d, gold, 0, 0, 0).rotation.y = Math.PI / 2;
+  mesh(lock, new THREE.TorusGeometry(0.04, 0.0115, 12, 28, Math.PI), steel, 0, 0.085, 0).rotation.y = Math.PI / 2;
+  [-0.04, 0.04].forEach(dz => mesh(lock, new THREE.CylinderGeometry(0.0115, 0.0115, 0.04, 12), steel, 0, 0.068, dz));
+  const face = document.createElement('canvas'); face.width = 336; face.height = 120;
+  const fg = face.getContext('2d');
+  fg.fillStyle = '#1a1208'; fg.fillRect(0, 0, 336, 120);
+  for (let i = 0; i < 6; i++) {
+    const x = 9 + i * 54, shade = fg.createLinearGradient(0, 8, 0, 112);
+    shade.addColorStop(0, '#22242a'); shade.addColorStop(0.5, '#f2f3f5'); shade.addColorStop(1, '#22242a');
+    fg.fillStyle = shade; fg.fillRect(x, 8, 48, 104);
+    fg.fillStyle = '#17120c'; fg.font = 'bold 48px Georgia, serif'; fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.fillText('0', x + 24, 60);
+  }
+  const faceTex = new THREE.CanvasTexture(face); faceTex.encoding = THREE.sRGBEncoding; faceTex.anisotropy = 8;
+  mesh(lock, new THREE.PlaneGeometry(0.114, 0.041), new THREE.MeshBasicMaterial({ map: faceTex, color: 0xdddddd }), 0.0235, -0.004, 0).rotation.y = Math.PI / 2;
+  box(padlock, 0.008, 0.055, 0.21, iron, 0.043, 1.35, DW - 0.06);          // moraillon entre porte et cadre
+  box(padlock, 0.05, 0.018, 0.018, iron, 0.065, 1.35, DW - 0.1);           // anneau qui tient l'anse
+  [DW - 0.14, DW + 0.025].forEach(z => mesh(padlock, new THREE.SphereGeometry(0.009, 10, 8), steel, 0.049, 1.35, z));
+  door.add(padlock);
   room.add(door);
   // mur du miroir : en 3 morceaux, avec une vraie ouverture
   const side = (W - MW) / 2;
@@ -443,26 +563,10 @@ export function buildRoom(scene) {
   box(room, W, 0.12, 0.03, wood, 0, 0.06, D / 2 - 0.015);
   box(room, 0.03, 0.12, D, wood, W / 2 - 0.015, 0.06, 0);
   // un seul tableau (lisible dans le miroir) et lampe suspendue
-  hangPainting(room, wood, 0, 2.0, D / 2 - 0.02);
-  hangCalendar(room, W / 2 - 0.012, 2.15, 0.3);        // au-dessus du PC
+  hangPainting(room, wood, 1.35, 2.0, D / 2 - 0.02);   // décalé : le théâtre prend le milieu
+  const tickClock = hangClock(room, wood, -W / 2 + 0.02, 1.9, 1.87);   // mur de la porte
   mesh(room, new THREE.CylinderGeometry(0.006, 0.006, 0.4, 6), wood, 0, H - 0.2, 0);
   mesh(room, new THREE.CylinderGeometry(0.08, 0.24, 0.18, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xd9a35f, side: THREE.DoubleSide }), 0, H - 0.46, 0);
-  // placard sous le tableau, tiroir fermé par un cadenas à chiffres
-  const cz = D / 2 - 0.22;                               // centre du meuble
-  box(room, 1.0, 0.5, 0.4, wood, 0, 0.25, cz);
-  [-1, 1].forEach(s => box(room, 0.04, 0.3, 0.4, wood, s * 0.48, 0.65, cz));
-  box(room, 1.08, 0.04, 0.44, woodL, 0, 0.82, cz);
-  [-0.24, 0.24].forEach(x => box(room, 0.44, 0.38, 0.015, woodL, x, 0.26, cz - 0.205));
-  const drawer = new THREE.Group(); drawer.name = 'drawer'; drawer.position.z = cz;
-  box(drawer, 0.88, 0.02, 0.38, woodL, 0, 0.52, 0);
-  [-1, 1].forEach(s => box(drawer, 0.02, 0.1, 0.38, woodL, s * 0.43, 0.57, 0));
-  box(drawer, 0.91, 0.27, 0.03, woodL, 0, 0.65, -0.2);
-  const lock = new THREE.Group(); lock.name = 'lock';
-  box(lock, 0.11, 0.09, 0.045, brass, 0, 0.63, -0.238);
-  mesh(lock, new THREE.TorusGeometry(0.035, 0.01, 8, 20, Math.PI), std(0xa9a9a9, 0.8), 0, 0.675, -0.238);
-  drawer.add(lock);
-  mesh(drawer, new THREE.SphereGeometry(0.025, 10, 8), brass, 0.25, 0.65, -0.23);
-  room.add(drawer);
   scene.add(room);
 
   // le reflet : la même pièce retournée derrière le mur, avec l'avatar dedans
@@ -483,80 +587,49 @@ export function buildRoom(scene) {
   scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a1a10, 0.6));
   const lamp = new THREE.PointLight(0xffd9a0, 0.8, 9); lamp.position.set(0, 2.6, 0); scene.add(lamp);
 
-  let angle = 0, target = 0, shake = 0;
-  let forcing = null;                          // animation en cours : { t, step, done }
-  // la barre coincée entre la porte et le cadre (et sa copie dans le miroir)
-  const wedges = [room, reflection].map(parent => {
-    const pivot = new THREE.Group(); pivot.position.set(-W / 2 + 0.1, 1.05, DW / 2 - 0.02);
-    pivot.visible = false; parent.add(pivot); return pivot;
-  });
-  const setWedge = id => wedges.forEach(p => {
-    p.clear(); p.visible = !!id;
-    if (!id) return;
-    const bar = window.EscapeModels[id]();
-    bar.scale.multiplyScalar(1.75); bar.rotation.y = Math.PI; bar.position.x = 0.25;
-    p.add(bar);
-  });
-  const updateForcing = dt => {
-    const f = forcing;
-    f.t += dt;
-    if (f.t < 1.5) {                           // 1) on fait levier : trois efforts
-      const push = Math.max(0, Math.sin(f.t * Math.PI * 4));
-      wedges.forEach(p => { p.rotation.y = push * 0.5; });
-      door.rotation.y = reflectedDoor.rotation.y = push * 0.045;
-      const n = Math.floor(f.t / 0.5);
-      if (n >= f.step) { f.step = n + 1; rattleSound(); }
-    } else if (!f.broken) {                    // 2) la serrure cède, la barre se tord
-      f.broken = true;
-      setWedge('crowbar_broken'); rattleSound();
-      target = 1.6; say('The crowbar is broken.');
-    } else {                                   // 3) la porte s'ouvre lentement
-      setAngle(Math.min(target, angle + dt * 1.1));
-      if (angle === target && (f.wait = (f.wait || 0) + dt) > 0.5) {
-        forcing = null; setWedge(null);
-        window.EscapeItems.add('crowbar_broken', 1);   // va dans l'inventaire, pas dans la main
-        if (f.done) f.done();
-      }
-    }
-  };
+  let angle = 0, target = 0;
   const setAngle = a => { angle = a; door.rotation.y = a; reflectedDoor.rotation.y = a; };
-  const flag = k => !!(window.EscapeSave && window.EscapeSave.get(k, false));
-  const keep = k => { if (window.EscapeSave) window.EscapeSave.set(k, true); };
-  const setDoor = (open, instant, onOpened) => {
-    if (forcing) return false;
-    if (open && !flag('doorForced')) {
-      target = 0;
-      if (instant) setAngle(0);
-      else if (hasCrowbar()) {
-        keep('doorForced'); window.EscapeItems.remove('crowbar', 1);
-        forcing = { t: 0, step: 0, done: onOpened }; setWedge('crowbar');
-      }
-      else { shake = 0.55; rattleSound(); say('I need something to force the door open.'); }
-      return false;
+  let unlocked = false, lastTap = 0;
+  const unlock = () => {
+    unlocked = true;
+    padlock.visible = false;
+    reflectedDoor.getObjectByName('padlock').visible = false;
+    setDoor(true);
+    if (window.EscapeSave) window.EscapeSave.set('escape-day1-done', true);
+    setTimeout(endOfDay, 1800);
+  };
+  const setDoor = (open, instant) => {
+    if (open && !unlocked) {                     // verrouillée : on montre le cadenas
+      if (!instant && Date.now() - lastTap < 1000) setTimeout(() => showPadlock(unlock), 0);
+      return;
     }
     target = open ? 1.6 : 0; if (instant) setAngle(target);
   };
 
-  // tiroir : clic dessus (près du meuble) -> cadenas, puis il coulisse avec les objets dedans
-  const reflectedDrawer = reflection.getObjectByName('drawer');
-  let openNow = false, slide = 0, placed = false, view = null, down = null;
-  drawer.children[0].onBeforeRender = (renderer, s, camera) => { view = { camera: camera, canvas: renderer.domElement }; };
-  drawer.children[3].onBeforeRender = drawer.children[0].onBeforeRender;
-  const ray = new THREE.Raycaster();
+  // la table de Home (boîte à musique, cadres, livre) : construite dès qu'on connaît la caméra
+  let view = null, down = null, theatre = null, twins = [], cleaned = false;
   window.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; }, true);
-  window.addEventListener('pointerup', e => {
-    if (!view || !down || openNow || flag('cabinetUnlocked') || body.locked || document.getElementById('esc-lock')) return;
-    const locked = document.pointerLockElement;
-    if (!locked && (e.target !== view.canvas || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8)) return;
-    if (Math.hypot(avatar.position.x, avatar.position.z - cz) > 1.4) return;
-    const r = view.canvas.getBoundingClientRect();
-    ray.setFromCamera(locked ? { x: 0, y: 0 } : { x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, view.camera);
-    if (ray.intersectObject(drawer, true).length) openPadlock(() => { keep('cabinetUnlocked'); openNow = true; });
-  }, true);
+  const updateTheatre = dt => {
+    if (!theatre) {
+      if (!view) return;
+      theatre = buildTheatre(scene, { x: 0, z: D / 2 - 0.27, camera: view.camera, canvas: view.canvas, say: say, canUse: () => !body.locked });
+      twins = theatre.roots.map(root => {
+        const copy = root.clone(), from = [], to = [];
+        root.traverse(o => from.push(o)); copy.traverse(o => to.push(o));
+        mirror.add(copy);
+        return { from: from, to: to };
+      });
+    }
+    theatre.update(dt);
+    twins.forEach(t => t.to.forEach((o, i) => {          // le reflet suit (danseuse, couvercle, cadres)
+      const a = t.from[i];
+      o.position.copy(a.position); o.quaternion.copy(a.quaternion); o.scale.copy(a.scale); o.visible = a.visible;
+    }));
+  };
   // on retient la caméra et l'écran dès que la pièce est dessinée
   room.children.forEach(o => { if (o.isMesh) o.onBeforeRender = (renderer, s, camera) => { view = { camera: camera, canvas: renderer.domElement }; }; });
   window.addEventListener('pointerup', e => {
-    if (!view || !down || body.locked || document.getElementById('esc-lock')) return;
+    if (!view || !down || body.locked) return;
     const locked = document.pointerLockElement;
     if (!locked && (e.target !== view.canvas || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8)) return;
     const r = view.canvas.getBoundingClientRect();
@@ -566,6 +639,16 @@ export function buildRoom(scene) {
     const busy = window.EscapeItems && window.EscapeItems.heldInfo();
     reach.side = busy || reach.x < -0.05 ? -1 : 1;
     reach.t = 0;
+    lastTap = Date.now();
+    // clic sur la porte (à moins de 3 m) : le cadenas s'ouvre en grand
+    if (!unlocked && !window._doorAnimating) {
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera({ x: reach.x, y: reach.y }, view.camera);
+      const hit = ray.intersectObjects(room.children, true)[0];
+      let o = hit && hit.distance < 3 ? hit.object : null;
+      while (o && o !== door) o = o.parent;
+      if (o) setTimeout(() => showPadlock(unlock), 0);
+    }
   }, true);
   const updateHand = dt => {
     reach.t = Math.min(REACH_TIME, reach.t + dt);
@@ -573,35 +656,30 @@ export function buildRoom(scene) {
     if (!view) return;
     const cam = view.camera, half = Math.tan(cam.fov * Math.PI / 360);
     cam.updateMatrixWorld();
-    reach.point.set(reach.x * half * cam.aspect * 0.55, reach.y * half * 0.55 - 0.08, -0.55).applyMatrix4(cam.matrixWorld);
-    reach.hold.set(0.2, -0.24, -0.48).applyMatrix4(cam.matrixWorld);
+    reach.point.set(reach.x * half * cam.aspect * 0.55, reach.y * half * 0.55 + 0.02, -0.55).applyMatrix4(cam.matrixWorld);
+    reach.hold.set(0.18, -0.13, -0.48).applyMatrix4(cam.matrixWorld);
     const info = window.EscapeItems && window.EscapeItems.heldInfo();
     if (info && info.model && GRIP[info.id]) info.model.visible = false;   // plus d'objet flottant : il est dans sa vraie main
   };
-  const updateDrawer = dt => {
-    openNow = flag('cabinetUnlocked');                    // suit aussi un RESET
-    slide = openNow ? Math.min(0.34, slide + dt * 0.6) : 0;
-    [drawer, reflectedDrawer].forEach(d => { d.position.z = cz - slide; d.getObjectByName('lock').visible = !openNow; });
-    if (!openNow) placed = false;
-    else if (!placed && slide === 0.34 && window.EscapeItems) {
-      placed = true;
-      window.EscapeItems.placeOnce('escape-crowbar', 'crowbar', [[-0.12, cz - 0.36]], { floorY: 0.53 });
-      window.EscapeItems.placeOnce('escape-crank', 'music_crank', [[0.27, cz - 0.34]], { floorY: 0.53 });
-    }
+  // anciennes parties sauvegardées : on retire de l'inventaire les objets qui ne servent plus
+  const cleanItems = () => {
+    const items = window.EscapeItems;
+    if (cleaned || !items) return;
+    cleaned = true;
+    // la manivelle : par terre, tant qu'elle n'est ni dans l'inventaire ni sur la boîte
+    const onBox = !!(window.EscapeSave && window.EscapeSave.get('escape-crank-on-box', false));
+    if (!onBox && !items.has('music_crank')) items.placeOnce('escape-crank-floor-2', 'music_crank', [[-1.78, -2.10]], { floorY: 0, clean: true });
+    ['crowbar', 'crowbar_broken'].forEach(id => { if (items.has(id)) items.remove(id, 1); });
   };
   return {
     door: door,
     setDoor: setDoor,
     updateDoor: dt => {
-      updateDrawer(dt);
+      updateTheatre(dt);
+      cleanItems();
       watchItems();
       updateHand(dt);
-      if (forcing) { updateForcing(dt); return; }
-      if (shake > 0) {
-        shake = Math.max(0, shake - dt);
-        const a = shake ? Math.abs(Math.sin(shake * 40)) * 0.035 * shake / 0.55 : 0;
-        door.rotation.y = reflectedDoor.rotation.y = angle + a;
-      }
+      tickClock();
       if (angle !== target) setAngle(angle + Math.sign(target - angle) * Math.min(Math.abs(target - angle), dt * 2.2));
     },
     // l'ordinateur apparaît aussi dans le miroir (sans dupliquer ses lumières)
@@ -615,7 +693,7 @@ export function buildRoom(scene) {
     animate: (dt, moving) => { if (!body.locked) animate(dt, moving); },
     collide: p => {
       p.x = Math.max(-W / 2 + 0.3, Math.min(W / 2 - 0.3, p.x));
-      p.z = Math.max(-D / 2 + 0.4, Math.min(Math.abs(p.x) < 0.75 ? D / 2 - 0.65 : D / 2 - 0.3, p.z));
+      p.z = Math.max(-D / 2 + 0.4, Math.min(Math.abs(p.x) < 1.2 ? D / 2 - 0.65 : D / 2 - 0.3, p.z));
     },
     moveAvatar: (x, z, yaw) => { if (body.locked) return; avatar.position.set(x, 0, z); avatar.rotation.y = yaw; }
   };
