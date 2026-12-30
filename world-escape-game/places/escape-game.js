@@ -1164,23 +1164,33 @@ void main() {
             "Wouldn't that be lovely?"
         ];
         const LUNA_X = X1 + 0.45;                        // juste devant la porte de sortie
-        const YEUX_LUNA = { haut: 0.085, avant: 0.115, ecart: 0.032 };   // à ajuster si les yeux tombent à côté
         const holder = new THREE.Group();
         group.parent.add(holder);                        // hors de « group » : pas de copie dans le miroir
         const luna = createLuna(holder);
-        function halo(taille) {
-            const c = document.createElement('canvas'); c.width = c.height = 64;
-            const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-            gr.addColorStop(0, 'rgba(255,235,225,1)'); gr.addColorStop(0.18, 'rgba(255,30,30,1)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-            x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-            s.scale.set(taille, taille, 1); s.renderOrder = 20; s.visible = false;
-            group.parent.add(s);
-            return s;
+        // ses VRAIS yeux : dans la zone des yeux, les pixels rouges de sa texture brillent ; le reste reste presque noir
+        const uTete = { value: new THREE.Vector3(0, -99, 0) };
+        function yeuxSeuls(mat) {
+            if (!mat.map) { mat.color.set(0xff2a1a); return; }      // yeux sur un maillage séparé
+            mat.color.multiplyScalar(0.04);
+            mat.onBeforeCompile = shader => {
+                shader.uniforms.uTete = uTete;
+                shader.vertexShader = 'varying vec3 vMonde;\n' + shader.vertexShader.replace('#include <skinning_vertex>',
+                    '#include <skinning_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+                shader.fragmentShader = 'uniform vec3 uTete; varying vec3 vMonde;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+                    `#include <dithering_fragment>
+                    vec3 t = texture2D(map, vUv).rgb;
+                    float rouge = (t.r - max(t.g, t.b)) / max(t.r, 0.001);
+                    float haut = vMonde.y - uTete.y;
+                    float oeil = smoothstep(0.42, 0.6, rouge) * step(0.12, t.r)
+                        * step(0.045, haut) * step(haut, 0.17) * step(distance(vMonde.xz, uTete.xz), 0.18);
+                    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.16, 0.1) + vec3(0.0, 0.5, 0.4) * smoothstep(0.55, 0.9, t.r), oeil);`);
+            };
+            mat.needsUpdate = true;
         }
-        const yeux = [-1, 1].map(side => ({ side: side, s: halo(0.055) }));
-        const camPos = new THREE.Vector3(), teteP = new THREE.Vector3(), devant = new THREE.Vector3();
-        let tete = null, sombre = false, aParle = false, attente = 0;
+        const camPos = new THREE.Vector3();
+        let tete = null, sombre = false, aParle = false, attente = 0, playerX = 0, apparue = false;
+        const APPROCHE = 3.5;                            // distance (m) à la porte de sortie où elle apparaît
+        holder.visible = false;
         // la musique de la chambre rouge (en boucle tant qu'on y est)
         const FICHIER = 'world-looser-girl/finally-mine/audio/' + encodeURIComponent('Jazmin Bean - Yandere (Almost Official Instrumental) REQUEST.mp3');
         const CHEMINS = [
@@ -1191,7 +1201,7 @@ void main() {
         const musique = typeof Audio === 'undefined' ? null : new Audio();
         if (musique) {
             let essai = 0;
-            musique.loop = true; musique.volume = 0.6; musique.preload = 'auto';
+            musique.loop = true; musique.volume = 0.07; musique.preload = 'auto';
             musique.addEventListener('error', () => {    // mauvais chemin : on essaie le suivant
                 if (++essai < CHEMINS.length) musique.src = CHEMINS[essai];
                 else console.warn('[chambre rouge] musique introuvable', CHEMINS);
@@ -1224,23 +1234,18 @@ void main() {
             camera.getWorldPosition(camPos);
             luna.pose(LUNA_X, 0, camPos, 'idle', 1);
             luna.update(dt);
-            if (!tete) holder.traverse(o => {
-                if (o.isBone && !tete && /head$/i.test(o.name)) tete = o;
-                if (o.isMesh && !sombre) o.material.color.multiplyScalar(0.3);   // son corps reste dans l'ombre
-            });
-            sombre = true;
-            if (tete) {
-                tete.getWorldPosition(teteP);
-                devant.set(camPos.x - teteP.x, 0, camPos.z - teteP.z).normalize();
-                yeux.forEach(e => {
-                    e.s.visible = true;
-                    e.s.position.set(
-                        teteP.x + devant.x * YEUX_LUNA.avant + devant.z * e.side * YEUX_LUNA.ecart,
-                        teteP.y + YEUX_LUNA.haut,
-                        teteP.z + devant.z * YEUX_LUNA.avant - devant.x * e.side * YEUX_LUNA.ecart);
+            if (!apparue && inDark && playerX < X1 + APPROCHE && !cache()) { apparue = true; holder.visible = true; }
+            if (!sombre) {
+                sombre = true;
+                holder.traverse(o => {
+                    if (o.isBone && !tete && /head$/i.test(o.name)) tete = o;
+                    if (!o.isMesh) return;
+                    if (o.isSkinnedMesh) yeuxSeuls(o.material);
+                    else o.visible = false;              // le couteau : pas dans cette scène
                 });
             }
-            if (inDark && !aParle && !cache()) {
+            if (tete) tete.getWorldPosition(uTete.value);
+            if (apparue && !aParle) {
                 aParle = true;
                 if (document.pointerLockElement) document.exitPointerLock();
                 lunaDialog(PAROLES);
@@ -1268,8 +1273,9 @@ void main() {
                 if (p.x <= far) {
                     p.x = Math.max(X1 + 0.35, p.x);
                     p.z = Math.max(Z0 + 0.3, Math.min(Z1 - 0.3, p.z));
-                    if (Math.abs(p.z) < 0.6) p.x = Math.max(LUNA_X + 0.8, p.x);   // on ne la traverse pas
+                    if (apparue && Math.abs(p.z) < 0.6) p.x = Math.max(LUNA_X + 0.8, p.x);   // on ne la traverse pas
                 }
+                playerX = p.x;
                 return inDark;
             }
         };
