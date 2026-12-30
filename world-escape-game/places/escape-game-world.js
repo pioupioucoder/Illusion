@@ -1,6 +1,6 @@
 // world-escape-game/places/escape-game-world.js : le monde Escape Game, lancé par world_base.html
 import * as THREE from 'three';
-import { buildRoom } from './escape-game.js';
+import { buildRoom } from './escape-game-day1.js';
 import { defineEscapeItems } from '../escape-item.js';
 import { buildEscapeComputer } from '../objects/escape-computer.js';
 
@@ -15,38 +15,44 @@ export function buildWorld(scene, ctx) {
   scene.children.forEach(o => { o.visible = false; });
   camera.visible = true;
   if (scene.fog) scene.fog.density = 0;
-  const room = buildRoom(scene);
   window.Illusion.whenItems(items => {
     defineEscapeItems(items, THREE);
   });
-  const canvas = ctx.canvas || (ctx.renderer && ctx.renderer.domElement) || document.querySelector('canvas');
-  const computer = buildEscapeComputer(scene, {
-    camera: camera, canvas: canvas, wallX: 2.5, seatX: 0.8, seatZ: 0.3,
-    youtubeProxy: YT_PROXY
-  });
-  room.reflect(computer.group);
+  // rien de lourd avant « tap to start » : la pièce est construite après le toucher
+  let room = null, computer = null;
+  const construire = () => {
+    room = buildRoom(scene);
+    const canvas = ctx.canvas || (ctx.renderer && ctx.renderer.domElement) || document.querySelector('canvas');
+    computer = buildEscapeComputer(scene, {
+      camera: camera, canvas: canvas, wallX: 2.5, seatX: 0.8, seatZ: 0.3,
+      youtubeProxy: YT_PROXY
+    });
+    room.reflect(computer.group);
 
-  // porte : clic pour ouvrir / fermer, état sauvegardé
-  const save = window.EscapeSave;
-  let open = !!(save && save.flag('doorOpen'));
-  const opened = () => { open = true; if (save) save.flag('doorOpen', true); };
-  if (room.setDoor(open, true) === false) open = false;
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  canvas.addEventListener('click', ev => {
-    if (computer.isUsing()) return;
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(room.door, true)[0];
-    if (!hit || hit.distance > 3.5) return;
-    const want = !open;
-    if (room.setDoor(want, false, opened) === false) return;   // cadenas : on attend le code
-    open = want;
-    if (save) save.flag('doorOpen', open);
-  });
+    // porte : clic pour ouvrir / fermer, état sauvegardé
+    const save = window.EscapeSave;
+    let open = !!(save && save.flag('doorOpen'));
+    const opened = () => { open = true; if (save) save.flag('doorOpen', true); };
+    if (room.setDoor(open, true) === false) open = false;
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    canvas.addEventListener('click', ev => {
+      if (computer.isUsing()) return;
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(room.door, true)[0];
+      if (!hit || hit.distance > 3.5) return;
+      const want = !open;
+      if (room.setDoor(want, false, opened) === false) return;   // cadenas : on attend le code
+      open = want;
+      if (save) save.flag('doorOpen', open);
+    });
+  };
+  if (window.BTLoad && window.BTLoad.whenStarted) window.BTLoad.whenStarted(construire); else construire();
   let t = 0, lastX = camera.position.x, lastZ = camera.position.z;
   return {
     update: function (dt) {
+      if (!room) return;                       // pas encore construit
       computer.update(dt);
       room.updateDoor(Math.min(dt, 0.1));
       if (computer.isUsing()) return;          // devant le PC : on ne bouge pas l'avatar

@@ -292,7 +292,7 @@ const ITEMS_CSS = '.inventory-slot{position:relative;cursor:pointer;overflow:hid
     '#btToast.show{opacity:1}';
 
 function setupItems(env) {
-    const scene = env.scene, camera = env.camera, store = env.store, worldFile = env.worldFile || '';
+    const scene = env.scene, camera = env.camera, store = window.EscapeSave || env.store, worldFile = env.worldFile || '';
     const defs = {};
     let counts = {}, order = [], selected = null, saveT = 0, saveDirty = false;
     const drops = [];                              // { id, n, g, halo, born, phase, anim, warn }

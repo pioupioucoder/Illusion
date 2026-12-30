@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildIntro } from '../places/escape-intro.js';
+import { buildIntro } from '../places/escape-game-day1.js';
 
 // ╔══════════════════════════════════════════════════════════════════════╗
 // ║  READ THIS FIRST — LANGUAGE RULE — NEVER FORGET                      ║

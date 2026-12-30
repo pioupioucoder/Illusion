@@ -204,6 +204,13 @@ export function lunaDialog(lines, opts) {
   opts = opts || {};
   const mk = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; };
   const box = mk('div', 'position:fixed;left:50%;bottom:6%;z-index:70;transform:translateX(-50%);box-sizing:border-box;width:min(92%,640px);padding:18px 20px;background:#000;border:4px solid #fff;box-shadow:0 0 0 4px #000;color:#fff;font:bold 18px/1.5 "Courier New",monospace;touch-action:none;user-select:none', document.body);
+  // toujours AU-DESSUS de la barre des manettes (#hud), sur téléphone comme sur PC
+  const placer = () => {
+    const hud = document.getElementById('hud');
+    const h = hud ? window.innerHeight - hud.getBoundingClientRect().top : 0;
+    box.style.bottom = 'calc(' + (Math.max(70, h) + 14) + 'px + env(safe-area-inset-bottom, 0px))';
+  };
+  placer(); window.addEventListener('resize', placer);
   const text = mk('div', 'min-height:54px', box);
   const bar = mk('div', 'display:flex;justify-content:space-between;margin-top:10px', box);
   const button = (label, action) => {
@@ -241,7 +248,7 @@ export function lunaDialog(lines, opts) {
   ['keydown', 'keyup'].forEach(n => window.addEventListener(n, keys, true));
   function close() {
     if (!ouvert) return;
-    ouvert = false; box.remove();
+    ouvert = false; box.remove(); window.removeEventListener('resize', placer);
     ['keydown', 'keyup'].forEach(n => window.removeEventListener(n, keys, true));
   }
   function tick(now) {

@@ -57,11 +57,11 @@
   var FILES = ['Etoile.fbx', 'Idle.fbx', 'Walking.fbx', 'texture_diffuse.png', 'texture_normal.png', 'texture_roughness.png', 'texture_metallic.png'];
   var MIN_MS = 1600, MAX_MS = 90000, CELLS = 24;
   var SAY = ['building avatars…', 'writing song notes…', 'thinking about you…', 'dreaming about you…', 'feeling like a monster…', 'missing you…', 'wanna hide…'];
-  var active = true, started = false, ran = false, worldReady = false, closing = false, loaded = 0, t0 = 0, timer = 0, queue = [], tapQueue = [];
+  var active = true, started = false, released = false, maj = null, worldReady = false, closing = false, loaded = 0, t0 = 0, timer = 0, queue = [], tapQueue = [];
 
   // Musique : la même que HOME, mêmes réglages volume / muet. Elle part au toucher de « tap to start ».
   var music = new Audio('audio/Abnormal.mp3'), vol = 0.7;
-  music.loop = true; music.preload = 'auto';
+  music.loop = true; music.preload = 'none';
   try { var v = parseFloat(localStorage.getItem('lmtd_volume')); if (isFinite(v)) vol = Math.min(1, Math.max(0, v)); music.muted = localStorage.getItem('lmtd_muted') === '1'; } catch (e) { }
   music.volume = vol;
   function stopMusic() {
@@ -125,12 +125,77 @@
     });
     return got / all;
   }
-  function start() {
+  // ── MISE À JOUR (comme UPDATE VERSION dans Settings) ──
+  // Redemande au serveur les HTML / JS / CSS / JSON / TXT du site. Répond « true » si un fichier a changé.
+  // La sauvegarde (localStorage) n'est jamais touchée.
+  var REPRISE = 'escape-maj-reprise', MAJ_MAX_MS = 20000;
+  function majSite() {
+    var base = document.baseURI, seen = new Set(), queue = [], changed = false, newest = 0;
+    function add(raw, from) {
+      if (!raw) return;
+      var u; try { u = new URL(raw, from); } catch (e) { return; }
+      if (u.origin !== location.origin || !/\.(html|js|mjs|css|json|txt)$/i.test(u.pathname)) return;
+      u.hash = ''; u.search = '';
+      if (seen.has(u.href) || seen.size >= 600) return;
+      seen.add(u.href); queue.push(u.href);
+    }
+    // on ne suit que de VRAIS appels de fichiers (import relatif, <script src>), jamais un simple nom écrit dans le code
+    function scan(text, file) {
+      var code = text.replace(/^\s*\/\/.*$/gm, ''), m;       // sans les lignes de commentaire
+      var imports = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[\w\-./]+\.m?js)['"]/g;
+      while ((m = imports.exec(code))) add(m[1], file);
+      if (!/\.html$/i.test(new URL(file).pathname)) return;
+      var scripts = /<script\b[^>]*?\ssrc=\\?["']([\w\-./]+\.js)\\?["']/g;
+      while ((m = scripts.exec(code))) add(m[1], file);
+    }
+    async function visit(href) {
+      try {
+        var avant = null;                                   // la copie que le navigateur avait
+        try { var o = await fetch(href, { cache: 'force-cache' }); if (o.ok) avant = await o.text(); } catch (e) { }
+        var r = await fetch(href, { cache: 'no-cache' });   // la version du serveur
+        if (!r.ok) return;
+        var lm = Date.parse(r.headers.get('Last-Modified') || ''); if (lm > newest) newest = lm;
+        var text = await r.text();
+        if (avant !== null && avant !== text) changed = true;
+        if (/\.(html|js|mjs|css)$/i.test(new URL(href).pathname)) scan(text, href);
+      } catch (e) { /* hors ligne : on joue avec ce qu'on a */ }
+    }
+    async function run() {
+      try { if (window.caches) { var keys = await caches.keys(); await Promise.all(keys.map(function (k) { return caches.delete(k); })); } } catch (e) { }
+      ['index.html', 'settings.html', 'credit.html', location.pathname].forEach(function (p) { add(p, base); });
+      // + tout ce que cette page a réellement chargé
+      performance.getEntriesByType('resource').forEach(function (e) { if (!(e.responseStatus >= 400)) add(e.name, base); });
+      document.querySelectorAll('script[src], link[rel="stylesheet"]').forEach(function (el) { add(el.getAttribute('src') || el.getAttribute('href'), base); });
+      async function worker() { while (queue.length) await visit(queue.shift()); }
+      await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+      try {   // la ligne « Last push » de Settings reste juste
+        var prev = JSON.parse(localStorage.getItem('bt_push_info') || 'null');
+        if (newest) localStorage.setItem('bt_push_info', JSON.stringify({ newest: newest, isNew: prev && prev.newest ? newest > prev.newest : null }));
+      } catch (e) { }
+      return changed;
+    }
+    var secours = new Promise(function (ok) { setTimeout(function () { ok(false); }, MAJ_MAX_MS); });
+    return Promise.race([run(), secours]).catch(function () { return false; });
+  }
+  function recharger() {
+    try { sessionStorage.setItem(REPRISE, '1'); } catch (e) { }
+    var q = new URLSearchParams(location.search); q.set('u', Date.now());
+    location.replace(location.pathname + '?' + q + location.hash);
+  }
+  // le travail lourd (construction du jeu) : seulement après le tap ET la mise à jour
+  function release() {
+    released = true;
+    tapQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } });
+  }
+
+  function start(reprise) {
     if (started) return; started = true;
-    if (window.EscapeIntroReady) FILES.push('../Luna/Luna.fbx', '../Luna/Walking.fbx', '../Luna/texture_diffuse.png');   // scène du début
+    if (window.EscapeIntroReady || (window.EscapeSave && !window.EscapeSave.get('introDone', false))) FILES.push('../Luna/Luna.fbx', '../Luna/Walking.fbx', '../Luna/texture_diffuse.png');   // scène du début
     var p = music.play(); if (p && p.catch) p.catch(function () { });
     lastData = Date.now();
     preload();                       // les fichiers se chargent déjà pendant « Day 1 »
+    if (reprise) { maj = Promise.resolve(false); showBar(); return; }   // page rechargée après mise à jour
+    maj = majSite();                 // en même temps que « Day 1 »
     root.innerHTML = '<div class="day"><span></span></div>';
     var day = root.querySelector('.day'), line = day.firstChild, text = 'Day 1', i = 0;
     day.style.transition = 'opacity 1s';
@@ -141,17 +206,19 @@
     }, 400);
   }
   function showBar() {
-    if (closing) return; ran = true; t0 = Date.now();
+    if (closing) return; t0 = Date.now();
     root.innerHTML = '<h1>SWEET DREAMS</h1><div class="spin"></div><div class="bar">' + new Array(CELLS + 1).join('<i></i>') + '</div>' +
       '<div class="say">' + SAY.map(function (t, i) { return '<span style="animation-delay:' + (i * 1.8).toFixed(1) + 's">' + t + '</span>'; }).join('') + '</div>';
     cells = [].slice.call(root.querySelectorAll('.bar i')); 
     // le travail lourd démarre après le tap, une fois la barre affichée
-    setTimeout(function () { tapQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } }); }, 100);
+    maj.then(function (changed) {
+      if (changed) recharger(); else setTimeout(release, 100);
+    });
     timer = setInterval(tick, 100);
   }
   function tick() {
     var el = Date.now() - t0;
-    var done = loaded === FILES.length && worldReady && el >= MIN_MS && (!window.EscapeIntroReady || window.EscapeIntroReady());
+    var done = released && loaded === FILES.length && worldReady && el >= MIN_MS && (!window.EscapeIntroReady || window.EscapeIntroReady());
     // 90 % = les téléchargements, les 10 derniers = la construction de la chambre
     shown = done ? 1 : Math.max(shown, ratio() * 0.9);
     cells.forEach(function (c, i) { c.className = i < Math.floor(shown * CELLS) ? 'on' : ''; });
@@ -173,13 +240,23 @@
     setTimeout(fade, 300);
   }
 
-  root.addEventListener('click', start);
-  root.querySelector('button').focus();
+  var reprise = false;
+  try { reprise = sessionStorage.getItem(REPRISE) === '1'; sessionStorage.removeItem(REPRISE); } catch (e) { }
+  if (reprise) {                     // déjà touché avant le rechargement : on continue tout seul
+    root.innerHTML = '<div class="spin"></div>';
+    var go = function () { setTimeout(function () { start(true); }, 0); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+    // sans nouveau toucher le navigateur peut refuser la musique : elle repart au premier contact
+    root.addEventListener('pointerdown', function () { if (music.paused && !closing) { var p = music.play(); if (p && p.catch) p.catch(function () { }); } });
+  } else {
+    root.addEventListener('click', function () { start(false); });
+    root.querySelector('button').focus();
+  }
 
   window.BTLoad = {
     active: function () { return active; }, finish: function () { worldReady = true; },
     whenReady: function (fn) { if (!active) fn(); else queue.push(fn); },
-    whenStarted: function (fn) { if (ran) fn(); else tapQueue.push(fn); },
+    whenStarted: function (fn) { if (released) fn(); else tapQueue.push(fn); },
     hold: function () { }, release: function () { }, begin: function () { return function () { }; },
     avatarOff: function () { return false; }, skipAvatars: false, light: true, knownFiles: null,
     buildProgress: function () { return loaded / FILES.length; }, mute: function () { music.muted = true; }, unmute: function () { music.muted = false; }
