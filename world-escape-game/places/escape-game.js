@@ -1285,7 +1285,7 @@ void main() {
             } catch (e) { /* pas de son */ }
         }
         const porteX = () => -W / 2;
-        let vitesse = 0, pose = 'idle', arrivee = -1, yeux = null, couche = null;
+        let vitesse = 0, pose = 'idle', arrivee = -1, yeux = null;
         // un pas vers le joueur, en passant par la porte s'il est dans l'autre chambre ; renvoie la distance restante
         function marcher(dt, v, arret) {
             const dehors = camPos.x > porteX(), A = X0 - 0.5, B = porteX() + 0.5;
@@ -1305,9 +1305,9 @@ void main() {
         }
         function suivre(dt) {                                // pendant qu'elle parle : elle nous suit
             const d = Math.hypot(camPos.x - lunaX, camPos.z - lunaZ);
-            const loin = vitesse > 0 ? d > 1.45 : d > 1.8 || (camPos.x > porteX()) !== (lunaX > porteX());
-            vitesse = loin ? Math.min(2.8, 1 + Math.max(0, d - 1.5)) : 0;
-            if (loin && marcher(dt, vitesse, 1.4) <= 0.02) vitesse = 0;
+            const loin = vitesse > 0 ? d > 1.3 : d > 2.4 || (camPos.x > porteX()) !== (lunaX > porteX());
+            vitesse = loin ? (d > 3.5 ? 2 : 1.5) : 0;      // allure de marche : l'animation reste naturelle
+            if (loin && marcher(dt, vitesse, 1.25) <= 0.02) vitesse = 0;
             pose = vitesse > 0 ? 'walk' : 'idle';
         }
         function commencerAttaque(camera, renderer) {
@@ -1320,21 +1320,16 @@ void main() {
                 const dessiner = renderer.render.bind(renderer);
                 renderer.render = (s, c) => {
                     if (c !== camera || (regard <= 0 && chute <= 0)) return dessiner(s, c);
-                    const p = c.position.clone(), q = c.quaternion.clone(), up = new THREE.Vector3(0, 1, 0);
-                    if (couche) {                             // la tête part en arrière et touche le sol
-                        c.position.x += (couche.oeil.x - camPos.x) * chute;
-                        c.position.z += (couche.oeil.z - camPos.z) * chute;
-                        c.position.y = p.y + (couche.oeil.y - p.y) * chute;
-                        up.lerp(couche.d.clone().negate(), chute).normalize();
-                    }
-                    const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, uTete.value, up));
+                    const y = c.position.y, q = c.quaternion.clone();
+                    // on se retourne vers elle, même si on courait en lui tournant le dos
+                    const vers = new THREE.Vector3(lunaX, 1.55, lunaZ);
+                    const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, vers, c.up));
                     c.quaternion.slerp(face, regard);
-                    c.rotateZ(0.22 * chute);
-                    const sec = Math.max(0, 1 - Math.abs(arrivee - 1.55) / 0.3);   // secousse à l'impact
-                    c.rotateX(Math.sin(arrivee * 70) * 0.05 * sec);
+                    c.position.y = y + (0.22 - y) * chute;
+                    c.rotateX(0.45 * chute); c.rotateZ(1.05 * chute);
                     c.updateMatrixWorld(true);
                     dessiner(s, c);
-                    c.position.copy(p); c.quaternion.copy(q); c.updateMatrixWorld(true);
+                    c.position.y = y; c.quaternion.copy(q); c.updateMatrixWorld(true);
                 };
             }
             paupieres = [['top', 'bottom'], ['bottom', 'top']].map(b => {
@@ -1358,28 +1353,19 @@ void main() {
         function updateAttaque(dt) {
             attaque += dt;
             regard = Math.min(1, attaque / 0.35);
-            if (arrivee < 0) {                               // 1. elle fonce sur nous
-                pose = 'run'; vitesse = 4.5;
-                if (marcher(dt, vitesse, 0.75) <= 0.02 || attaque > 4) arrivee = 0;
+            if (arrivee < 0) {                               // elle fonce sur nous
+                pose = 'walk'; vitesse = 4;
+                if (marcher(dt, vitesse, 0.7) <= 0.02 || attaque > 4) arrivee = 0;
                 return;
             }
-            const avant = arrivee; arrivee += dt;
-            const u = arrivee;
-            if (u < 1) { pose = 'stabRight'; return; }       // 2. elle lève le bras, tremblante
-            if (!couche) {                                   // 3. elle se jette sur nous
-                const d = new THREE.Vector3(lunaX - camPos.x, 0, lunaZ - camPos.z);
-                if (d.lengthSq() < 1e-6) d.set(-1, 0, 0);
-                d.normalize();
-                const oeil = new THREE.Vector3(camPos.x - d.x * 0.15, 0.2, camPos.z - d.z * 0.15);
-                couche = { d: d, oeil: oeil, depart: new THREE.Vector3(lunaX, 1.05, lunaZ),
-                    hanches: new THREE.Vector3(oeil.x + d.x * 0.5, 0.4, oeil.z + d.z * 0.5) };
-            }
-            pose = 'sit';
-            const k = doux((u - 1.1) / 0.5);
-            chute = k * k;
-            if (avant < 1.55 && u >= 1.55) choc();
-            fermer(u - 2);                                   // 4. les yeux se ferment
-            if (!fini && u > 5.4) {
+            arrivee += dt;
+            const avant = arrivee - dt;
+            pose = 'idle'; vitesse = 0;
+            if (avant < 0.4 && arrivee >= 0.4) choc();
+            const k = Math.min(1, Math.max(0, (arrivee - 0.4) / 0.55));
+            chute = k * k;                                   // on tombe de plus en plus vite
+            fermer(arrivee);
+            if (!fini && arrivee > 3.4) {
                 fini = true;
                 if (musique) { adresse = musique.src; musique.pause(); musique.removeAttribute('src'); }
                 endOfDay(recommencer);
@@ -1391,7 +1377,7 @@ void main() {
         let enveloppe = false, replacer = false, adresse = '';
         function recommencer() {
             paupieres.forEach(e => e.remove()); paupieres = null;
-            attaque = -1; arrivee = -1; couche = null; regard = 0; chute = 0; fini = false; gele = null;
+            attaque = -1; arrivee = -1; regard = 0; chute = 0; fini = false; gele = null;
             lunaX = LUNA_X; lunaZ = 0; vitesse = 0; pose = 'idle';
             dialogue = null; zone = null; vu = ''; pause = 0;
             apparue = false; aParle = false; holder.visible = false;
@@ -1420,35 +1406,29 @@ void main() {
             peaux.forEach(m => m.color.setScalar(0.04 + 0.96 * clair));
             uOeil.value = 1 - clair;
         }
-        // pendant qu'elle lève la main droite, la gauche se tend vers nous (au lieu de partir en arrière)
-        function viser(a, b, dir, w) {
+        // l'attaque avec les mains : ses deux bras se tendent vers ton visage et le suivent quand tu tombes (les jambes ne bougent pas)
+        function viser(a, b, but, w) {
             if (!a || !b) return;
             a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false);
-            const v = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();
-            const tour = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(v, dir), w);
+            const ici = a.getWorldPosition(new THREE.Vector3());
+            const v = b.getWorldPosition(new THREE.Vector3()).sub(ici).normalize();
+            const tour = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(v, but.clone().sub(ici).normalize()), w);
             const monde = tour.multiply(a.getWorldQuaternion(new THREE.Quaternion()));
             a.quaternion.copy(a.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(monde));
             a.updateMatrixWorld(true);
         }
-        function tendreMain() {
-            if (pose !== 'stabRight') return;
-            const vers = new THREE.Vector3(camPos.x - lunaX, 0, camPos.z - lunaZ).normalize(), w = doux(arrivee / 0.5);
-            viser(os.leftarm, os.leftforearm, vers.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize(), w);
-            viser(os.leftforearm, os.lefthand, vers.clone().add(new THREE.Vector3(0, 0.15, 0)).normalize(), w);
-            viser(os.lefthand, os.lefthandmiddle1, vers, w);
+        function attraper() {
+            if (attaque < 0 || arrivee < 0) return;
+            const w = Math.min(1, arrivee / 0.35);
+            const visage = new THREE.Vector3(camPos.x, camPos.y - 0.1 - 0.7 * chute, camPos.z);
+            ['left', 'right'].forEach(c => {
+                viser(os[c + 'arm'], os[c + 'forearm'], visage, w * 0.9);
+                viser(os[c + 'forearm'], os[c + 'hand'], visage, w);
+                viser(os[c + 'hand'], os[c + 'handmiddle1'], visage, w);
+            });
         }
         function placerLuna() {
-            if (pose !== 'sit') { luna.pose(lunaX, lunaZ, camPos, pose, 1, vitesse); return; }
-            const u = arrivee, k = doux((u - 1) / 0.5), pres = doux((u - 2) / 2.5);
-            const h = couche.depart.clone().lerp(couche.hanches, k);
-            h.y += Math.sin(k * Math.PI) * 0.18;             // le bond
-            luna.sit({
-                hips: h, yaw: Math.atan2(-couche.d.x, -couche.d.z),
-                lean: 0.2 + 0.95 * k + 0.18 * pres,          // elle se penche de plus en plus près
-                look: couche.oeil, hands: doux((u - 1.05) / 0.45),
-                sol: new THREE.Vector3(couche.oeil.x, 0, couche.oeil.z),   // ses mains plaquées de chaque côté
-                floorY: 0.08, spread: 0.38, t: u, tilt: 0.35 * pres
-            });
+            luna.pose(lunaX, lunaZ, camPos, pose, 1, vitesse / GRANDE);   // grandes jambes, pas plus lents
         }
         // son texte défile tout seul (Next permet d'aller plus vite) ; elle n'attaque qu'à la fin
         let zone = null, vu = '', pause = 0;
@@ -1484,7 +1464,7 @@ void main() {
             else if (dialogue) suivre(dt);
             placerLuna();
             luna.update(dt);                                 // fait vivre ses animations
-            tendreMain();
+            attraper();
             if (tete && yeux) {
                 holder.updateMatrixWorld(true);
                 tete.getWorldPosition(uTete.value);
