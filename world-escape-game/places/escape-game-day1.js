@@ -1482,6 +1482,99 @@ const REACH_TIME = 0.9;
 const reach = { side: 1, t: REACH_TIME, x: 0, y: 0, point: new THREE.Vector3(), hold: new THREE.Vector3() };   // side : 1 = droite, -1 = gauche
 const reachAmount = () => reach.t < REACH_TIME ? Math.sin(Math.PI * reach.t / REACH_TIME) : 0;
 
+// ---------- TON bras à l'écran : le vrai bras et la vraie main d'Étoile (découpés dans Etoile.fbx) ----------
+// Seul le bras est dessiné : il peut partir du bas de l'écran et aller jusqu'à l'endroit touché sans étirer le corps.
+const BRAS_PROF = 0.42;                    // distance devant les yeux : plus petit = main plus grande
+export function makeViewArm(model, material, scene) {
+  const clone = SU.clone || SU.SkeletonUtils.clone;
+  const mat = material.clone(); mat.transparent = true;
+  const holder = new THREE.Group(); scene.add(holder);
+  const sides = {};
+  [['Right', 1], ['Left', -1]].forEach(([name, side]) => {
+    const root = clone(model), bones = {}, meshes = [];
+    root.traverse(o => {
+      if (o.isBone) { const m = new RegExp(name + '(Arm|ForeArm|Hand|HandIndex1|HandPinky1|HandMiddle1|HandMiddle2|HandMiddle3)$').exec(o.name); if (m) bones[m[1]] = o; }
+      if (o.isSkinnedMesh) meshes.push(o);
+    });
+    if (!bones.Arm || !bones.ForeArm || !bones.Hand || !bones.HandMiddle3) return;
+    const arm = new RegExp(name + '(Arm|ForeArm|Hand)');
+    meshes.forEach(mesh => {                            // on ne garde que les triangles du bras
+      const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+      const isArm = mesh.skeleton.bones.map(b => arm.test(b.name));
+      const weight = v => { let w = 0; for (let j = 0; j < 4; j++) if (isArm[si.array[v * 4 + j]]) w += sw.array[v * 4 + j]; return w; };
+      const keep = [];
+      for (let v = 0; v < si.count; v += 3) if (weight(v) > 0.5 && weight(v + 1) > 0.5 && weight(v + 2) > 0.5) keep.push(v, v + 1, v + 2);
+      const cut = new THREE.BufferGeometry();
+      Object.keys(geo.attributes).forEach(key => {
+        const a = geo.attributes[key], n = a.itemSize, out = new a.array.constructor(keep.length * n);
+        keep.forEach((v, i) => { for (let j = 0; j < n; j++) out[i * n + j] = a.array[v * n + j]; });
+        cut.setAttribute(key, new THREE.BufferAttribute(out, n, a.normalized));
+      });
+      mesh.geometry = cut; mesh.material = mat; mesh.frustumCulled = false; mesh.renderOrder = 998;
+    });
+    const rest = Object.values(bones).map(b => [b, b.position.clone(), b.quaternion.clone()]);
+    root.visible = false; holder.add(root);
+    sides[side] = { root: root, bones: bones, rest: rest };
+  });
+  // dessiné par-dessus le décor : le bras ne disparaît pas dans un mur ou un meuble
+  const clear = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true }));
+  clear.renderOrder = 997; clear.frustumCulled = false; clear.visible = false; holder.add(clear);
+  clear.onBeforeRender = renderer => renderer.clearDepth();
+
+  const pos = o => o.getWorldPosition(new THREE.Vector3());
+  function turn(bone, q) {                              // applique à un os une rotation exprimée dans le monde
+    const world = q.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+    bone.updateWorldMatrix(false, true);
+  }
+  const point = (bone, child, dir) => turn(bone, new THREE.Quaternion().setFromUnitVectors(pos(child).sub(pos(bone)).normalize(), dir));
+  const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const hide = () => { clear.visible = false; Object.values(sides).forEach(s => { s.root.visible = false; }); };
+  return {
+    has: side => !!sides[side],
+    hide: hide,
+    // x, y : point touché (-1 à 1) ; side : 1 = droite, -1 = gauche ; t : temps écoulé ; total : durée du geste
+    update(camera, x, y, side, t, total) {
+      hide();
+      const s = sides[side], u = t / total;
+      if (!s || u >= 1) return;
+      const k = u < 0.3 ? smooth(u / 0.3) : u < 0.55 ? 1 : 1 - smooth((u - 0.55) / 0.45);   // aller, pause, retour
+      const h = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1) * BRAS_PROF, w = h * camera.aspect;
+      const goal = new THREE.Vector3(x * w, y * h, -BRAS_PROF);
+      const anchor = new THREE.Vector3(side * w * 0.9, -h * 2.1, -BRAS_PROF * 0.8);
+      const dir = goal.clone().sub(anchor).normalize();
+      const tip = new THREE.Vector3(side * w * 0.8, -h * 1.7, -BRAS_PROF).lerp(goal, k);
+      camera.updateMatrixWorld();
+      const camQ = camera.getWorldQuaternion(new THREE.Quaternion());
+      const wdir = dir.clone().applyQuaternion(camQ);
+      const b = s.bones;
+      s.rest.forEach(r => { r[0].position.copy(r[1]); r[0].quaternion.copy(r[2]); });
+      s.root.visible = true; clear.visible = true;
+      s.root.updateMatrixWorld(true);
+      // bras tendu dans la direction voulue
+      point(b.Arm, b.ForeArm, wdir); point(b.ForeArm, b.Hand, wdir); point(b.Hand, b.HandMiddle1, wdir);
+      // on voit le dos de la main
+      if (b.HandIndex1 && b.HandPinky1) {
+        const across = pos(b.HandPinky1).sub(pos(b.HandIndex1)).projectOnPlane(wdir).normalize();
+        const want = new THREE.Vector3(side, 0, 0).applyQuaternion(camQ).projectOnPlane(wdir).normalize();
+        turn(b.Arm, new THREE.Quaternion().setFromUnitVectors(across, want));
+      }
+      const tipNow = () => { const c = pos(b.HandMiddle3); return c.add(c.clone().sub(pos(b.HandMiddle2))); };
+      // l'épaule reste toujours sous le bord de l'écran : on allonge un peu le bras si le point est très haut
+      const len = pos(b.Arm).distanceTo(tipNow()), need = (tip.y + h * 1.15) / Math.max(dir.y, 0.2);
+      if (need > len) {
+        const part = pos(b.Arm).distanceTo(pos(b.Hand)), f = 1 + (need - len) / part;
+        b.ForeArm.position.multiplyScalar(f); b.Hand.position.multiplyScalar(f);
+        s.root.updateMatrixWorld(true);
+      }
+      // le bout du majeur se pose exactement sur le point
+      s.root.position.add(tip.applyMatrix4(camera.matrixWorld).sub(tipNow()));
+      s.root.updateMatrixWorld(true);
+    }
+  };
+}
+
 // le VRAI bras d'Etoile se tend vers le point visé (et reste levé quand elle tient un objet)
 function aim(bone, tip, point, k) {
   bone.updateWorldMatrix(true, true);
@@ -1578,6 +1671,9 @@ function loadEtoile(holder, scene) {
     state.grip = handHolder(model, true);
     state.gripTwin = handHolder(twin, false);
     state.raise = armRaiser(model);
+    state.view = makeViewArm(model, mat, scene);          // à faire avant les animations (pose de repos)
+    state.arms = [];
+    model.traverse(o => { const m = /(Right|Left)Arm$/.exec(o.name); if (m) state.arms.push({ bone: o, side: m[1] === 'Right' ? 1 : -1 }); });
     state.mixer = new THREE.AnimationMixer(model);
     const clip = async f => {
       const c = (await load(f)).animations[0];
@@ -1604,6 +1700,8 @@ function loadEtoile(holder, scene) {
     state.mixer.update(dt);
     state.raise();
     state.grip();
+    // pendant le geste, le bras à l'écran remplace celui du corps (le miroir n'est pas touché : la taille des os n'y est pas copiée)
+    state.arms.forEach(a => a.bone.scale.setScalar(a.side === reach.side && reach.t < REACH_TIME && state.view.has(a.side) ? 0.001 : 1));
     state.from.forEach((b, i) => {             // le miroir copie exactement la même pose
       const t = state.to[i];
       if (t) { t.position.copy(b.position); t.quaternion.copy(b.quaternion); }
@@ -1614,6 +1712,7 @@ function loadEtoile(holder, scene) {
   };
   step.show = v => { if (state.self) state.self.visible = v; };
   step.ready = () => !!state.idle;
+  step.arm = () => state.view;
   return step;
 }
 
@@ -2519,7 +2618,7 @@ void main() {
             }
         }
         // ── l'attaque : elle se jette sur nous, on tombe, les yeux se ferment, puis « end of Day 1 »
-        let attaque = -1, regard = 0, lunaX = LUNA_X, lunaZ = 0, dialogue = null, chute = 0, paupieres = null, fini = false, gele = null;
+        let esquive = -1, sens = 1, attaque = -1, regard = 0, lunaX = LUNA_X, lunaZ = 0, dialogue = null, chute = 0, paupieres = null, fini = false, gele = null;
         function choc() {
             try {
                 const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -2559,7 +2658,7 @@ void main() {
             if (attaque >= 0) return;
             attaque = 0;
             camera.getWorldPosition(camPos);
-            // la chute : la caméra descend et bascule seulement pendant le dessin (le jeu garde la sienne)
+            // on s'affaisse : la caméra descend et penche seulement pendant le dessin (le jeu garde la sienne)
             if (renderer && !enveloppe) {                    // une seule fois, même après Retry
                 enveloppe = true;
                 const dessiner = renderer.render.bind(renderer);
@@ -2570,8 +2669,8 @@ void main() {
                     const vers = new THREE.Vector3(lunaX, 1.55, lunaZ);
                     const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, vers, c.up));
                     c.quaternion.slerp(face, regard);
-                    c.position.y = y + (0.22 - y) * chute;
-                    c.rotateX(0.45 * chute); c.rotateZ(1.05 * chute);
+                    c.position.y = y - 0.45 * chute;
+                    c.rotateX(0.08 * chute); c.rotateZ(0.2 * chute);
                     c.updateMatrixWorld(true);
                     dessiner(s, c);
                     c.position.y = y; c.quaternion.copy(q); c.updateMatrixWorld(true);
@@ -2583,9 +2682,12 @@ void main() {
                 document.body.appendChild(e);
                 return e;
             });
+            voile = document.createElement('div');           // la brume qui monte dans ta tête
+            voile.style.cssText = 'position:fixed;inset:0;z-index:65;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(190,170,230,.25),rgba(120,95,170,.75))';
+            document.body.appendChild(voile);
         }
-        // fermeture des yeux : se ferment à moitié, se rouvrent un peu, puis se ferment pour de bon
-        const YEUX_TEMPS = [[0.8, 0], [1.5, 0.7], [2.0, 0.3], [3.0, 1]];
+        // fermeture des yeux : lourds, se rouvrent un peu, puis se ferment pour de bon
+        const YEUX_TEMPS = [[2.8, 0], [3.9, 0.6], [4.5, 0.3], [6.0, 1]];
         function fermer(t) {
             let v = 0;
             for (let i = 1; i < YEUX_TEMPS.length; i++) {
@@ -2594,34 +2696,88 @@ void main() {
             }
             paupieres.forEach(e => { e.style.height = v > 0 ? 'calc(' + (v * 52) + '% + ' + (v * 100) + 'px)' : '0'; });
         }
+        // ── la fumée : elle sort de sa main et vient vers ton visage
+        let voile = null, mot = null, texFumee = null, prochaine = 0;
+        const fumees = [];
+        function souffler(depart, visage) {
+            if (!texFumee) {
+                const c = document.createElement('canvas'); c.width = c.height = 128;
+                const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+                r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.5, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+                g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+                texFumee = new THREE.CanvasTexture(c);
+            }
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumee, color: Math.random() < 0.5 ? 0xc9b4ee : 0xe6dcf5, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+            sp.position.copy(depart); sp.renderOrder = 8; scene.add(sp);
+            const v = visage.clone().sub(depart).multiplyScalar(0.55);
+            v.x += (Math.random() - 0.5) * 0.25; v.y += Math.random() * 0.18; v.z += (Math.random() - 0.5) * 0.25;
+            fumees.push({ sp: sp, v: v, age: 0 });
+        }
+        function bougerFumee(dt) {
+            for (let i = fumees.length - 1; i >= 0; i--) {
+                const f = fumees[i]; f.age += dt;
+                if (f.age > 2.4) { scene.remove(f.sp); f.sp.material.dispose(); fumees.splice(i, 1); continue; }
+                f.sp.position.addScaledVector(f.v, dt); f.v.multiplyScalar(1 - dt * 0.6);
+                f.sp.scale.setScalar(0.05 + f.age * 0.22);
+                f.sp.material.opacity = Math.min(1, f.age * 3) * (1 - f.age / 2.4) * 0.6;
+            }
+        }
+        function nettoyer() {
+            while (fumees.length) { const f = fumees.pop(); scene.remove(f.sp); f.sp.material.dispose(); }
+            if (voile) voile.remove(); if (mot) mot.remove();
+            voile = mot = null; prochaine = 0;
+        }
+        function bonneNuit() {
+            mot = document.createElement('div'); mot.textContent = 'Good night, Étoile.';
+            mot.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:95;width:max-content;max-width:90vw;box-sizing:border-box;padding:14px 20px;background:#000;border:4px solid #fff;color:#fff;font:bold 18px "Courier New",monospace;text-align:center;pointer-events:none';
+            document.body.appendChild(mot);
+        }
+        // un bruit de souffle doux
+        function souffleSon() {
+            try {
+                const ac = new (window.AudioContext || window.webkitAudioContext)();
+                const n = Math.floor(ac.sampleRate * 2.2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+                for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+                const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+                src.buffer = b; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0.12;
+                src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+            } catch (e) { /* pas de son */ }
+        }
         const doux = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
         function updateAttaque(dt) {
             attaque += dt;
-            regard = Math.min(1, attaque / 0.35);
-            if (arrivee < 0) {                               // elle fonce sur nous
-                pose = 'walk'; vitesse = 4;
-                if (marcher(dt, vitesse, 0.7) <= 0.02 || attaque > 4) arrivee = 0;
+            regard = Math.min(1, attaque / 0.8);
+            if (arrivee < 0) {                               // elle s'approche, sans se presser
+                pose = 'walk'; vitesse = 1.3;
+                if (marcher(dt, vitesse, 0.65) <= 0.02 || attaque > 9) arrivee = 0;
                 return;
             }
+            const avant = arrivee;
             arrivee += dt;
-            const avant = arrivee - dt;
             pose = 'idle'; vitesse = 0;
-            if (avant < 0.4 && arrivee >= 0.4) choc();
-            const k = Math.min(1, Math.max(0, (arrivee - 0.4) / 0.55));
-            chute = k * k;                                   // on tombe de plus en plus vite
+            if (avant < 0.9 && arrivee >= 0.9) souffleSon();
+            if (avant < 2.0 && arrivee >= 2.0) bonneNuit();
+            chute = doux((arrivee - 3) / 3);                 // on s'affaisse doucement
+            if (voile) {
+                voile.style.opacity = (doux((arrivee - 1.2) / 3) * 0.85).toFixed(3);
+                const f = 'blur(' + (doux((arrivee - 1.5) / 3.5) * 9).toFixed(1) + 'px)';
+                voile.style.backdropFilter = f; voile.style.webkitBackdropFilter = f;
+            }
             fermer(arrivee);
-            if (!fini && arrivee > 3.4) {
+            if (!fini && arrivee > 6.6) {
                 fini = true;
                 if (musique) { adresse = musique.src; musique.pause(); musique.removeAttribute('src'); }
+                if (mot) { mot.remove(); mot = null; }
                 endOfDay(recommencer);
                 const voiles = paupieres;
-                setTimeout(() => voiles.forEach(e => e.remove()), 1600);
+                setTimeout(() => { voiles.forEach(e => e.remove()); nettoyer(); }, 1600);
             }
         }
         // Retry : la scène repart du début, à l'entrée de la chambre rouge
         let enveloppe = false, replacer = false, adresse = '';
         function recommencer() {
             paupieres.forEach(e => e.remove()); paupieres = null;
+            nettoyer(); esquive = -1;
             attaque = -1; arrivee = -1; regard = 0; chute = 0; fini = false; gele = null;
             lunaX = LUNA_X; lunaZ = 0; vitesse = 0; pose = 'idle';
             dialogue = null; zone = null; vu = ''; pause = 0;
@@ -2651,7 +2807,19 @@ void main() {
             peaux.forEach(m => m.color.setScalar(0.04 + 0.96 * clair));
             uOeil.value = 1 - clair;
         }
-        // l'attaque avec les mains : ses deux bras se tendent vers ton visage et le suivent quand tu tombes (les jambes ne bougent pas)
+        // sa main droite vient se poser devant tes yeux (comme au début), et la fumée en sort
+        function plier(a, b, c, but, coude) {                // épaule, coude, poignet : le poignet atteint « but »
+            const P = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };
+            const A = P(a), L1 = A.distanceTo(P(b)), L2 = P(b).distanceTo(P(c));
+            const axe = but.clone().sub(A);
+            const d = Math.max(Math.abs(L1 - L2) + 0.001, Math.min(L1 + L2 - 0.001, axe.length()));
+            axe.normalize();
+            const x = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+            const cote = coude.clone().addScaledVector(axe, -coude.dot(axe)).normalize();
+            const E = A.clone().addScaledVector(axe, x).addScaledVector(cote, Math.sqrt(Math.max(0, L1 * L1 - x * x)));
+            viser(a, b, E, 1);
+            viser(b, c, A.clone().addScaledVector(axe, d), 1);
+        }
         function viser(a, b, but, w) {
             if (!a || !b) return;
             a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false);
@@ -2662,15 +2830,53 @@ void main() {
             a.quaternion.copy(a.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(monde));
             a.updateMatrixWorld(true);
         }
-        function attraper() {
+        function endormir(dt) {
             if (attaque < 0 || arrivee < 0) return;
-            const w = Math.min(1, arrivee / 0.35);
-            const visage = new THREE.Vector3(camPos.x, camPos.y - 0.1 - 0.7 * chute, camPos.z);
-            ['left', 'right'].forEach(c => {
-                viser(os[c + 'arm'], os[c + 'forearm'], visage, w * 0.9);
-                viser(os[c + 'forearm'], os[c + 'hand'], visage, w);
-                viser(os[c + 'hand'], os[c + 'handmiddle1'], visage, w);
-            });
+            const bras = os.rightarm, avantBras = os.rightforearm, main = os.righthand, doigt = os.righthandmiddle1;
+            if (!bras || !avantBras || !main) return;
+            const w = doux(arrivee / 1.6);
+            const oeil = new THREE.Vector3(camPos.x, camPos.y - 0.45 * chute, camPos.z);
+            const devant = new THREE.Vector3(lunaX - camPos.x, 0, lunaZ - camPos.z).normalize();
+            const droite = new THREE.Vector3(-devant.z, 0, devant.x);     // ta droite, c'est sa gauche
+            const poignet = oeil.clone().addScaledVector(devant, 0.24).addScaledVector(droite, -0.09);
+            const ici = main.getWorldPosition(new THREE.Vector3());
+            plier(bras, avantBras, main, ici.lerp(poignet, w), droite.clone().multiplyScalar(-1).add(new THREE.Vector3(0, -0.7, 0)));
+            if (doigt) viser(main, doigt, main.getWorldPosition(new THREE.Vector3()).addScaledVector(droite, 0.1), w);   // doigts en travers de tes yeux
+            prochaine -= dt;
+            if (arrivee > 0.9 && arrivee < 5 && prochaine <= 0) {
+                prochaine = 0.07;
+                const depart = oeil.clone().addScaledVector(devant, 0.36); depart.y -= 0.12;
+                souffler(depart, oeil.clone().addScaledVector(devant, 0.1));
+            }
+        }
+        // si on la tape : elle pivote vite sur le côté, se recule, puis revient
+        const ESQ_DUREE = 0.7;
+        function esquiver(dt) {
+            let s = 0;
+            if (esquive >= 0) {
+                esquive += dt;
+                if (esquive >= ESQ_DUREE) esquive = -1;
+                else s = Math.sin(Math.PI * esquive / ESQ_DUREE);
+            }
+            const g = luna.group;
+            if (!g) return;
+            g.rotation.order = 'YXZ';
+            g.rotation.x = -0.2 * s;                         // le buste part en arrière
+            if (!s) return;
+            g.rotation.y += sens * 2.2 * s;                  // la rotation rapide
+            const dx = lunaX - camPos.x, dz = lunaZ - camPos.z, d = Math.hypot(dx, dz) || 1;
+            g.position.x += dx / d * 0.25 * s; g.position.z += dz / d * 0.25 * s;
+        }
+        // le geste du joueur la vise-t-il ? (un cylindre autour d'elle, à portée de main)
+        function toucher(ray) {
+            if (!holder.visible || !luna.ready || arrivee >= 0) return false;
+            const o = ray.origin, d = ray.direction, l = d.x * d.x + d.z * d.z;
+            if (l < 1e-6) return false;
+            const t = ((lunaX - o.x) * d.x + (lunaZ - o.z) * d.z) / l;
+            const y = o.y + d.y * t;
+            if (t <= 0 || t > 2.2 || y < 0 || y > 2.05 || Math.hypot(o.x + d.x * t - lunaX, o.z + d.z * t - lunaZ) > 0.38) return false;
+            if (esquive < 0) { esquive = 0; sens = (o.x + d.x * t - lunaX) * -d.z + (o.z + d.z * t - lunaZ) * d.x > 0 ? 1 : -1; }
+            return true;
         }
         function placerLuna() {
             luna.pose(lunaX, lunaZ, camPos, pose, 1, vitesse / GRANDE);   // grandes jambes, pas plus lents
@@ -2709,7 +2915,9 @@ void main() {
             else if (dialogue) suivre(dt);
             placerLuna();
             luna.update(dt);                                 // fait vivre ses animations
-            attraper();
+            esquiver(dt);
+            endormir(dt);
+            bougerFumee(dt);
             if (tete && yeux) {
                 holder.updateMatrixWorld(true);
                 tete.getWorldPosition(uTete.value);
@@ -2731,6 +2939,8 @@ void main() {
         return {
             group: group,
             reflet: reflet,
+            toucher: toucher,
+            dort: () => arrivee >= 0,
             update: function(dt, angle, camera, renderer) {
                 updateLuna(dt, camera, renderer);
                 uAngle.value = angle;
@@ -2934,6 +3144,9 @@ export function buildRoom(scene) {
     reach.side = busy || reach.x < -0.05 ? -1 : 1;
     reach.t = 0;
     lastTap = Date.now();
+    const vise = new THREE.Raycaster();
+    vise.setFromCamera({ x: reach.x, y: reach.y }, view.camera);
+    dark.toucher(vise.ray);
     // clic sur la porte (à moins de 3 m) : le cadenas s'ouvre en grand
     restoreLock();
     if (!unlocked && !window._doorAnimating) {
@@ -2951,6 +3164,11 @@ export function buildRoom(scene) {
     if (!view) return;
     const cam = view.camera, half = Math.tan(cam.fov * Math.PI / 360);
     cam.updateMatrixWorld();
+    const viewArm = animate.arm();
+    if (viewArm) {
+      if (body.locked || dark.dort()) viewArm.hide();
+      else viewArm.update(cam, reach.x, reach.y, reach.side, reach.t, REACH_TIME);
+    }
     reach.point.set(reach.x * half * cam.aspect * 0.55, reach.y * half * 0.55 + 0.02, -0.55).applyMatrix4(cam.matrixWorld);
     reach.hold.set(0.18, -0.13, -0.48).applyMatrix4(cam.matrixWorld);
     const info = window.EscapeItems && window.EscapeItems.heldInfo();
