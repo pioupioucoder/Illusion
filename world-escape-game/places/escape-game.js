@@ -1,6 +1,7 @@
 // world-escape-game/places/escape-game.js : la chambre de départ (chambre vintage : grand miroir + porte)
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildTheatre } from './theatre.js';
 import { createLuna, lunaDialog } from '../engine/luna-core.js';
 
@@ -431,6 +432,31 @@ function clickSound(freq, dur) {
     v.gain.setValueAtTime(0.07, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(v); v.connect(lockSound.destination); o.start(t); o.stop(t + dur);
   } catch (e) {}
+}
+// si le jeu est affiché dans un cadre, on change toute la page
+function goMenu() {
+  try { window.top.location.href = MENU_URL; } catch (e) { window.location.href = MENU_URL; }
+}
+function endOfDay(recommencer) {
+  if (window.EscapeSave) window.EscapeSave.set('escape-day1-done', true);
+  const end = document.createElement('div'); end.id = 'esc-end'; end.textContent = 'end of Day 1';
+  end.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#000;color:#f4ead0;font:clamp(34px,9vw,72px) Georgia,serif;user-select:none;opacity:0;transition:opacity 1.4s';
+  document.body.appendChild(end);
+  setTimeout(() => { end.style.opacity = '1'; }, 30);
+  const barre = document.createElement('div');
+  barre.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(8% + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:18px';
+  end.appendChild(barre);
+  const bouton = (nom, action) => {
+    const b = document.createElement('button');
+    b.textContent = nom;
+    b.style.cssText = 'font:20px Georgia,serif;letter-spacing:.2em;color:#f4ead0;background:none;border:1px solid #b08a3e;border-radius:6px;padding:14px 34px;cursor:pointer';
+    b.onclick = action;
+    barre.appendChild(b);
+  };
+  bouton('Retry', () => { end.remove(); recommencer(); });
+  bouton('Home', goMenu);
+  if (document.pointerLockElement) document.exitPointerLock();
+  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(t => end.addEventListener(t, e => e.stopPropagation()));
 }
 let lockBox = null, lockKey = null;
 window.addEventListener('keydown', e => { if (lockKey) { e.stopImmediatePropagation(); lockKey(e); } }, true);
@@ -1159,37 +1185,50 @@ void main() {
         const PAROLES = [
             'Why are you trying so hard to get away from me??',
             "Oh, I see… Can't wait to see our new home, can you?",
-            "I've been giving your little legs some thought. As tempting as it might be to keep you from running off again, I realized we'd be missing out on so much… our walks together, dancing, all those lovely little things.",
-            'And then I thought… perhaps, with a little time and enough moments together, you might just forget about wanting to leave.',
+            "I've been giving your little legs some thought.",
+            'As tempting as it might be to keep you from running off again…',
+            "I realized we'd be missing out on so much.",
+            'Our walks together, dancing, all those lovely little things.',
+            'And then I thought… perhaps, with a little time and enough moments together,',
+            'you might just forget about wanting to leave.',
             "Wouldn't that be lovely?"
         ];
         const LUNA_X = X1 + 0.45;                        // juste devant la porte de sortie
         const holder = new THREE.Group();
         group.parent.add(holder);                        // hors de « group » : pas de copie dans le miroir
-        const luna = createLuna(holder);
+        let luna = { ready: false, release() {} };      // son vrai modèle (lourd) arrive après « tap to start »
         const GRANDE = 1.15;                             // 1 = taille d'origine (1,66 m) ; 1.15 = environ 1,90 m
-        if (holder.children[0]) holder.children[0].scale.setScalar(GRANDE);
+        const chargerLuna = () => {
+            luna = createLuna(holder);
+            if (holder.children[0]) holder.children[0].scale.setScalar(GRANDE);
+        };
+        if (window.BTLoad && window.BTLoad.whenStarted) window.BTLoad.whenStarted(chargerLuna); else chargerLuna();
+        window.EscapeLunaReady = () => !!(luna.ready || luna.failed);   // le loader attend qu'elle soit là
         // ses VRAIS yeux : dans la zone des yeux, les pixels rouges de sa texture brillent ; le reste reste presque noir
         const uTete = { value: new THREE.Vector3(0, -99, 0) };
-        const uDroite = { value: new THREE.Vector2(0, 1) };   // axe gauche/droite de son visage
+        const uOeil = { value: 1 };                           // 1 = yeux brillants, 0 = visage normal
+        const uDroite = { value: new THREE.Vector3(1, 0, 0) };   // axe gauche/droite de son visage
+        const uHaut = { value: new THREE.Vector3(0, 1, 0) };     // axe bas/haut de sa tête
         function yeuxSeuls(mat) {
             if (!mat.map) { mat.color.set(0xff2a1a); return; }      // yeux sur un maillage séparé
             mat.color.multiplyScalar(0.04);
             mat.onBeforeCompile = shader => {
                 shader.uniforms.uTete = uTete;
                 shader.uniforms.uDroite = uDroite;
+                shader.uniforms.uHaut = uHaut;
+                shader.uniforms.uOeil = uOeil;
                 shader.vertexShader = 'varying vec3 vMonde;\n' + shader.vertexShader.replace('#include <skinning_vertex>',
                     '#include <skinning_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-                shader.fragmentShader = 'uniform vec3 uTete; uniform vec2 uDroite; varying vec3 vMonde;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+                shader.fragmentShader = 'uniform vec3 uTete; uniform vec3 uDroite; uniform vec3 uHaut; uniform float uOeil; varying vec3 vMonde;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
                     `#include <dithering_fragment>
                     vec3 t = texture2D(map, vUv).rgb;
                     float rouge = (t.r - max(t.g, t.b)) / max(t.r, 0.001);
-                    float haut = (vMonde.y - uTete.y) / ${GRANDE.toFixed(3)};
-                    float cote = abs(dot(vMonde.xz - uTete.xz, uDroite)) / ${GRANDE.toFixed(3)};   // la bouche est au milieu, les yeux sur les côtés
+                    float haut = dot(vMonde - uTete, uHaut) / ${GRANDE.toFixed(3)};
+                    float cote = abs(dot(vMonde - uTete, uDroite)) / ${GRANDE.toFixed(3)};   // la bouche est au milieu, les yeux sur les côtés
                     float oeil = smoothstep(0.42, 0.6, rouge) * step(0.12, t.r)
                         * step(0.072, haut) * step(haut, 0.17) * step(0.017, cote) * step(cote, 0.085)
-                        * step(distance(vMonde.xz, uTete.xz), 0.2);
-                    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.16, 0.1) + vec3(0.0, 0.5, 0.4) * smoothstep(0.55, 0.9, t.r), oeil);`);
+                        * step(distance(vMonde, uTete), 0.26);
+                    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.16, 0.1) + vec3(0.0, 0.5, 0.4) * smoothstep(0.55, 0.9, t.r), oeil * uOeil);`);
             };
             mat.needsUpdate = true;
         }
@@ -1207,7 +1246,7 @@ void main() {
         const musique = typeof Audio === 'undefined' ? null : new Audio();
         if (musique) {
             let essai = 0;
-            musique.loop = true; musique.volume = 0.07; musique.preload = 'auto';
+            musique.loop = true; musique.volume = 0.07; musique.preload = 'none';
             musique.addEventListener('error', () => {    // mauvais chemin : on essaie le suivant
                 if (++essai < CHEMINS.length) musique.src = CHEMINS[essai];
                 else console.warn('[chambre rouge] musique introuvable', CHEMINS);
@@ -1227,51 +1266,260 @@ void main() {
         function updateMusique(dt) {
             if (!musique) return;
             attente -= dt;
-            if (!inDark || cache()) { if (!musique.paused) musique.pause(); return; }
+            if ((!inDark && !apparue && attaque < 0) || cache()) { if (!musique.paused) musique.pause(); return; }
             if (musique.paused && attente <= 0) {        // si le navigateur refuse, on réessaie une seconde plus tard
                 attente = 1;
                 const p = musique.play();
                 if (p && p.catch) p.catch(() => {});
             }
         }
-        function updateLuna(dt, camera) {
-            updateMusique(dt);
+        // ── l'attaque : elle se jette sur nous, on tombe, les yeux se ferment, puis « end of Day 1 »
+        let attaque = -1, regard = 0, lunaX = LUNA_X, lunaZ = 0, dialogue = null, chute = 0, paupieres = null, fini = false, gele = null;
+        function choc() {
+            try {
+                const ac = new (window.AudioContext || window.webkitAudioContext)();
+                const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime;
+                o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.4);
+                v.gain.setValueAtTime(0.5, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+                o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t + 0.5);
+            } catch (e) { /* pas de son */ }
+        }
+        const porteX = () => -W / 2;
+        let vitesse = 0, pose = 'idle', arrivee = -1, yeux = null, couche = null;
+        // un pas vers le joueur, en passant par la porte s'il est dans l'autre chambre ; renvoie la distance restante
+        function marcher(dt, v, arret) {
+            const dehors = camPos.x > porteX(), A = X0 - 0.5, B = porteX() + 0.5;
+            const axe = Math.abs(lunaZ) < 0.08, dansPorte = axe && lunaX > A - 0.02 && lunaX < B + 0.02;
+            let but = null;
+            if (dehors && lunaX < B - 0.02) but = dansPorte ? [B, 0] : [A, 0];
+            else if (!dehors && lunaX > A + 0.02) but = dansPorte ? [A, 0] : [B, 0];
+            if (but && o.porteFermee()) { o.ouvrirPorte(); choc(); }     // porte fermée ? elle l'ouvre
+            const vise = but || [camPos.x, camPos.z];
+            const dx = vise[0] - lunaX, dz = vise[1] - lunaZ, d = Math.hypot(dx, dz);
+            const reste = but ? d + 1 : d - arret;
+            if (reste > 0.02 && d > 1e-4) {
+                const pasM = Math.min(v * dt, but ? d : d - arret);
+                lunaX += dx / d * pasM; lunaZ += dz / d * pasM;
+            }
+            return reste;
+        }
+        function suivre(dt) {                                // pendant qu'elle parle : elle nous suit
+            const d = Math.hypot(camPos.x - lunaX, camPos.z - lunaZ);
+            const loin = vitesse > 0 ? d > 1.45 : d > 1.8 || (camPos.x > porteX()) !== (lunaX > porteX());
+            vitesse = loin ? Math.min(2.8, 1 + Math.max(0, d - 1.5)) : 0;
+            if (loin && marcher(dt, vitesse, 1.4) <= 0.02) vitesse = 0;
+            pose = vitesse > 0 ? 'walk' : 'idle';
+        }
+        function commencerAttaque(camera, renderer) {
+            if (attaque >= 0) return;
+            attaque = 0;
+            camera.getWorldPosition(camPos);
+            // la chute : la caméra descend et bascule seulement pendant le dessin (le jeu garde la sienne)
+            if (renderer && !enveloppe) {                    // une seule fois, même après Retry
+                enveloppe = true;
+                const dessiner = renderer.render.bind(renderer);
+                renderer.render = (s, c) => {
+                    if (c !== camera || (regard <= 0 && chute <= 0)) return dessiner(s, c);
+                    const p = c.position.clone(), q = c.quaternion.clone(), up = new THREE.Vector3(0, 1, 0);
+                    if (couche) {                             // la tête part en arrière et touche le sol
+                        c.position.x += (couche.oeil.x - camPos.x) * chute;
+                        c.position.z += (couche.oeil.z - camPos.z) * chute;
+                        c.position.y = p.y + (couche.oeil.y - p.y) * chute;
+                        up.lerp(couche.d.clone().negate(), chute).normalize();
+                    }
+                    const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, uTete.value, up));
+                    c.quaternion.slerp(face, regard);
+                    c.rotateZ(0.22 * chute);
+                    const sec = Math.max(0, 1 - Math.abs(arrivee - 1.55) / 0.3);   // secousse à l'impact
+                    c.rotateX(Math.sin(arrivee * 70) * 0.05 * sec);
+                    c.updateMatrixWorld(true);
+                    dessiner(s, c);
+                    c.position.copy(p); c.quaternion.copy(q); c.updateMatrixWorld(true);
+                };
+            }
+            paupieres = [['top', 'bottom'], ['bottom', 'top']].map(b => {
+                const e = document.createElement('div');
+                e.style.cssText = 'position:fixed;left:-10%;right:-10%;height:0;z-index:90;background:#000;box-shadow:0 0 60px 40px #000;' + b[0] + ':-100px';
+                document.body.appendChild(e);
+                return e;
+            });
+        }
+        // fermeture des yeux : se ferment à moitié, se rouvrent un peu, puis se ferment pour de bon
+        const YEUX_TEMPS = [[0.8, 0], [1.5, 0.7], [2.0, 0.3], [3.0, 1]];
+        function fermer(t) {
+            let v = 0;
+            for (let i = 1; i < YEUX_TEMPS.length; i++) {
+                const a = YEUX_TEMPS[i - 1], b = YEUX_TEMPS[i];
+                if (t >= a[0]) v = a[1] + (b[1] - a[1]) * Math.min(1, (t - a[0]) / (b[0] - a[0]));
+            }
+            paupieres.forEach(e => { e.style.height = v > 0 ? 'calc(' + (v * 52) + '% + ' + (v * 100) + 'px)' : '0'; });
+        }
+        const doux = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+        function updateAttaque(dt) {
+            attaque += dt;
+            regard = Math.min(1, attaque / 0.35);
+            if (arrivee < 0) {                               // 1. elle fonce sur nous
+                pose = 'run'; vitesse = 4.5;
+                if (marcher(dt, vitesse, 0.75) <= 0.02 || attaque > 4) arrivee = 0;
+                return;
+            }
+            const avant = arrivee; arrivee += dt;
+            const u = arrivee;
+            if (u < 1) { pose = 'stabRight'; return; }       // 2. elle lève le bras, tremblante
+            if (!couche) {                                   // 3. elle se jette sur nous
+                const d = new THREE.Vector3(lunaX - camPos.x, 0, lunaZ - camPos.z);
+                if (d.lengthSq() < 1e-6) d.set(-1, 0, 0);
+                d.normalize();
+                const oeil = new THREE.Vector3(camPos.x - d.x * 0.15, 0.2, camPos.z - d.z * 0.15);
+                couche = { d: d, oeil: oeil, depart: new THREE.Vector3(lunaX, 1.05, lunaZ),
+                    hanches: new THREE.Vector3(oeil.x + d.x * 0.5, 0.4, oeil.z + d.z * 0.5) };
+            }
+            pose = 'sit';
+            const k = doux((u - 1.1) / 0.5);
+            chute = k * k;
+            if (avant < 1.55 && u >= 1.55) choc();
+            fermer(u - 2);                                   // 4. les yeux se ferment
+            if (!fini && u > 5.4) {
+                fini = true;
+                if (musique) { adresse = musique.src; musique.pause(); musique.removeAttribute('src'); }
+                endOfDay(recommencer);
+                const voiles = paupieres;
+                setTimeout(() => voiles.forEach(e => e.remove()), 1600);
+            }
+        }
+        // Retry : la scène repart du début, à l'entrée de la chambre rouge
+        let enveloppe = false, replacer = false, adresse = '';
+        function recommencer() {
+            paupieres.forEach(e => e.remove()); paupieres = null;
+            attaque = -1; arrivee = -1; couche = null; regard = 0; chute = 0; fini = false; gele = null;
+            lunaX = LUNA_X; lunaZ = 0; vitesse = 0; pose = 'idle';
+            dialogue = null; zone = null; vu = ''; pause = 0;
+            apparue = false; aParle = false; holder.visible = false;
+            luna.release();                                  // elle se relève
+            if (musique) { musique.src = adresse; attente = 0; }
+            replacer = true;
+        }
+        // son reflet : une copie qui reprend exactement sa pose, placée dans le miroir
+        const reflet = new THREE.Group();
+        const peaux = [], os = {};
+        let copie = null, paires = [], clair = 0;
+        function refleter() {
+            if (!copie) {
+                const cloner = SU.clone || SU.SkeletonUtils.clone;
+                copie = cloner(luna.group);
+                const a = [], b = [];
+                luna.group.traverse(n => a.push(n)); copie.traverse(n => b.push(n));
+                paires = a.map((n, i) => [n, b[i]]);
+                reflet.add(copie);
+            }
+            paires.forEach(c => { c[1].position.copy(c[0].position); c[1].quaternion.copy(c[0].quaternion); c[1].scale.copy(c[0].scale); });
+            reflet.visible = holder.visible && lunaX > -W / 2;      // seulement quand elle est dans la chambre claire
+        }
+        function eclairer(dt) {
+            clair += ((lunaX > -W / 2 - 0.25 ? 1 : 0) - clair) * Math.min(1, dt * 6);
+            peaux.forEach(m => m.color.setScalar(0.04 + 0.96 * clair));
+            uOeil.value = 1 - clair;
+        }
+        // pendant qu'elle lève la main droite, la gauche se tend vers nous (au lieu de partir en arrière)
+        function viser(a, b, dir, w) {
+            if (!a || !b) return;
+            a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false);
+            const v = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();
+            const tour = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(v, dir), w);
+            const monde = tour.multiply(a.getWorldQuaternion(new THREE.Quaternion()));
+            a.quaternion.copy(a.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(monde));
+            a.updateMatrixWorld(true);
+        }
+        function tendreMain() {
+            if (pose !== 'stabRight') return;
+            const vers = new THREE.Vector3(camPos.x - lunaX, 0, camPos.z - lunaZ).normalize(), w = doux(arrivee / 0.5);
+            viser(os.leftarm, os.leftforearm, vers.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize(), w);
+            viser(os.leftforearm, os.lefthand, vers.clone().add(new THREE.Vector3(0, 0.15, 0)).normalize(), w);
+            viser(os.lefthand, os.lefthandmiddle1, vers, w);
+        }
+        function placerLuna() {
+            if (pose !== 'sit') { luna.pose(lunaX, lunaZ, camPos, pose, 1, vitesse); return; }
+            const u = arrivee, k = doux((u - 1) / 0.5), pres = doux((u - 2) / 2.5);
+            const h = couche.depart.clone().lerp(couche.hanches, k);
+            h.y += Math.sin(k * Math.PI) * 0.18;             // le bond
+            luna.sit({
+                hips: h, yaw: Math.atan2(-couche.d.x, -couche.d.z),
+                lean: 0.2 + 0.95 * k + 0.18 * pres,          // elle se penche de plus en plus près
+                look: couche.oeil, hands: doux((u - 1.05) / 0.45),
+                sol: new THREE.Vector3(couche.oeil.x, 0, couche.oeil.z),   // ses mains plaquées de chaque côté
+                floorY: 0.08, spread: 0.38, t: u, tilt: 0.35 * pres
+            });
+        }
+        // son texte défile tout seul (Next permet d'aller plus vite) ; elle n'attaque qu'à la fin
+        let zone = null, vu = '', pause = 0;
+        function avancerTexte(dt) {
+            if (!zone || attaque >= 0) return;
+            const t = zone.textContent;
+            if (t !== vu) { vu = t; pause = 0; return; }     // le texte s'écrit encore, ou on a cliqué
+            pause += dt;
+            if (t && pause > 2 + t.length * 0.02) { pause = 0; dialogue.advance(); }
+        }
+        function updateLuna(dt, camera, renderer) {
+            if (!fini) updateMusique(dt);
             if (!luna.ready || !camera) return;
             camera.getWorldPosition(camPos);
-            luna.pose(LUNA_X, 0, camPos, 'idle', 1);
-            luna.update(dt);
-            if (!apparue && inDark && playerX < X1 + APPROCHE && !cache()) { apparue = true; holder.visible = true; }
             if (!sombre) {
                 sombre = true;
                 holder.traverse(o => {
+                    if (o.isBone) os[o.name.replace(/^.*[:|]/, '').replace(/^mixamorig\d*/i, '').toLowerCase()] = o;
                     if (o.isBone && !tete && /head$/i.test(o.name)) tete = o;
                     if (!o.isMesh) return;
-                    if (o.isSkinnedMesh) yeuxSeuls(o.material);
+                    if (o.isSkinnedMesh) { yeuxSeuls(o.material); peaux.push(o.material); }
                     else o.visible = false;              // le couteau : pas dans cette scène
                 });
+                if (tete) {                                  // sa pose de départ : on repère « haut » et « droite » de sa tête
+                    holder.updateMatrixWorld(true);
+                    const inv = tete.getWorldQuaternion(new THREE.Quaternion()).invert();
+                    const corps = luna.group.getWorldQuaternion(new THREE.Quaternion());
+                    yeux = { haut: new THREE.Vector3(0, 1, 0).applyQuaternion(inv), droite: new THREE.Vector3(1, 0, 0).applyQuaternion(corps).applyQuaternion(inv) };
+                }
             }
-            if (tete) {
+            avancerTexte(dt);                                // son texte continue, même si on fuit
+            if (attaque >= 0) updateAttaque(dt);
+            else if (dialogue) suivre(dt);
+            placerLuna();
+            luna.update(dt);                                 // fait vivre ses animations
+            tendreMain();
+            if (tete && yeux) {
+                holder.updateMatrixWorld(true);
                 tete.getWorldPosition(uTete.value);
-                uDroite.value.set(camPos.z - uTete.value.z, uTete.value.x - camPos.x).normalize();
+                const qt = tete.getWorldQuaternion(new THREE.Quaternion());
+                uHaut.value.copy(yeux.haut).applyQuaternion(qt);
+                uDroite.value.copy(yeux.droite).applyQuaternion(qt);
             }
+            if (sombre) { eclairer(dt); refleter(); }
+            if (!apparue && inDark && playerX < X1 + APPROCHE && !cache()) { apparue = true; holder.visible = true; }
             if (apparue && !aParle) {
                 aParle = true;
                 if (document.pointerLockElement) document.exitPointerLock();
-                lunaDialog(PAROLES);
+                dialogue = lunaDialog(PAROLES, { onEnd: () => commencerAttaque(camera, renderer) });
+                zone = document.body.lastElementChild.firstElementChild;   // la zone de texte de sa boîte
             }
         }
 
         let clock = 0, inDark = false;
         return {
             group: group,
-            update: function(dt, angle, camera) {
-                updateLuna(dt, camera);
+            reflet: reflet,
+            update: function(dt, angle, camera, renderer) {
+                updateLuna(dt, camera, renderer);
                 uAngle.value = angle;
                 if (angle > 0.01 || inDark) clock += dt;       // les coulures avancent dès qu'on ouvre
                 dripMats.forEach(m => { m.uniforms.uTime.value = clock; m.uniforms.uOpacity.value = 1; });
             },
             // limites de marche ; renvoie true si le joueur est côté chambre sombre
             collide: function(p, angle) {
+                if (replacer) { replacer = false; inDark = true; p.x = X0 - 0.6; p.z = 0; }
+                if (attaque >= 0) {                           // on ne peut plus bouger
+                    if (!gele) gele = { x: p.x, z: p.z };
+                    p.x = gele.x; p.z = gele.z;
+                    return true;
+                }
                 const open = angle > 1.2, edge = -W / 2 + 0.3, far = X0 - 0.3;
                 if (p.x < edge && p.x > far) {                 // dans l'encadrement
                     if (open && Math.abs(p.z) < 0.45) p.z = Math.max(-0.22, Math.min(0.22, p.z));
@@ -1280,9 +1528,12 @@ void main() {
                 inDark = p.x < -W / 2;
                 back.visible = inDark;
                 if (p.x <= far) {
+                    if (apparue) {                            // on ne la traverse pas
+                        const dx = p.x - lunaX, dz = p.z - lunaZ, d = Math.hypot(dx, dz);
+                        if (d > 1e-4 && d < 0.7) { p.x = lunaX + dx / d * 0.7; p.z = lunaZ + dz / d * 0.7; }
+                    }
                     p.x = Math.max(X1 + 0.35, p.x);
                     p.z = Math.max(Z0 + 0.3, Math.min(Z1 - 0.3, p.z));
-                    if (apparue && Math.abs(p.z) < 0.6) p.x = Math.max(LUNA_X + 0.8, p.x);   // on ne la traverse pas
                 }
                 playerX = p.x;
                 return inDark;
@@ -1374,8 +1625,11 @@ export function buildRoom(scene) {
   mirror.add(reflection);
   const reflectedDoor = reflection.getObjectByName('door');
   // la chambre sombre derrière la porte (et son reflet, visible dans le miroir par la porte ouverte)
-  const dark = buildDarkRoom(scene, { W: W, H: H, DW: DW, DH: DH, door: door });
+  const dark = buildDarkRoom(scene, { W: W, H: H, DW: DW, DH: DH, door: door,
+    porteFermee: () => angle < 1.2,
+    ouvrirPorte: () => { target = 1.6; } });
   mirror.add(dark.group.clone());
+  mirror.add(dark.reflet);                         // Luna apparaît dans le miroir
   const avatar = makeAvatar(); mirror.add(avatar);
   const animate = loadEtoile(avatar, scene);
   // la scène du début prend la main sur l'avatar avec « locked »
@@ -1396,7 +1650,6 @@ export function buildRoom(scene) {
     reflectedDoor.getObjectByName('padlock').visible = false;
     setDoor(true);
     if (window.EscapeSave) {
-      window.EscapeSave.set('escape-day1-done', true);
       window.EscapeSave.set('escape-door-unlocked', true);
     }
   };
@@ -1443,7 +1696,7 @@ export function buildRoom(scene) {
     }));
   };
   // on retient la caméra et l'écran dès que la pièce est dessinée
-  room.children.forEach(o => { if (o.isMesh) o.onBeforeRender = (renderer, s, camera) => { view = { camera: camera, canvas: renderer.domElement }; }; });
+  room.children.forEach(o => { if (o.isMesh) o.onBeforeRender = (renderer, s, camera) => { view = { camera: camera, canvas: renderer.domElement, renderer: renderer }; }; });
   window.addEventListener('pointerup', e => {
     if (!view || !down || body.locked) return;
     const locked = document.pointerLockElement;
@@ -1498,7 +1751,7 @@ export function buildRoom(scene) {
       updateHand(dt);
       tickClock();
       if (angle !== target) setAngle(angle + Math.sign(target - angle) * Math.min(Math.abs(target - angle), dt * 2.2));
-      dark.update(dt, angle, view && view.camera);
+      dark.update(dt, angle, view && view.camera, view && view.renderer);
       restoreLock();
     },
     // l'ordinateur apparaît aussi dans le miroir (sans dupliquer ses lumières)
