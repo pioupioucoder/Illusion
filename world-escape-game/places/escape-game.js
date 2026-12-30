@@ -1167,22 +1167,28 @@ void main() {
         const holder = new THREE.Group();
         group.parent.add(holder);                        // hors de « group » : pas de copie dans le miroir
         const luna = createLuna(holder);
+        const GRANDE = 1.15;                             // 1 = taille d'origine (1,66 m) ; 1.15 = environ 1,90 m
+        if (holder.children[0]) holder.children[0].scale.setScalar(GRANDE);
         // ses VRAIS yeux : dans la zone des yeux, les pixels rouges de sa texture brillent ; le reste reste presque noir
         const uTete = { value: new THREE.Vector3(0, -99, 0) };
+        const uDroite = { value: new THREE.Vector2(0, 1) };   // axe gauche/droite de son visage
         function yeuxSeuls(mat) {
             if (!mat.map) { mat.color.set(0xff2a1a); return; }      // yeux sur un maillage séparé
             mat.color.multiplyScalar(0.04);
             mat.onBeforeCompile = shader => {
                 shader.uniforms.uTete = uTete;
+                shader.uniforms.uDroite = uDroite;
                 shader.vertexShader = 'varying vec3 vMonde;\n' + shader.vertexShader.replace('#include <skinning_vertex>',
                     '#include <skinning_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-                shader.fragmentShader = 'uniform vec3 uTete; varying vec3 vMonde;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+                shader.fragmentShader = 'uniform vec3 uTete; uniform vec2 uDroite; varying vec3 vMonde;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
                     `#include <dithering_fragment>
                     vec3 t = texture2D(map, vUv).rgb;
                     float rouge = (t.r - max(t.g, t.b)) / max(t.r, 0.001);
-                    float haut = vMonde.y - uTete.y;
+                    float haut = (vMonde.y - uTete.y) / ${GRANDE.toFixed(3)};
+                    float cote = abs(dot(vMonde.xz - uTete.xz, uDroite)) / ${GRANDE.toFixed(3)};   // la bouche est au milieu, les yeux sur les côtés
                     float oeil = smoothstep(0.42, 0.6, rouge) * step(0.12, t.r)
-                        * step(0.045, haut) * step(haut, 0.17) * step(distance(vMonde.xz, uTete.xz), 0.18);
+                        * step(0.072, haut) * step(haut, 0.17) * step(0.017, cote) * step(cote, 0.085)
+                        * step(distance(vMonde.xz, uTete.xz), 0.2);
                     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.16, 0.1) + vec3(0.0, 0.5, 0.4) * smoothstep(0.55, 0.9, t.r), oeil);`);
             };
             mat.needsUpdate = true;
@@ -1244,7 +1250,10 @@ void main() {
                     else o.visible = false;              // le couteau : pas dans cette scène
                 });
             }
-            if (tete) tete.getWorldPosition(uTete.value);
+            if (tete) {
+                tete.getWorldPosition(uTete.value);
+                uDroite.value.set(camPos.z - uTete.value.z, uTete.value.x - camPos.x).normalize();
+            }
             if (apparue && !aParle) {
                 aParle = true;
                 if (document.pointerLockElement) document.exitPointerLock();
