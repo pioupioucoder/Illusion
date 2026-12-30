@@ -2618,7 +2618,7 @@ void main() {
             }
         }
         // ── l'attaque : elle se jette sur nous, on tombe, les yeux se ferment, puis « end of Day 1 »
-        let esquive = -1, sens = 1, attaque = -1, regard = 0, lunaX = LUNA_X, lunaZ = 0, dialogue = null, chute = 0, paupieres = null, fini = false, gele = null;
+        let tp = -1, flacon = null, attaque = -1, regard = 0, lunaX = LUNA_X, lunaZ = 0, dialogue = null, chute = 0, paupieres = null, fini = false, gele = null;
         function choc() {
             try {
                 const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -2749,7 +2749,7 @@ void main() {
             regard = Math.min(1, attaque / 0.8);
             if (arrivee < 0) {                               // elle s'approche, sans se presser
                 pose = 'walk'; vitesse = 1.3;
-                if (marcher(dt, vitesse, 0.65) <= 0.02 || attaque > 9) arrivee = 0;
+                if (marcher(dt, vitesse, 0.68) <= 0.02 || attaque > 9) arrivee = 0;
                 return;
             }
             const avant = arrivee;
@@ -2777,7 +2777,7 @@ void main() {
         let enveloppe = false, replacer = false, adresse = '';
         function recommencer() {
             paupieres.forEach(e => e.remove()); paupieres = null;
-            nettoyer(); esquive = -1;
+            nettoyer(); tp = -1;
             attaque = -1; arrivee = -1; regard = 0; chute = 0; fini = false; gele = null;
             lunaX = LUNA_X; lunaZ = 0; vitesse = 0; pose = 'idle';
             dialogue = null; zone = null; vu = ''; pause = 0;
@@ -2807,10 +2807,50 @@ void main() {
             peaux.forEach(m => m.color.setScalar(0.04 + 0.96 * clair));
             uOeil.value = 1 - clair;
         }
-        // sa main droite vient se poser devant tes yeux (comme au début), et la fumée en sort
+        // ── son vaporisateur : dans sa main droite dès qu'elle apparaît
+        const DOIGTS_DROITS = ['index', 'middle', 'ring', 'pinky'];
+        const monde = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };
+        const travers = c => monde(os[c + 'handpinky1']).sub(monde(os[c + 'handindex1'])).normalize();   // de l'index au petit doigt
+        function donnerFlacon() {
+            const main = os.righthand;
+            if (!main || !os.righthandmiddle1 || !os.righthandindex1 || !os.righthandpinky1) return;
+            const g = new THREE.Group();
+            const piece = (geo, color, x, y, z, extra) => {
+                const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ color: color }, extra || {})));
+                m.position.set(x, y, z); m.frustumCulled = false; g.add(m); return m;
+            };
+            piece(new THREE.SphereGeometry(0.038, 18, 14), 0x8a5fd0, 0, 0, 0, { transparent: true, opacity: 0.85 }).scale.y = 1.15;   // le verre violet
+            piece(new THREE.SphereGeometry(0.017, 12, 10), 0xe6dcf5, 0, -0.008, 0);                          // la brume dedans
+            piece(new THREE.CylinderGeometry(0.014, 0.018, 0.028, 14), 0xc9a24e, 0, 0.052, 0);               // le col en laiton
+            piece(new THREE.CylinderGeometry(0.005, 0.005, 0.04, 8), 0xc9a24e, 0, 0.066, 0.018).rotation.x = Math.PI / 2;   // le bec
+            piece(new THREE.SphereGeometry(0.018, 12, 10), 0x7a1730, 0, 0.066, -0.035);                      // la poire de velours
+            const bec = new THREE.Object3D(); bec.position.set(0, 0.066, 0.042); g.add(bec); g.userData.bec = bec;
+            holder.updateMatrixWorld(true);
+            const ici = monde(main), axe = monde(os.righthandmiddle1).sub(ici).normalize();
+            const large = travers('right').projectOnPlane(axe).normalize();
+            const paume = new THREE.Vector3().crossVectors(axe, large).normalize();
+            const haut = large.clone().negate(), cote = new THREE.Vector3().crossVectors(haut, axe);
+            const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(cote, haut, axe));
+            g.quaternion.copy(main.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+            g.position.copy(main.worldToLocal(ici.addScaledVector(axe, 0.075).addScaledVector(paume, 0.042)));
+            const ws = main.getWorldScale(new THREE.Vector3()); g.scale.setScalar(1 / ws.x);
+            main.add(g); flacon = g;
+        }
+        function tenirFlacon() {                             // les doigts se referment dessus
+            if (!flacon) return;
+            DOIGTS_DROITS.forEach(n => [1, 2, 3].forEach(i => {
+                const f = os['righthand' + n + i];
+                if (!f) return;
+                const u = f.userData;
+                if (u.set && f.quaternion.equals(u.set)) f.quaternion.copy(u.base);
+                u.base = f.quaternion.clone();
+                f.rotateX(i === 1 ? 0.35 : 0.6);
+                u.set = f.quaternion.clone();
+            }));
+        }
+        // ── à la fin : la main droite présente le vaporisateur et presse ; la gauche couvre tes yeux, paume vers toi
         function plier(a, b, c, but, coude) {                // épaule, coude, poignet : le poignet atteint « but »
-            const P = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };
-            const A = P(a), L1 = A.distanceTo(P(b)), L2 = P(b).distanceTo(P(c));
+            const A = monde(a), L1 = A.distanceTo(monde(b)), L2 = monde(b).distanceTo(monde(c));
             const axe = but.clone().sub(A);
             const d = Math.max(Math.abs(L1 - L2) + 0.001, Math.min(L1 + L2 - 0.001, axe.length()));
             axe.normalize();
@@ -2821,61 +2861,92 @@ void main() {
             viser(b, c, A.clone().addScaledVector(axe, d), 1);
         }
         function viser(a, b, but, w) {
-            if (!a || !b) return;
-            a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false);
-            const ici = a.getWorldPosition(new THREE.Vector3());
-            const v = b.getWorldPosition(new THREE.Vector3()).sub(ici).normalize();
+            const ici = monde(a);
+            const v = monde(b).sub(ici).normalize();
             const tour = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(v, but.clone().sub(ici).normalize()), w);
-            const monde = tour.multiply(a.getWorldQuaternion(new THREE.Quaternion()));
-            a.quaternion.copy(a.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(monde));
-            a.updateMatrixWorld(true);
+            tourner(a, tour);
+        }
+        function tourner(os_, q) {
+            const m = q.clone().multiply(os_.getWorldQuaternion(new THREE.Quaternion()));
+            os_.quaternion.copy(os_.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(m));
+            os_.updateMatrixWorld(true);
+        }
+        function rouler(c, voulu, w) {                       // tourne le poignet (moitié avant-bras, moitié main)
+            [[os[c + 'forearm'], 0.5], [os[c + 'hand'], 1]].forEach(p => {
+                const axe = monde(os[c + 'handmiddle1']).sub(monde(os[c + 'hand'])).normalize();
+                const a = travers(c).projectOnPlane(axe).normalize(), b = voulu.clone().projectOnPlane(axe).normalize();
+                const angle = Math.atan2(new THREE.Vector3().crossVectors(a, b).dot(axe), a.dot(b));
+                tourner(p[0], new THREE.Quaternion().setFromAxisAngle(axe, angle * p[1] * w));
+            });
+        }
+        function bras(c, poignet, doigts, large, coude, w) {
+            const a = os[c + 'arm'], b = os[c + 'forearm'], m = os[c + 'hand'], d = os[c + 'handmiddle1'];
+            if (!a || !b || !m || !d || w <= 0) return;
+            plier(a, b, m, monde(m).lerp(poignet, w), coude);
+            viser(m, d, monde(m).addScaledVector(doigts, 0.1), w);
+            if (os[c + 'handindex1'] && os[c + 'handpinky1']) rouler(c, large, w);
         }
         function endormir(dt) {
             if (attaque < 0 || arrivee < 0) return;
-            const bras = os.rightarm, avantBras = os.rightforearm, main = os.righthand, doigt = os.righthandmiddle1;
-            if (!bras || !avantBras || !main) return;
-            const w = doux(arrivee / 1.6);
             const oeil = new THREE.Vector3(camPos.x, camPos.y - 0.45 * chute, camPos.z);
             const devant = new THREE.Vector3(lunaX - camPos.x, 0, lunaZ - camPos.z).normalize();
             const droite = new THREE.Vector3(-devant.z, 0, devant.x);     // ta droite, c'est sa gauche
-            const poignet = oeil.clone().addScaledVector(devant, 0.24).addScaledVector(droite, -0.09);
-            const ici = main.getWorldPosition(new THREE.Vector3());
-            plier(bras, avantBras, main, ici.lerp(poignet, w), droite.clone().multiplyScalar(-1).add(new THREE.Vector3(0, -0.7, 0)));
-            if (doigt) viser(main, doigt, main.getWorldPosition(new THREE.Vector3()).addScaledVector(droite, 0.1), w);   // doigts en travers de tes yeux
-            prochaine -= dt;
-            if (arrivee > 0.9 && arrivee < 5 && prochaine <= 0) {
-                prochaine = 0.07;
-                const depart = oeil.clone().addScaledVector(devant, 0.36); depart.y -= 0.12;
-                souffler(depart, oeil.clone().addScaledVector(devant, 0.1));
+            const bas = new THREE.Vector3(0, -1, 0), vers = devant.clone().negate();
+            const spray = oeil.clone().addScaledVector(devant, 0.4).addScaledVector(droite, -0.02); spray.y -= 0.12;
+            bras('right', spray, vers, bas, droite.clone().negate().add(bas), doux(arrivee / 0.9));
+            const yeux = oeil.clone().addScaledVector(devant, 0.27).addScaledVector(droite, 0.08); yeux.y -= 0.06;
+            const doigts = droite.clone().negate();
+            // paume vers toi (main gauche : de l'index au petit doigt = devant x doigts)
+            bras('left', yeux, doigts, new THREE.Vector3().crossVectors(devant, doigts), droite.clone().add(bas), doux((arrivee - 2.6) / 1.2));
+            if (flacon) {
+                const presse = arrivee > 1 && arrivee < 3 ? Math.abs(Math.sin((arrivee - 1) * Math.PI * 1.5)) : 0;
+                flacon.children[4].scale.setScalar(1 - 0.35 * presse);       // elle presse la poire
+                prochaine -= dt;
+                if (arrivee > 1 && arrivee < 3.4 && prochaine <= 0) {
+                    prochaine = 0.06;
+                    souffler(monde(flacon.userData.bec), oeil.clone().addScaledVector(devant, 0.1));
+                }
             }
         }
-        // si on la tape : elle pivote vite sur le côté, se recule, puis revient
-        const ESQ_DUREE = 0.7;
-        function esquiver(dt) {
-            let s = 0;
-            if (esquive >= 0) {
-                esquive += dt;
-                if (esquive >= ESQ_DUREE) esquive = -1;
-                else s = Math.sin(Math.PI * esquive / ESQ_DUREE);
+        // ── si on la tape : elle s'évapore et réapparaît ailleurs
+        const TP_DUREE = 0.45;
+        function bouffee(x, z) {
+            for (let i = 0; i < 14; i++) {
+                const ici = new THREE.Vector3(x + (Math.random() - 0.5) * 0.4, 0.2 + i * 0.12, z + (Math.random() - 0.5) * 0.4);
+                souffler(ici, ici.clone());
             }
-            const g = luna.group;
-            if (!g) return;
-            g.rotation.order = 'YXZ';
-            g.rotation.x = -0.2 * s;                         // le buste part en arrière
-            if (!s) return;
-            g.rotation.y += sens * 2.2 * s;                  // la rotation rapide
-            const dx = lunaX - camPos.x, dz = lunaZ - camPos.z, d = Math.hypot(dx, dz) || 1;
-            g.position.x += dx / d * 0.25 * s; g.position.z += dz / d * 0.25 * s;
+        }
+        function nouvellePlace() {
+            const clair = camPos.x > porteX();
+            const x0 = clair ? -2 : X1 + 0.6, x1 = clair ? 2 : X0 - 0.6, z0 = clair ? -1.9 : Z0 + 0.6, z1 = clair ? 1.6 : Z1 - 0.6;
+            let x = lunaX, z = lunaZ;
+            for (let i = 0; i < 40; i++) {
+                const a = Math.random() * Math.PI * 2, d = 1.3 + Math.random() * 1.1;
+                const px = camPos.x + Math.cos(a) * d, pz = camPos.z + Math.sin(a) * d;
+                if (px > x0 && px < x1 && pz > z0 && pz < z1 && Math.hypot(px - lunaX, pz - lunaZ) > 1) { x = px; z = pz; break; }
+            }
+            return [x, z];
+        }
+        function teleporter(dt) {
+            if (tp < 0) return;
+            tp += dt;
+            if (tp < TP_DUREE) return;
+            tp = -1;
+            const p = nouvellePlace();
+            lunaX = p[0]; lunaZ = p[1];
+            if (luna.tourneNet) luna.tourneNet(Math.atan2(camPos.x - lunaX, camPos.z - lunaZ));
+            holder.visible = true;
+            bouffee(lunaX, lunaZ);
         }
         // le geste du joueur la vise-t-il ? (un cylindre autour d'elle, à portée de main)
         function toucher(ray) {
-            if (!holder.visible || !luna.ready || arrivee >= 0) return false;
+            if (!holder.visible || !luna.ready || arrivee >= 0 || tp >= 0) return false;
             const o = ray.origin, d = ray.direction, l = d.x * d.x + d.z * d.z;
             if (l < 1e-6) return false;
             const t = ((lunaX - o.x) * d.x + (lunaZ - o.z) * d.z) / l;
             const y = o.y + d.y * t;
             if (t <= 0 || t > 2.2 || y < 0 || y > 2.05 || Math.hypot(o.x + d.x * t - lunaX, o.z + d.z * t - lunaZ) > 0.38) return false;
-            if (esquive < 0) { esquive = 0; sens = (o.x + d.x * t - lunaX) * -d.z + (o.z + d.z * t - lunaZ) * d.x > 0 ? 1 : -1; }
+            tp = 0; bouffee(lunaX, lunaZ); holder.visible = false;
             return true;
         }
         function placerLuna() {
@@ -2903,6 +2974,7 @@ void main() {
                     if (o.isSkinnedMesh) { yeuxSeuls(o.material); peaux.push(o.material); }
                     else o.visible = false;              // le couteau : pas dans cette scène
                 });
+                donnerFlacon();
                 if (tete) {                                  // sa pose de départ : on repère « haut » et « droite » de sa tête
                     holder.updateMatrixWorld(true);
                     const inv = tete.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -2915,7 +2987,8 @@ void main() {
             else if (dialogue) suivre(dt);
             placerLuna();
             luna.update(dt);                                 // fait vivre ses animations
-            esquiver(dt);
+            teleporter(dt);
+            tenirFlacon();
             endormir(dt);
             bougerFumee(dt);
             if (tete && yeux) {
