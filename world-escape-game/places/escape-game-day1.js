@@ -2806,47 +2806,69 @@ void main() {
             clair += ((lunaX > -W / 2 - 0.25 ? 1 : 0) - clair) * Math.min(1, dt * 6);
             peaux.forEach(m => m.color.setScalar(0.04 + 0.96 * clair));
             uOeil.value = 1 - clair;
+            teintes.forEach(t => t.m.color.copy(t.c).multiplyScalar(0.3 + 0.55 * clair));   // pas de flacon qui brille
         }
         // ── son vaporisateur : dans sa main droite dès qu'elle apparaît
         const DOIGTS_DROITS = ['index', 'middle', 'ring', 'pinky'];
         const monde = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };
         const travers = c => monde(os[c + 'handpinky1']).sub(monde(os[c + 'handindex1'])).normalize();   // de l'index au petit doigt
-        function donnerFlacon() {
-            const main = os.righthand;
-            if (!main || !os.righthandmiddle1 || !os.righthandindex1 || !os.righthandpinky1) return;
-            const g = new THREE.Group();
-            const piece = (geo, color, x, y, z, extra) => {
-                const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ color: color }, extra || {})));
-                m.position.set(x, y, z); m.frustumCulled = false; g.add(m); return m;
-            };
-            piece(new THREE.SphereGeometry(0.038, 18, 14), 0x8a5fd0, 0, 0, 0, { transparent: true, opacity: 0.85 }).scale.y = 1.15;   // le verre violet
-            piece(new THREE.SphereGeometry(0.017, 12, 10), 0xe6dcf5, 0, -0.008, 0);                          // la brume dedans
-            piece(new THREE.CylinderGeometry(0.014, 0.018, 0.028, 14), 0xc9a24e, 0, 0.052, 0);               // le col en laiton
-            piece(new THREE.CylinderGeometry(0.005, 0.005, 0.04, 8), 0xc9a24e, 0, 0.066, 0.018).rotation.x = Math.PI / 2;   // le bec
-            piece(new THREE.SphereGeometry(0.018, 12, 10), 0x7a1730, 0, 0.066, -0.035);                      // la poire de velours
-            const bec = new THREE.Object3D(); bec.position.set(0, 0.066, 0.042); g.add(bec); g.userData.bec = bec;
-            holder.updateMatrixWorld(true);
-            const ici = monde(main), axe = monde(os.righthandmiddle1).sub(ici).normalize();
+        const teintes = [];                                  // couleurs du flacon, assombries selon la lumière de la pièce
+        let prise = 0.03;                                    // longueur d'une phalange : règle la taille du flacon
+        function creux() {                                   // repères de la main : poignet, axe des doigts, travers, paume
+            const main = os.righthand, ici = monde(main), jointure = monde(os.righthandmiddle1);
+            const axe = jointure.clone().sub(ici).normalize();
             const large = travers('right').projectOnPlane(axe).normalize();
             const paume = new THREE.Vector3().crossVectors(axe, large).normalize();
-            const haut = large.clone().negate(), cote = new THREE.Vector3().crossVectors(haut, axe);
-            const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(cote, haut, axe));
-            g.quaternion.copy(main.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
-            g.position.copy(main.worldToLocal(ici.addScaledVector(axe, 0.075).addScaledVector(paume, 0.042)));
-            const ws = main.getWorldScale(new THREE.Vector3()); g.scale.setScalar(1 / ws.x);
-            main.add(g); flacon = g;
+            return { main: main, axe: axe, large: large, paume: paume, jointure: jointure };
         }
-        function tenirFlacon() {                             // les doigts se referment dessus
+        function donnerFlacon() {
+            if (!os.righthand || !os.righthandmiddle1 || !os.righthandmiddle2 || !os.righthandindex1 || !os.righthandpinky1) return;
+            const g = new THREE.Group();
+            holder.updateMatrixWorld(true);
+            const c = creux();
+            prise = monde(os.righthandmiddle2).distanceTo(c.jointure);
+            const r = prise * 0.62, h = prise * 2.5;         // une fiole fine : les doigts en font le tour
+            const piece = (geo, color, x, y, z, extra) => {
+                const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ color: color }, extra || {})));
+                m.position.set(x, y, z); m.frustumCulled = false; g.add(m);
+                teintes.push({ m: m.material, c: m.material.color.clone() }); return m;
+            };
+            piece(new THREE.CylinderGeometry(r, r, h, 18), 0x6b4a9c, 0, 0, 0);                               // le verre
+            piece(new THREE.CylinderGeometry(r * 0.55, r * 0.75, r * 0.9, 14), 0x8f7038, 0, h / 2 + r * 0.45, 0);   // le col en laiton
+            piece(new THREE.CylinderGeometry(r * 0.2, r * 0.2, r * 1.6, 8), 0x8f7038, 0, h / 2 + r, r * 0.7).rotation.x = Math.PI / 2;   // le bec
+            const poire = piece(new THREE.SphereGeometry(r * 0.75, 12, 10), 0x5c1426, 0, h / 2 + r, -r * 1.2);
+            g.userData.poire = poire;
+            const bec = new THREE.Object3D(); bec.position.set(0, h / 2 + r, r * 1.6); g.add(bec); g.userData.bec = bec;
+            const haut = c.large.clone().negate(), cote = new THREE.Vector3().crossVectors(haut, c.axe);
+            const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(cote, haut, c.axe));
+            g.quaternion.copy(c.main.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+            // au milieu de la prise : juste devant les jointures, contre la paume
+            g.position.copy(c.main.worldToLocal(c.jointure.clone().addScaledVector(c.axe, prise * 0.2).addScaledVector(c.paume, prise * 0.85)));
+            const ws = c.main.getWorldScale(new THREE.Vector3()); g.scale.setScalar(1 / ws.x);
+            c.main.add(g); flacon = g;
+        }
+        function tenirFlacon() {                             // chaque image : les doigts s'enroulent autour de la fiole
             if (!flacon) return;
-            DOIGTS_DROITS.forEach(n => [1, 2, 3].forEach(i => {
-                const f = os['righthand' + n + i];
-                if (!f) return;
-                const u = f.userData;
-                if (u.set && f.quaternion.equals(u.set)) f.quaternion.copy(u.base);
-                u.base = f.quaternion.clone();
-                f.rotateX(i === 1 ? 0.35 : 0.6);
-                u.set = f.quaternion.clone();
-            }));
+            holder.updateMatrixWorld(true);
+            const c = creux();
+            const vers = angle => c.axe.clone().multiplyScalar(Math.cos(angle)).addScaledVector(c.paume, Math.sin(angle));
+            DOIGTS_DROITS.forEach(n => {
+                const a = os['righthand' + n + '1'], b = os['righthand' + n + '2'], d = os['righthand' + n + '3'];
+                if (!a || !b || !d) return;
+                viser(a, b, monde(a).addScaledVector(vers(0.55), 0.1), 1);
+                viser(b, d, monde(b).addScaledVector(vers(1.6), 0.1), 1);
+                const u = d.userData;                        // le bout du doigt se replie aussi
+                if (u.set && d.quaternion.equals(u.set)) d.quaternion.copy(u.base);
+                u.base = d.quaternion.clone();
+                tourner(d, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(c.axe, c.paume).normalize(), 0.7));
+                u.set = d.quaternion.clone();
+            });
+            const p1 = os.righthandthumb1, p2 = os.righthandthumb2, p3 = os.righthandthumb3;
+            if (p1 && p2 && p3) {                            // le pouce passe de l'autre côté
+                const centre = monde(flacon);
+                viser(p1, p2, centre.clone().addScaledVector(c.large, -prise * 0.5).addScaledVector(c.paume, prise * 0.7), 1);
+                viser(p2, p3, centre.clone().addScaledVector(c.axe, prise * 0.9).addScaledVector(c.paume, prise * 0.5), 1);
+            }
         }
         // ── à la fin : la main droite présente le vaporisateur et presse ; la gauche couvre tes yeux, paume vers toi
         function plier(a, b, c, but, coude) {                // épaule, coude, poignet : le poignet atteint « but »
@@ -2900,7 +2922,7 @@ void main() {
             bras('left', yeux, doigts, new THREE.Vector3().crossVectors(devant, doigts), droite.clone().add(bas), doux((arrivee - 2.6) / 1.2));
             if (flacon) {
                 const presse = arrivee > 1 && arrivee < 3 ? Math.abs(Math.sin((arrivee - 1) * Math.PI * 1.5)) : 0;
-                flacon.children[4].scale.setScalar(1 - 0.35 * presse);       // elle presse la poire
+                flacon.userData.poire.scale.setScalar(1 - 0.35 * presse);       // elle presse la poire
                 prochaine -= dt;
                 if (arrivee > 1 && arrivee < 3.4 && prochaine <= 0) {
                     prochaine = 0.06;
@@ -2916,16 +2938,49 @@ void main() {
                 souffler(ici, ici.clone());
             }
         }
+        // une place est libre si on y voit le sol (ni bureau, ni table, ni porte) et si rien ne la sépare de toi
+        function placeLibre(px, pz) {
+            const scene = group.parent, solides = [];
+            scene.updateMatrixWorld(true);
+            scene.traverseVisible(o => {
+                if (!o.isMesh || o.isSkinnedMesh) return;
+                for (let p = o; p; p = p.parent) if (p === holder) return;
+                solides.push(o);
+            });
+            const ray = new THREE.Raycaster(), bas = new THREE.Vector3(0, -1, 0);
+            const points = [[0, 0]];
+            for (let i = 0; i < 8; i++) points.push([Math.cos(i * Math.PI / 4) * 0.33, Math.sin(i * Math.PI / 4) * 0.33]);
+            for (const d of points) {                        // tout autour d'elle, la première chose dessous doit être le sol
+                ray.set(new THREE.Vector3(px + d[0], 2.35, pz + d[1]), bas); ray.far = 2.5;
+                const h = ray.intersectObjects(solides, false)[0];
+                if (h && h.point.y > 0.1) return false;
+            }
+            for (const y of [0.4, 0.9, 1.4]) {               // rien de fin (porte, cadre) à portée de sa robe
+                for (let i = 0; i < 24; i++) {
+                    const dir = new THREE.Vector3(Math.cos(i * Math.PI / 12), 0, Math.sin(i * Math.PI / 12));
+                    ray.set(new THREE.Vector3(px, y, pz), dir); ray.far = 0.4;
+                    if (ray.intersectObjects(solides, false).length) return false;
+                    ray.set(new THREE.Vector3(px, y, pz).addScaledVector(dir, 0.4), dir.clone().negate());
+                    if (ray.intersectObjects(solides, false).length) return false;
+                }
+            }
+            for (const y of [0.5, 1.1, 1.5]) {               // aucun mur ni meuble entre elle et toi
+                const but = new THREE.Vector3(px, y, pz), de = new THREE.Vector3(camPos.x, y, camPos.z);
+                const v = but.clone().sub(de), l = v.length();
+                ray.set(de, v.normalize()); ray.far = l + 0.3;
+                if (ray.intersectObjects(solides, false).length) return false;
+            }
+            return true;
+        }
         function nouvellePlace() {
             const clair = camPos.x > porteX();
-            const x0 = clair ? -2 : X1 + 0.6, x1 = clair ? 2 : X0 - 0.6, z0 = clair ? -1.9 : Z0 + 0.6, z1 = clair ? 1.6 : Z1 - 0.6;
-            let x = lunaX, z = lunaZ;
-            for (let i = 0; i < 40; i++) {
-                const a = Math.random() * Math.PI * 2, d = 1.3 + Math.random() * 1.1;
+            const x0 = clair ? -1.7 : X1 + 0.6, x1 = clair ? 2 : X0 - 0.6, z0 = clair ? -1.9 : Z0 + 0.6, z1 = clair ? 1.6 : Z1 - 0.6;
+            for (let i = 0; i < 80; i++) {
+                const a = Math.random() * Math.PI * 2, d = 1.1 + Math.random() * 1.3;
                 const px = camPos.x + Math.cos(a) * d, pz = camPos.z + Math.sin(a) * d;
-                if (px > x0 && px < x1 && pz > z0 && pz < z1 && Math.hypot(px - lunaX, pz - lunaZ) > 1) { x = px; z = pz; break; }
+                if (px > x0 && px < x1 && pz > z0 && pz < z1 && Math.hypot(px - lunaX, pz - lunaZ) > 0.8 && placeLibre(px, pz)) return [px, pz];
             }
-            return [x, z];
+            return [lunaX, lunaZ];                           // aucune place libre : elle revient où elle était
         }
         function teleporter(dt) {
             if (tp < 0) return;
