@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { buildTheatre } from './theatre.js';
+import { createLuna, lunaDialog } from '../engine/luna-core.js';
 
 const W = 5, D = 5, H = 3;                    // taille de la pièce
 const MW = 1.4, MH = 2.3;                     // miroir en pied
@@ -389,7 +390,7 @@ function makeAvatar() {
   return g;
 }
 
-// ---------- menu : le bouton home et la fin du jour mènent ici ----------
+// ---------- menu : le bouton home mène ici ----------
 // en local : l'index.html du dossier qui contient world-escape-game
 const LOCAL = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.|\[::1\])/.test(location.hostname);
 const MENU_URL = LOCAL ? new URL('../../index.html', import.meta.url).href : 'https://pioupioucoder.github.io/Illusion/';
@@ -402,7 +403,7 @@ const MENU_URL = LOCAL ? new URL('../../index.html', import.meta.url).href : 'ht
 // ---------- cadenas à 6 molettes ----------
 const DOOR_CODE = '120300';
 const LOCK_CSS = `
-#esc-lock,#esc-end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;user-select:none;-webkit-user-select:none}
+#esc-lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;user-select:none;-webkit-user-select:none}
 #esc-lock{z-index:60;background:radial-gradient(circle,rgba(40,24,14,.88),rgba(0,0,0,.95));touch-action:none}
 #esc-lock .x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;width:44px;height:44px;border-radius:50%;border:1px solid #b08a3e;background:#160d08;color:#f4ead0;font-size:20px;cursor:pointer}
 #esc-lock .pad{position:relative;width:min(380px,94vw);padding-top:150px}
@@ -420,7 +421,6 @@ const LOCK_CSS = `
 #esc-lock .w b{display:block;height:44px;line-height:44px;text-align:center;font-size:30px;color:#17120c;text-shadow:0 1px 0 #fff9;transform:scaleY(.65);opacity:.7}
 #esc-lock .w b:nth-child(2){transform:none;opacity:1;font-size:36px}
 #esc-lock .screw{position:absolute;bottom:14px;width:13px;height:13px;border-radius:50%;background:linear-gradient(45deg,#0000 42%,#3a2808 43% 57%,#0000 58%),radial-gradient(#f3dc97,#7a5a1e)}
-#esc-end{z-index:100;background:#000;color:#f4ead0;font-size:clamp(34px,9vw,72px);opacity:0;transition:opacity 1.4s}
 `;
 let lockSound = null;
 function clickSound(freq, dur) {
@@ -431,23 +431,6 @@ function clickSound(freq, dur) {
     v.gain.setValueAtTime(0.07, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(v); v.connect(lockSound.destination); o.start(t); o.stop(t + dur);
   } catch (e) {}
-}
-// si le jeu est affiché dans un cadre, on change toute la page
-function goMenu() {
-  try { window.top.location.href = MENU_URL; } catch (e) { window.location.href = MENU_URL; }
-}
-function endOfDay() {
-  const end = document.createElement('div'); end.id = 'esc-end'; end.textContent = 'end of Day 1';
-  document.body.appendChild(end);
-  setTimeout(() => { end.style.opacity = '1'; }, 30);
-  const home = document.createElement('button');
-  home.textContent = 'Home';
-  home.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8% + env(safe-area-inset-bottom,0px));font:20px Georgia,serif;letter-spacing:.2em;color:#f4ead0;background:none;border:1px solid #b08a3e;border-radius:6px;padding:14px 34px;cursor:pointer';
-  home.onclick = goMenu;
-  end.appendChild(home);
-  if (document.pointerLockElement) document.exitPointerLock();
-  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(t => end.addEventListener(t, e => e.stopPropagation()));
-  setTimeout(goMenu, 6000);
 }
 let lockBox = null, lockKey = null;
 window.addEventListener('keydown', e => { if (lockKey) { e.stopImmediatePropagation(); lockKey(e); } }, true);
@@ -511,6 +494,787 @@ function showPadlock(onOpen) {
   wheels[0].focus();
 }
 
+// ---------- la chambre sombre derrière la porte (inscriptions reprises de floor6.js) ----------
+function buildDarkRoom(scene, o) {
+    const W = o.W, H = o.H, DW = o.DW, DH = o.DH;
+    const L = 12, D = 9;
+    const Z0 = -2.5, Z1 = Z0 + D, CZ = (Z0 + Z1) / 2;   // agrandie vers +z : le reflet du miroir ne la traverse pas                          // profondeur et largeur
+    const X0 = -W / 2 - 0.1, X1 = X0 - L, CX = (X0 + X1) / 2;
+    const WALL_H = H;
+    const group = new THREE.Group();
+    scene.add(group);
+    const surfMats = [];
+        // ── Générateur pseudo-aléatoire (mêmes inscriptions à chaque partie)
+        function rng(seed) {
+            let a = seed >>> 0;
+            return function() {
+                a = (a + 0x6D2B79F5) >>> 0;
+                let t = a;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+        const COLS = ['#b3001b', '#cf0f22', '#e8202f', '#8f0012', '#5a0009', '#ff3040', '#d4152a'];
+        const FONT = '"Segoe Script","Bradley Hand","Brush Script MT","Comic Sans MS",cursive';
+        const pick = function(r, arr) { return arr[(r() * arr.length) | 0]; };
+
+        // ── Briques de dessin
+        let CUR = null;   // { list, ctx } : coulures de la surface en cours, dessinées sur un calque à part (animé par un shader)
+        function addDrip(x, y, dx, len, lw, col) {
+            CUR.list.push({ x: x, y: y, dx: dx, len: len, lw: lw });
+            const c = CUR.ctx;                    // même dessin que les anciennes coulures : trait de la couleur de la lettre + goutte ronde au bout
+            c.save();
+            c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'butt';
+            c.beginPath(); c.moveTo(x, y); c.lineTo(x + dx, y + len); c.stroke();
+            c.beginPath(); c.arc(x + dx, y + len, lw * 0.85, 0, Math.PI * 2); c.fill();
+            c.restore();
+        }
+        function drip(ctx, x, y, size, col, r) {
+            const len = size * (0.4 + r() * 2.6);
+            const lw = Math.max(2, size * (0.03 + r() * 0.04));
+            const dx = (r() - 0.5) * lw * 0.6;
+            if (CUR) { addDrip(x, y, dx, len, lw, col); return; }
+            ctx.save();
+            ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + len); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x + dx, y + len, lw * 0.85, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+        function splat(ctx, x, y, rad, col, r) {
+            ctx.save();
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+            const n = 6 + ((r() * 8) | 0);
+            for (let i = 0; i < n; i++) {
+                const a = r() * Math.PI * 2, d = rad * (1.2 + r() * 3.2);
+                ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rad * (0.12 + r() * 0.35), 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+        function zigzag(ctx, x, y, len, size, ang, col, r) {
+            ctx.save();
+            ctx.translate(x, y); ctx.rotate(ang);
+            ctx.strokeStyle = col; ctx.lineWidth = size * 0.05; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            const n = 8 + ((r() * 8) | 0);
+            for (let i = 1; i <= n; i++) ctx.lineTo(len * i / n, (i % 2 ? -1 : 1) * size * (0.1 + r() * 0.25));
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Une lettre tremblante (légèrement tournée, étirée, décalée)
+        function glyph(ctx, ch, w, size, r, mode) {
+            ctx.save();
+            ctx.translate(0, (r() - 0.5) * size * 0.14);
+            ctx.rotate((r() - 0.5) * 0.35);
+            ctx.scale(1, 0.9 + r() * 0.3);
+            if (mode === 'thin') {
+                ctx.lineWidth = Math.max(1, size * 0.022); ctx.strokeText(ch, -w / 2, 0);
+            } else {
+                ctx.lineWidth = size * 0.045;
+                ctx.fillText(ch, -w / 2, 0);
+                ctx.strokeText(ch, -w / 2, 0);
+                if (mode === 'double') { ctx.translate(size * 0.025, size * 0.02); ctx.fillText(ch, -w / 2, 0); }
+            }
+            ctx.restore();
+        }
+
+        // Écrit un texte centré en (cx, cy). o.mode : 'fill' | 'thin' | 'double'
+        function scrawl(S, text, cx, cy, size, ang, col, o) {
+            const ctx = S.ctx, r = S.r;
+            ctx.save();
+            ctx.font = 'bold ' + size + 'px ' + FONT;
+            ctx.textBaseline = 'alphabetic';
+            const total = ctx.measureText(text).width * 0.92;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            const ox = cx - (ca * total / 2 + sa * 0.3 * size), oy = cy - (sa * total / 2 - ca * 0.3 * size);
+            ctx.translate(ox, oy);
+            ctx.rotate(ang);
+            ctx.globalAlpha = o.alpha || 1;
+            ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineJoin = 'round';
+            ctx.shadowColor = col; ctx.shadowBlur = o.mode === 'thin' ? 0 : size * 0.05;
+            let x = 0;
+            const drips = [];
+            for (const ch of text) {
+                const w = ctx.measureText(ch).width;
+                ctx.save();
+                ctx.translate(x + w / 2, 0);
+                glyph(ctx, ch, w, size, r, o.mode);
+                ctx.restore();
+                if (ch !== ' ' && o.drips && r() < 0.38) drips.push([x + w * (0.2 + r() * 0.6), size * 0.08]);
+                x += w * (0.85 + r() * 0.2);
+            }
+            if (o.strike && r() < o.strike) {             // trait rageur à travers le texte
+                ctx.shadowBlur = 0; ctx.lineWidth = size * 0.05; ctx.lineCap = 'round';
+                ctx.beginPath();
+                const yy = -size * 0.25 + r() * size * 0.4;
+                ctx.moveTo(-size * 0.1, yy);
+                for (let i = 1; i <= 7; i++) ctx.lineTo(x * i / 7, yy + (r() - 0.5) * size * 0.2);
+                ctx.stroke();
+            }
+            ctx.restore();
+            drips.forEach(function(d) {   // les coulures tombent toujours vers le bas du mur
+                drip(ctx, ox + ca * d[0] - sa * d[1], oy + sa * d[0] + ca * d[1], size * 0.8, col, r);
+            });
+            return total;
+        }
+
+        // Place un texte sans trop chevaucher les autres (un léger chevauchement reste possible)
+        function putText(S, text, sizeM, o) {
+            o = o || {};
+            const r = S.r, size = sizeM * S.ppm;
+            S.ctx.save(); S.ctx.font = 'bold ' + size + 'px ' + FONT;
+            const w = S.ctx.measureText(text).width * 0.92;
+            S.ctx.restore();
+            const rad = Math.hypot(w, size * 1.15) / 2 * 0.8;
+            const ang = o.ang !== undefined ? o.ang : (S.free ? r() * Math.PI * 2 : (r() - 0.5) * 0.5);
+            let cx = o.x, cy = o.y;
+            if (cx === undefined) {
+                let ok = false;
+                for (let t = 0; t < 70 && !ok; t++) {
+                    cx = r() * S.W; cy = r() * S.H;
+                    ok = S.fits(cx, cy, rad);
+                }
+                if (!ok) return false;
+            }
+            scrawl(S, text, cx, cy, size, ang, o.col || pick(r, COLS), {
+                mode: o.mode || 'fill', alpha: o.alpha, drips: o.drips !== undefined ? o.drips : S.gravity, strike: o.strike !== undefined ? o.strike : 0.25
+            });
+            S.placed.push({ x: cx, y: cy, r: rad });
+            return true;
+        }
+
+        const PHRASES = ['I love you', 'I love you', 'Zephyr', 'Zephyr', 'I love Zephyr', 'I love you Zephyr'];
+        // Remplit les espaces libres : surtout du petit/moyen texte lisible, quelques gros
+        function fillTexts(S, n, minM, maxM) {
+            const r = S.r;
+            for (let i = 0; i < n; i++) {
+                const sz = minM + (maxM - minM) * Math.pow(r(), 2.2);
+                const q = r();
+                putText(S, pick(r, PHRASES), sz, { mode: q < 0.65 ? 'fill' : q < 0.85 ? 'thin' : 'double', alpha: 0.72 + r() * 0.28 });
+            }
+        }
+
+        function heart(S, x, y, s, col) {
+            const ctx = S.ctx, r = S.r;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate((r() - 0.5) * 0.25);
+            ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.shadowColor = col; ctx.shadowBlur = s * 0.04;
+            for (let p = 0; p < 4; p++) {                 // repassé plusieurs fois, comme au feutre
+                ctx.lineWidth = s * (0.035 + r() * 0.03);
+                ctx.beginPath();
+                for (let i = 0; i <= 48; i++) {
+                    const t = i / 48 * Math.PI * 2;
+                    const hx = 16 * Math.pow(Math.sin(t), 3);
+                    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    const px = hx / 17 * s * 0.5 + (r() - 0.5) * s * 0.03, py = hy / 17 * s * 0.5 + (r() - 0.5) * s * 0.03;
+                    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+                }
+                ctx.stroke();
+            }
+            ctx.lineWidth = s * 0.04;                     // une estafilade en travers
+            ctx.beginPath();
+            ctx.moveTo(-s * 0.55, -s * 0.3);
+            for (let i = 1; i <= 6; i++) ctx.lineTo(-s * 0.55 + s * 1.1 * i / 6, -s * 0.3 + s * 0.7 * i / 6 + (r() - 0.5) * s * 0.1);
+            ctx.stroke();
+            ctx.restore();
+            S.placed.push({ x: x, y: y, r: s * 0.55 });
+            if (S.gravity) for (let i = 0; i < 3; i++) drip(ctx, x + (r() - 0.5) * s * 0.3, y + s * 0.4, s * 0.5, col, r);
+        }
+
+        // Main : paume étroite, quatre doigts effilés avec leurs plis, pouce, traînée du bras
+        // et du sang qui coule des bouts de doigts. mirror = main inversée.
+        function hand(S, x, y, s, ang, col, mirror) {
+            const ctx = S.ctx, r = S.r;
+            const ca = Math.cos(ang), sa = Math.sin(ang), mx = mirror ? -1 : 1;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(ang);
+            if (mirror) ctx.scale(-1, 1);
+            ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.shadowColor = col; ctx.shadowBlur = s * 0.025;
+
+            // traînée du poignet / de l'avant-bras vers le bas
+            const g = ctx.createLinearGradient(0, s * 0.45, 0, s * 1.8);
+            g.addColorStop(0, col); g.addColorStop(1, 'rgba(120,0,16,0)');
+            ctx.save();
+            ctx.globalAlpha = 0.6; ctx.fillStyle = g; ctx.shadowBlur = 0;
+            ctx.beginPath(); ctx.moveTo(-0.15 * s, 0.45 * s); ctx.lineTo(0.15 * s, 0.45 * s);
+            ctx.lineTo(0.2 * s, 1.8 * s); ctx.lineTo(-0.2 * s, 1.8 * s); ctx.fill();
+            ctx.restore();
+
+            // paume
+            ctx.beginPath();
+            ctx.moveTo(-0.14 * s, 0.62 * s);
+            ctx.bezierCurveTo(-0.27 * s, 0.4 * s, -0.27 * s, 0.1 * s, -0.24 * s, -0.08 * s);
+            ctx.lineTo(0.24 * s, -0.08 * s);
+            ctx.bezierCurveTo(0.29 * s, 0.1 * s, 0.24 * s, 0.4 * s, 0.14 * s, 0.62 * s);
+            ctx.closePath(); ctx.fill();
+
+            // doigt effilé : base (x0,y0), longueur, largeur base → bout, inclinaison
+            function finger(x0, y0, len, w0, w1, bend) {
+                const tx = x0 + bend * len, ty = y0 - len;
+                ctx.beginPath();
+                ctx.moveTo(x0 - w0 / 2, y0);
+                ctx.quadraticCurveTo((x0 + tx) / 2 - w0 / 2 * 0.9, (y0 + ty) / 2, tx - w1 / 2, ty);
+                ctx.arc(tx, ty, w1 / 2, Math.PI, 0, false);
+                ctx.quadraticCurveTo((x0 + tx) / 2 + w0 / 2 * 0.9, (y0 + ty) / 2, x0 + w0 / 2, y0);
+                ctx.closePath(); ctx.fill();
+                return [tx, ty];
+            }
+            // index, majeur, annulaire, auriculaire
+            const spec = [[0.175, 0.52, 0.1, 0.07, 0.05], [0.065, 0.6, 0.1, 0.07, 0.02], [-0.05, 0.55, 0.095, 0.068, -0.03], [-0.165, 0.42, 0.085, 0.06, -0.08]];
+            const tips = [];
+            spec.forEach(function(f) {
+                const len = f[1] * s * (0.96 + r() * 0.08), bend = f[4] + (r() - 0.5) * 0.06;
+                const t = finger(f[0] * s, -0.06 * s, len, f[2] * s, f[3] * s, bend);
+                tips.push(t);
+            });
+            // pouce, plus court et plus large, écarté
+            const th = finger(0.2 * s, 0.34 * s, 0.4 * s, 0.12 * s, 0.09 * s, 0.62);
+            tips.push(th);
+
+            // plis des doigts et lignes de la paume : traits sombres (sang qui a séché dans les creux)
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(55,0,8,0.55)'; ctx.lineWidth = s * 0.011;
+            spec.forEach(function(f, i) {
+                [0.33, 0.66].forEach(function(q) {
+                    const cx = f[0] * s + f[4] * f[1] * s * q, cy = -0.06 * s - f[1] * s * q, w = f[2] * s * 0.36;
+                    ctx.beginPath(); ctx.moveTo(cx - w, cy); ctx.quadraticCurveTo(cx, cy + s * 0.012, cx + w, cy); ctx.stroke();
+                });
+            });
+            ctx.beginPath(); ctx.moveTo(-0.2 * s, 0.1 * s); ctx.quadraticCurveTo(0, 0.2 * s, 0.22 * s, 0.05 * s); ctx.stroke();   // ligne de cœur
+            ctx.beginPath(); ctx.moveTo(0.08 * s, 0.04 * s); ctx.quadraticCurveTo(0.0 * s, 0.28 * s, 0.1 * s, 0.5 * s); ctx.stroke(); // ligne de vie
+            ctx.restore();
+
+            // du sang coule des bouts de doigts (en repère mur : toujours vers le bas)
+            if (S.gravity) {
+                tips.forEach(function(t, i) {
+                    if (r() < 0.75) {
+                        const lx = t[0] * mx;
+                        drip(ctx, x + ca * lx - sa * t[1], y + sa * lx + ca * t[1], s * (0.45 + r() * 0.5), col, r);
+                    }
+                });
+                drip(ctx, x + ca * 0.05 * s * mx - sa * 0.6 * s, y + sa * 0.05 * s * mx + ca * 0.6 * s, s * 0.9, col, r);   // poignet
+            }
+            S.placed.push({ x: x, y: y - 0.05 * s, r: 0.8 * s });
+        }
+
+        function eye(S, x, y, s, col) {
+            const ctx = S.ctx, r = S.r;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.shadowColor = col; ctx.shadowBlur = s * 0.04;
+            for (let p = 0; p < 3; p++) {
+                const j = (r() - 0.5) * s * 0.08;
+                ctx.lineWidth = s * (0.035 + r() * 0.03);
+                ctx.beginPath(); ctx.moveTo(-s, j);
+                ctx.quadraticCurveTo(0, -s * 0.8 + j, s, j);
+                ctx.quadraticCurveTo(0, s * 0.8 + j, -s, j);
+                ctx.stroke();
+            }
+            ctx.lineWidth = s * 0.05;
+            ctx.beginPath(); ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, s * 0.17, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = s * 0.035;
+            for (let i = 0; i < 9; i++) {                 // cils
+                const a = -Math.PI * (0.15 + 0.7 * i / 8);
+                ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.55);
+                ctx.lineTo(Math.cos(a) * s * 1.1, Math.sin(a) * s * 0.85); ctx.stroke();
+            }
+            ctx.restore();
+            S.placed.push({ x: x, y: y, r: s * 1.1 });
+            if (S.gravity) { drip(ctx, x - s * 0.1, y + s * 0.5, s * 0.9, col, r); drip(ctx, x + s * 0.3, y + s * 0.45, s * 0.6, col, r); }
+        }
+
+        function tally(S, x, y, s, groups, col) {         // traits de comptage : combien de jours ?
+            const ctx = S.ctx, r = S.r;
+            ctx.save();
+            ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineWidth = s * 0.07;
+            ctx.shadowColor = col; ctx.shadowBlur = s * 0.04;
+            for (let g = 0; g < groups; g++) {
+                const gx = x + (g % 4) * s * 1.35, gy = y + Math.floor(g / 4) * s * 1.5;
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath(); ctx.moveTo(gx + i * s * 0.28, gy + (r() - 0.5) * s * 0.06);
+                    ctx.lineTo(gx + i * s * 0.28 + (r() - 0.5) * s * 0.06, gy + s); ctx.stroke();
+                }
+                ctx.beginPath(); ctx.moveTo(gx - s * 0.12, gy + s * 0.85); ctx.lineTo(gx + s * 0.95, gy + s * 0.12); ctx.stroke();
+            }
+            ctx.restore();
+            S.placed.push({ x: x + s * 2, y: y + s * 0.8, r: s * (1.5 + Math.min(groups, 4) * 0.2) });
+        }
+
+        // Le même texte recopié ligne après ligne, de plus en plus déglingué (« punition »)
+        function lines(S, text, cx, y0, rows, sizeM, col) {
+            const r = S.r, size = sizeM * S.ppm;
+            for (let i = 0; i < rows; i++) {
+                const m = i / (rows - 1 || 1);
+                const w = scrawl(S, text, cx + (r() - 0.5) * m * size * 1.2, y0 + i * size * 1.25, size * (1 + m * 0.35), (r() - 0.5) * m * 0.22, col,
+                    { mode: 'fill', alpha: 0.95 - m * 0.2, drips: i === rows - 1 || r() < 0.2, strike: 0.1 + m * 0.4 });
+                S.placed.push({ x: cx, y: y0 + i * size * 1.25, r: w / 2 * 0.8 });
+            }
+        }
+
+        // Texte en cercle / en spirale. r1 === r0 : cercle ; sinon spirale qui s'ouvre vers l'extérieur
+        function ringText(S, text, cx, cy, r0, r1, sizeM, col, turns) {
+            const ctx = S.ctx, r = S.r, size = sizeM * S.ppm;
+            ctx.save();
+            ctx.font = 'bold ' + size + 'px ' + FONT;
+            ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineJoin = 'round';
+            ctx.shadowColor = col; ctx.shadowBlur = size * 0.04;
+            let th = r() * 6.28, rad = r0 * S.ppm, i = 0;
+            const R0 = r0 * S.ppm, R1 = r1 * S.ppm, end = th + Math.PI * 2 * (turns || 1);
+            while (th < end && i < 2500) {
+                const ch = text[i % text.length]; i++;
+                const w = ctx.measureText(ch).width;
+                if (ch !== ' ') {
+                    ctx.save();
+                    ctx.translate(cx + Math.cos(th) * rad, cy + Math.sin(th) * rad);
+                    ctx.rotate(th + Math.PI / 2);
+                    glyph(ctx, ch, w, size, r, 'fill');
+                    ctx.restore();
+                }
+                const dth = (w * 0.9) / Math.max(rad, 1);
+                th += dth;
+                rad = R0 + (R1 - R0) * ((th - (end - Math.PI * 2 * (turns || 1))) / (Math.PI * 2 * (turns || 1)));
+            }
+            ctx.restore();
+            S.placed.push({ x: cx, y: cy, r: Math.max(R0, R1) });
+        }
+
+        // Pas nus de (x0,y0) à (x1,y1) (pixels), pied gauche / pied droit
+        function footprints(S, x0, y0, x1, y1, step, col, wob) {
+            const ctx = S.ctx, r = S.r, ppm = S.ppm;
+            const L = Math.hypot(x1 - x0, y1 - y0), n = Math.floor(L / step);
+            const hd = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(hd), ny = Math.cos(hd);
+            for (let i = 0; i <= n; i++) {
+                const t = i * step, side = i % 2 ? 1 : -1;
+                const off = side * 0.11 * ppm + Math.sin(i * 0.7) * wob * ppm;
+                const px = x0 + Math.cos(hd) * t + nx * off, py = y0 + Math.sin(hd) * t + ny * off;
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(hd + Math.PI / 2 + (r() - 0.5) * 0.25);
+                ctx.globalAlpha = 0.9 - (i / (n + 1)) * 0.45;   // l'empreinte s'estompe en s'éloignant
+                ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = ppm * 0.01;
+                ctx.beginPath(); ctx.ellipse(0, 0, 0.05 * ppm, 0.115 * ppm, 0, 0, Math.PI * 2); ctx.fill();     // plante
+                ctx.beginPath(); ctx.arc(0, 0.1 * ppm, 0.04 * ppm, 0, Math.PI * 2); ctx.fill();                  // talon
+                for (let f = 0; f < 5; f++) {
+                    ctx.beginPath();
+                    ctx.arc((f - 2) * 0.022 * ppm * side, -0.125 * ppm + Math.abs(f - 1) * 0.006 * ppm, (0.021 - f * 0.0016) * ppm, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+                S.placed.push({ x: px, y: py, r: 0.12 * ppm });
+            }
+        }
+
+        // Longues coulures qui partent du haut du mur (comme si ça avait coulé du plafond)
+        function streaks(S, n) {
+            const ctx = S.ctx, r = S.r;
+            for (let i = 0; i < n; i++) {
+                const x = r() * S.W, len = (0.3 + r() * 2.2) * S.ppm, lw = (0.012 + r() * 0.03) * S.ppm;
+                const col = pick(r, COLS);
+                addDrip(x, 0, (r() - 0.5) * lw, len, lw, col);
+            }
+        }
+
+        // ── Carte des coulures : chaque coulure est un trait vertical dont les canaux codent
+        //    R = avancement le long de la coulure (0 en haut → 1 au bout), G = retard de départ, B = vitesse.
+        //    Le shader la fait couler : elle s'allonge peu à peu, puis une goutte glisse sans fin le long du trait.
+        function renderDrips(S, holes) {
+            const c = document.createElement('canvas');
+            c.width = S.cw; c.height = S.ch;
+            const ctx = c.getContext('2d');
+            ctx.scale(1, S.ch / S.H);
+            S.drips.forEach(function(d) {
+                const vel = 0.04 + Math.random() * 0.1;                      // mètres par seconde
+                const rate = Math.min(0.3, Math.max(0.015, vel / Math.max(d.len / S.ppm, 0.05)));
+                const dB = Math.round(Math.random() * 255), rB = Math.round(rate / 0.3 * 255);
+                const g = ctx.createLinearGradient(0, d.y, 0, d.y + d.len);
+                g.addColorStop(0, 'rgb(0,' + dB + ',' + rB + ')');
+                g.addColorStop(1, 'rgb(255,' + dB + ',' + rB + ')');
+                ctx.strokeStyle = g; ctx.lineWidth = d.lw; ctx.lineCap = 'butt';
+                ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.dx, d.y + d.len); ctx.stroke();
+                ctx.fillStyle = 'rgb(255,' + dB + ',' + rB + ')';             // la goutte au bout
+                ctx.beginPath(); ctx.arc(d.x + d.dx, d.y + d.len, d.lw * 0.85, 0, Math.PI * 2); ctx.fill();
+            });
+            holes.forEach(function(h) { ctx.clearRect(h[0], h[1], h[2] - h[0], h[3] - h[1]); });
+            return flatTex(c);
+        }
+        function flatTex(c) {      // pas de mipmaps : les canaux codés ne doivent pas se mélanger
+            const tex = new THREE.CanvasTexture(c);
+            tex.generateMipmaps = false;
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            return tex;
+        }
+        const DRIP_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+        // dripColor = les coulures telles qu'elles étaient dessinées (couleur de la lettre, bout rond) ;
+        // dripInfo = avancement / retard / vitesse. On garde les couleurs d'origine telles quelles (pas de conversion).
+        const DRIP_FS = [
+            'uniform sampler2D dripColor; uniform sampler2D dripInfo; uniform float uTime; uniform float uOpacity; varying vec2 vUv;',
+            'void main(){',
+            '  vec4 c = texture2D(dripColor, vUv);',
+            '  vec4 d = texture2D(dripInfo, vUv);',
+            '  if (c.a < 0.02 || d.a < 0.02) discard;',
+            '  float p = d.r;',
+            '  float t0 = uTime - d.g * 8.0;',
+            '  float rate = max(d.b * 0.3, 0.012);',
+            '  float g = clamp(t0 * rate, 0.0, 1.0);',
+            '  if (t0 <= 0.0 || p > g) discard;',
+            '  float done = step(0.999, g);',
+            '  float cyc = fract(t0 * rate * 0.5 + fract(d.g * 37.1));',
+            '  float bead = done * smoothstep(0.06, 0.0, abs(p - cyc));',
+            '  float tip = (1.0 - done) * smoothstep(0.05, 0.0, g - p);',
+            '  vec3 col = mix(c.rgb, min(c.rgb * 1.3 + vec3(0.05, 0.02, 0.03), vec3(1.0)), 0.8 * (bead + tip));',
+            '  gl_FragColor = vec4(col, c.a * uOpacity);',
+            '}'
+        ].join('\n');
+        const dripMats = [];
+
+        // ── Une surface = un canvas. wm × hm en mètres ; spec.holes = [u0, v0, u1, v1] laissés vides ; spec.compose(S)
+        function makeSurface(wm, hm, cw, ch, seed, spec) {
+            const c = document.createElement('canvas');
+            c.width = cw; c.height = ch;
+            const ctx = c.getContext('2d');
+            const ppm = cw / wm;
+            ctx.scale(1, ch / (hm * ppm));             // on dessine en pixels « carrés »
+            const holes = (spec.holes || []).map(function(h) { return [h[0] * ppm, h[1] * ppm, h[2] * ppm, h[3] * ppm]; });
+            const S = {
+                ctx: ctx, r: rng(seed), W: cw, H: hm * ppm, ppm: ppm, free: !!spec.free, gravity: !spec.free,
+                cw: cw, ch: ch, placed: [], tol: 0.62,
+                fits: function(x, y, rad) {
+                    for (let i = 0; i < holes.length; i++) {
+                        const h = holes[i], pad = rad * 0.5;
+                        if (x > h[0] - pad && x < h[2] + pad && y > h[1] - pad && y < h[3] + pad) return false;
+                    }
+                    for (let i = 0; i < S.placed.length; i++) {
+                        const p = S.placed[i], dx = p.x - x, dy = p.y - y, m = (p.r + rad) * S.tol;
+                        if (dx * dx + dy * dy < m * m) return false;
+                    }
+                    return true;
+                }
+            };
+            const dcv = document.createElement('canvas');       // calque des coulures (mêmes dimensions)
+            dcv.width = cw; dcv.height = ch;
+            const dctx = dcv.getContext('2d');
+            dctx.scale(1, ch / (hm * ppm));
+            CUR = { list: [], ctx: dctx };
+            S.drips = CUR.list;
+            spec.compose(S);
+            CUR = null;
+            holes.forEach(function(h) { ctx.clearRect(h[0], h[1], h[2] - h[0], h[3] - h[1]); });
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 8;
+            let dripColor = null, dripInfo = null;
+            if (S.drips.length) {
+                holes.forEach(function(h) { dctx.clearRect(h[0], h[1], h[2] - h[0], h[3] - h[1]); });
+                dripColor = flatTex(dcv);
+                dripInfo = renderDrips(S, holes);
+            }
+            return { tex: tex, dripColor: dripColor, dripInfo: dripInfo };
+        }
+
+        function addSurface(w, h, cw, ch, seed, spec, px, py, pz, rx, ry) {
+            const res = makeSurface(w, h, cw, ch, seed, spec);
+            const mat = new THREE.MeshBasicMaterial({
+                map: res.tex, transparent: true, opacity: 0, depthWrite: false,
+                polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+            });
+            surfMats.push(mat);
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+            m.position.set(px, py, pz);
+            m.rotation.x = rx || 0;
+            m.rotation.y = ry || 0;
+            m.renderOrder = 5;
+            group.add(m);
+            if (res.dripInfo) {                      // calque des coulures animées, posé sur la même surface
+                const dm = new THREE.ShaderMaterial({
+                    uniforms: { dripColor: { value: res.dripColor }, dripInfo: { value: res.dripInfo }, uTime: { value: 0 }, uOpacity: { value: 0 } },
+                    vertexShader: DRIP_VS, fragmentShader: DRIP_FS, transparent: true, depthWrite: false,
+                    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+                });
+                dripMats.push(dm);
+                const dmesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dm);
+                dmesh.renderOrder = 6;
+                m.add(dmesh);
+            }
+        }
+
+        function scribbles(S, n) {
+            const r = S.r;
+            for (let i = 0; i < n; i++) zigzag(S.ctx, r() * S.W, r() * S.H, (0.4 + r() * 1.2) * S.ppm, 0.2 * S.ppm, S.free ? r() * 6.283 : (r() - 0.5) * 1.2, pick(r, COLS), r);
+        }
+        function splats(S, n, maxM) {
+            const r = S.r;
+            for (let i = 0; i < n; i++) splat(S.ctx, r() * S.W, r() * S.H, (0.01 + r() * maxM) * S.ppm, pick(r, COLS), r);
+        }
+
+
+        // ── La lumière de l'autre chambre : elle n'entre QUE par l'ouverture, et le battant fait de l'ombre.
+        const uAngle = { value: 0 };
+        const num = v => v.toFixed(4);
+        const FS = `
+uniform vec3 base; uniform float uAngle; varying vec3 vP;
+const float WX = ${num(-W / 2)}, HW = ${num(DW / 2)}, DOORH = ${num(DH)}, DOORW = ${num(DW)};
+// 1 si le rayon entre ce point et la lampe passe par la porte sans toucher le battant
+float ray(vec3 lamp) {
+  vec3 d = lamp - vP;
+  if (d.x <= 0.001) return 0.0;
+  vec3 q = vP + d * ((WX - vP.x) / d.x);
+  float open = smoothstep(-0.02, 0.02, HW - abs(q.z)) * smoothstep(-0.02, 0.02, DOORH - q.y) * step(0.0, q.y);
+  vec2 h = vec2(WX + 0.06, -HW), e = vec2(sin(uAngle), cos(uAngle)) * DOORW, s = d.xz;
+  float den = s.x * e.y - s.y * e.x;
+  if (abs(den) > 0.00001) {
+    vec2 w = h - vP.xz;
+    float t = (w.x * e.y - w.y * e.x) / den, u = (w.x * s.y - w.y * s.x) / den;
+    if (t > 0.0 && t < 1.0 && u > -0.03 && u < 1.03 && vP.y + d.y * t < DOORH + 0.02) return 0.0;
+  }
+  return open;
+}
+void main() {
+  float lit = 0.0;                       // plusieurs points de lampe = bords d'ombre doux
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+    lit += ray(vec3(0.0, 2.45 + float(i) * 0.14, float(j) * 0.16));
+  lit /= 9.0;
+  float openness = smoothstep(0.0, 0.5, uAngle);      // porte fermée : exactement 0
+  float fall = 1.0 / (1.0 + 0.09 * dot(vP - vec3(WX, 1.4, 0.0), vP - vec3(WX, 1.4, 0.0)));
+  vec3 warm = vec3(1.0, 0.78, 0.5);
+  vec3 col = base * (vec3(0.025) + warm * (lit * fall * 0.9 + openness * fall * 0.12));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+        const lightMat = hex => new THREE.ShaderMaterial({
+            uniforms: { base: { value: new THREE.Color(hex) }, uAngle: uAngle },
+            vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+            fragmentShader: FS
+        });
+        const wallMat = lightMat(0x6a5a4c), floorMat = lightMat(0x543423), ceilMat = lightMat(0x58504a);
+        const woodMat = lightMat(0x5a3220), trimMat = lightMat(0x341c10), brassMat = lightMat(0xc8a050);
+        // géométrie placée directement en coordonnées du monde (le shader en a besoin, même dans le miroir)
+        function solid(geo, mat, x, y, z, rx, ry) {
+            if (rx) geo.rotateX(rx);
+            if (ry) geo.rotateY(ry);
+            geo.translate(x, y, z);
+            const m = new THREE.Mesh(geo, mat);
+            group.add(m);
+            return m;
+        }
+        const plane = (w, h, mat, x, y, z, rx, ry) => solid(new THREE.PlaneGeometry(w, h), mat, x, y, z, rx, ry);
+        const box = (w, h, d, mat, x, y, z) => solid(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+        const P = Math.PI / 2;
+        plane(L, D, floorMat, CX, 0, CZ, -P, 0);
+        plane(L, D, ceilMat, CX, H, CZ, P, 0);
+        plane(L, H, wallMat, CX, H / 2, Z0, 0, 0);
+        plane(L, H, wallMat, CX, H / 2, Z1, 0, Math.PI);
+        plane(D, H, wallMat, X1, H / 2, CZ, 0, P);
+        // mur côté porte, avec l'ouverture
+        [[Z0, -DW / 2], [DW / 2, Z1]].forEach(s => plane(s[1] - s[0], H, wallMat, X0, H / 2, (s[0] + s[1]) / 2, 0, -P));
+        plane(DW, H - DH, wallMat, X0, DH + (H - DH) / 2, 0, 0, -P);
+        // épaisseur du mur + feuillure : aucune fente de lumière quand la porte est fermée
+        const MID = -W / 2 - 0.05;
+        [-1, 1].forEach(s => box(0.1, DH, 0.04, trimMat, MID, DH / 2, s * (DW / 2 + 0.02)));
+        box(0.1, 0.04, DW + 0.08, trimMat, MID, DH + 0.02, 0);
+        [-1, 1].forEach(s => box(0.02, DH, 0.05, trimMat, -W / 2 + 0.02, DH / 2, s * (DW / 2 - 0.01)));
+        box(0.02, 0.05, DW, trimMat, -W / 2 + 0.02, DH - 0.01, 0);
+        box(0.12, 0.012, DW, trimMat, MID + 0.02, 0.006, 0);
+        box(0.02, 0.03, DW, trimMat, -W / 2 + 0.02, 0.015, 0);
+        // la porte du fond (fermée)
+        box(0.05, DH, DW, woodMat, X1 + 0.035, DH / 2, 0);
+        [0.55, 1.5].forEach(y => box(0.012, 0.7, DW - 0.3, trimMat, X1 + 0.064, y, 0));
+        [-1, 1].forEach(s => box(0.07, DH + 0.09, 0.09, trimMat, X1 + 0.035, (DH + 0.09) / 2, s * (DW / 2 + 0.045)));
+        box(0.07, 0.09, DW, trimMat, X1 + 0.035, DH + 0.045, 0);
+        solid(new THREE.SphereGeometry(0.04, 12, 10), brassMat, X1 + 0.1, 1.02, DW / 2 - 0.12);
+
+        // ── Les inscriptions rouges, les coulures, les mains, les yeux, les pas
+        const doorHole = u => [[u - 0.62, H - DH - 0.12, u + 0.62, H]];
+        addSurface(D, H, 1536, 512, 11, { holes: doorHole(Z1), compose: function(S) {   // mur du fond
+            const p = S.ppm;
+            putText(S, 'I love you Zephyr', 0.34, { x: Z1 * p, y: 0.42 * p, ang: -0.015, col: '#d3101f', drips: true });
+            hand(S, (Z1 - 1) * p, 1.7 * p, 0.5 * p, -0.2, '#b3001b');
+            hand(S, (Z1 + 1) * p, 1.5 * p, 0.5 * p, 0.25, '#cf0f22', true);
+            eye(S, 1.0 * p, 1.0 * p, 0.4 * p, '#b3001b');
+            eye(S, 4.0 * p, 1.6 * p, 0.45 * p, '#cf0f22');
+            heart(S, 2.5 * p, 1.7 * p, 1.0 * p, '#d4152a');
+            fillTexts(S, 46, 0.1, 0.36); streaks(S, 14); scribbles(S, 7); splats(S, 28, 0.05);
+        } }, X1 + 0.006, H / 2, CZ, 0, P);
+        [[37, Z0 + 0.006, 0], [41, Z1 - 0.006, Math.PI]].forEach(function(w, n) {       // les deux longs murs
+            addSurface(L, H, 2048, 512, w[0], { compose: function(S) {
+                const p = S.ppm;
+                if (n) putText(S, 'Zephyr', 0.8, { x: 4.0 * p, y: 1.2 * p, ang: -0.06, col: '#cf0f22', drips: true });
+                else heart(S, 7.5 * p, 1.25 * p, 1.4 * p, '#d4152a');
+                lines(S, 'I love you Zephyr', (n ? 9.2 : 2.0) * p, 0.55 * p, 7, 0.17, '#e8202f');
+                hand(S, (n ? 6.8 : 10.4) * p, 1.6 * p, 0.55 * p, 0.1, '#b3001b');
+                eye(S, (n ? 1.2 : 4.6) * p, 2.1 * p, 0.42 * p, '#b3001b');
+                tally(S, (n ? 10.2 : 0.6) * p, 2.2 * p, 0.3 * p, 5, '#8f0012');
+                fillTexts(S, 66, 0.12, 0.44); streaks(S, 22); scribbles(S, 11); splats(S, 44, 0.05);
+            } }, CX, H / 2, w[1], 0, w[2]);
+        });
+        addSurface(D, H, 1536, 512, 23, { holes: doorHole(-Z0), compose: function(S) {  // autour de la porte d'entrée
+            const p = S.ppm;
+            putText(S, 'I love you', 0.3, { x: -Z0 * p, y: 0.4 * p, ang: 0.02, col: '#d3101f', drips: true });
+            heart(S, 0.9 * p, 1.6 * p, 0.8 * p, '#b3001b');
+            tally(S, 4.0 * p, 1.9 * p, 0.3 * p, 6, '#cf0f22');
+            eye(S, 7.6 * p, 1.2 * p, 0.45 * p, '#cf0f22');
+            fillTexts(S, 44, 0.1, 0.36); streaks(S, 14); splats(S, 26, 0.05);
+        } }, X0 - 0.006, H / 2, CZ, 0, -P);
+        addSurface(L, D, 2048, 1536, 53, { free: true, compose: function(S) {          // plafond
+            const p = S.ppm;
+            ringText(S, 'I love you Zephyr  ', 6.0 * p, 4.5 * p, 2.0, 2.0, 0.24, '#cf0f22', 1);
+            heart(S, 6.0 * p, 4.5 * p, 1.4 * p, '#d4152a');
+            ringText(S, 'I love you Zephyr  ', 2.4 * p, 4.5 * p, 0.12, 1.4, 0.13, '#e8202f', 5);     // la spirale en boule de floor6
+            ringText(S, 'I love you Zephyr  ', 9.6 * p, 4.5 * p, 0.12, 1.4, 0.13, '#e8202f', 5);
+            fillTexts(S, 80, 0.14, 0.46); scribbles(S, 16); splats(S, 70, 0.05);
+        } }, CX, H - 0.006, CZ, P, 0);
+        addSurface(L, D, 2048, 1536, 67, { free: true, compose: function(S) {          // sol : des pas vers la porte du fond
+            const p = S.ppm;
+            footprints(S, 11.7 * p, -Z0 * p, 0.5 * p, -Z0 * p, 0.55 * p, '#8f0012', 0.08);
+            fillTexts(S, 66, 0.14, 0.46); scribbles(S, 14); splats(S, 90, 0.06);
+        } }, CX, 0.006, CZ, 0 - P, 0);
+        // rouge vif, comme dans floor6 : ça doit choquer
+        surfMats.forEach(m => { m.opacity = 1; });
+
+        // dos de la porte vu depuis le noir : sinon il est éclairé par la lampe de l'autre chambre et il « brille »
+        const flat = hex => new THREE.ShaderMaterial({
+            uniforms: { c: { value: new THREE.Color(hex) } },
+            vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+            fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }'
+        });
+        const back = new THREE.Group();
+        back.visible = false;
+        const panel = (w, h, mat, x, y, z) => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+            m.rotation.y = -P; m.position.set(x, y, z); back.add(m);
+        };
+        panel(DW, DH, flat(0x080503), -0.027, DH / 2, DW / 2);
+        [0.55, 1.5].forEach(y => panel(DW - 0.3, 0.7, flat(0x040201), -0.028, y, DW / 2));
+        panel(0.06, 0.06, flat(0x1c1207), -0.029, 1.02, DW - 0.12);
+        o.door.add(back);
+
+        // ── Luna : debout devant la porte du fond dès le début, les yeux brillants ; elle parle quand on entre
+        const PAROLES = [
+            'Why are you trying so hard to get away from me??',
+            "Oh, I see… Can't wait to see our new home, can you?",
+            "I've been giving your little legs some thought. As tempting as it might be to keep you from running off again, I realized we'd be missing out on so much… our walks together, dancing, all those lovely little things.",
+            'And then I thought… perhaps, with a little time and enough moments together, you might just forget about wanting to leave.',
+            "Wouldn't that be lovely?"
+        ];
+        const LUNA_X = X1 + 0.45;                        // juste devant la porte de sortie
+        const YEUX_LUNA = { haut: 0.085, avant: 0.115, ecart: 0.032 };   // à ajuster si les yeux tombent à côté
+        const holder = new THREE.Group();
+        group.parent.add(holder);                        // hors de « group » : pas de copie dans le miroir
+        const luna = createLuna(holder);
+        function halo(taille) {
+            const c = document.createElement('canvas'); c.width = c.height = 64;
+            const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gr.addColorStop(0, 'rgba(255,235,225,1)'); gr.addColorStop(0.18, 'rgba(255,30,30,1)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+            x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+            s.scale.set(taille, taille, 1); s.renderOrder = 20; s.visible = false;
+            group.parent.add(s);
+            return s;
+        }
+        const yeux = [-1, 1].map(side => ({ side: side, s: halo(0.055) }));
+        const camPos = new THREE.Vector3(), teteP = new THREE.Vector3(), devant = new THREE.Vector3();
+        let tete = null, sombre = false, aParle = false, attente = 0;
+        // la musique de la chambre rouge (en boucle tant qu'on y est)
+        const FICHIER = 'world-looser-girl/finally-mine/audio/' + encodeURIComponent('Jazmin Bean - Yandere (Almost Official Instrumental) REQUEST.mp3');
+        const CHEMINS = [
+            '/projet/Illusion/' + FICHIER,               // XAMPP : C:\\xampp\\htdocs\\projet\\Illusion
+            '/Illusion/' + FICHIER,                      // GitHub Pages
+            new URL('../../' + FICHIER, import.meta.url).href
+        ];
+        const musique = typeof Audio === 'undefined' ? null : new Audio();
+        if (musique) {
+            let essai = 0;
+            musique.loop = true; musique.volume = 0.6; musique.preload = 'auto';
+            musique.addEventListener('error', () => {    // mauvais chemin : on essaie le suivant
+                if (++essai < CHEMINS.length) musique.src = CHEMINS[essai];
+                else console.warn('[chambre rouge] musique introuvable', CHEMINS);
+            });
+            musique.src = CHEMINS[0];
+        }
+        // vrai tant qu'un écran plein (le loader) cache le jeu
+        function cache() {
+            if (typeof window === 'undefined' || !document.elementFromPoint) return false;
+            for (let e = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2); e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+                if (e.tagName === 'CANVAS' || e.querySelector('canvas')) continue;
+                const r = e.getBoundingClientRect();
+                if (r.width > window.innerWidth * 0.8 && r.height > window.innerHeight * 0.8) return true;
+            }
+            return false;
+        }
+        function updateMusique(dt) {
+            if (!musique) return;
+            attente -= dt;
+            if (!inDark || cache()) { if (!musique.paused) musique.pause(); return; }
+            if (musique.paused && attente <= 0) {        // si le navigateur refuse, on réessaie une seconde plus tard
+                attente = 1;
+                const p = musique.play();
+                if (p && p.catch) p.catch(() => {});
+            }
+        }
+        function updateLuna(dt, camera) {
+            updateMusique(dt);
+            if (!luna.ready || !camera) return;
+            camera.getWorldPosition(camPos);
+            luna.pose(LUNA_X, 0, camPos, 'idle', 1);
+            luna.update(dt);
+            if (!tete) holder.traverse(o => {
+                if (o.isBone && !tete && /head$/i.test(o.name)) tete = o;
+                if (o.isMesh && !sombre) o.material.color.multiplyScalar(0.3);   // son corps reste dans l'ombre
+            });
+            sombre = true;
+            if (tete) {
+                tete.getWorldPosition(teteP);
+                devant.set(camPos.x - teteP.x, 0, camPos.z - teteP.z).normalize();
+                yeux.forEach(e => {
+                    e.s.visible = true;
+                    e.s.position.set(
+                        teteP.x + devant.x * YEUX_LUNA.avant + devant.z * e.side * YEUX_LUNA.ecart,
+                        teteP.y + YEUX_LUNA.haut,
+                        teteP.z + devant.z * YEUX_LUNA.avant - devant.x * e.side * YEUX_LUNA.ecart);
+                });
+            }
+            if (inDark && !aParle && !cache()) {
+                aParle = true;
+                if (document.pointerLockElement) document.exitPointerLock();
+                lunaDialog(PAROLES);
+            }
+        }
+
+        let clock = 0, inDark = false;
+        return {
+            group: group,
+            update: function(dt, angle, camera) {
+                updateLuna(dt, camera);
+                uAngle.value = angle;
+                if (angle > 0.01 || inDark) clock += dt;       // les coulures avancent dès qu'on ouvre
+                dripMats.forEach(m => { m.uniforms.uTime.value = clock; m.uniforms.uOpacity.value = 1; });
+            },
+            // limites de marche ; renvoie true si le joueur est côté chambre sombre
+            collide: function(p, angle) {
+                const open = angle > 1.2, edge = -W / 2 + 0.3, far = X0 - 0.3;
+                if (p.x < edge && p.x > far) {                 // dans l'encadrement
+                    if (open && Math.abs(p.z) < 0.45) p.z = Math.max(-0.22, Math.min(0.22, p.z));
+                    else p.x = inDark ? far : edge;
+                }
+                inDark = p.x < -W / 2;
+                back.visible = inDark;
+                if (p.x <= far) {
+                    p.x = Math.max(X1 + 0.35, p.x);
+                    p.z = Math.max(Z0 + 0.3, Math.min(Z1 - 0.3, p.z));
+                    if (Math.abs(p.z) < 0.6) p.x = Math.max(LUNA_X + 0.8, p.x);   // on ne la traverse pas
+                }
+                return inDark;
+            }
+        };
+}
+
 export function buildRoom(scene) {
   const room = new THREE.Group();
   const wall = wallpaper(3, 2);
@@ -530,7 +1294,6 @@ export function buildRoom(scene) {
   plane(part, H, wallpaper(1.2, 2), -W / 2, H / 2, -(DW + part) / 2, 0, Math.PI / 2);
   plane(part, H, wallpaper(1.2, 2), -W / 2, H / 2, (DW + part) / 2, 0, Math.PI / 2);
   plane(DW, H - DH, wallpaper(0.6, 0.5), -W / 2, DH + (H - DH) / 2, 0, 0, Math.PI / 2);
-  plane(DW, DH, new THREE.MeshBasicMaterial({ color: 0x050302 }), -W / 2 - 0.05, DH / 2, 0, 0, Math.PI / 2);
   [-1, 1].forEach(s => box(room, 0.06, DH, 0.09, wood, -W / 2 + 0.03, DH / 2, s * (DW / 2 + 0.045)));
   box(room, 0.06, 0.09, DW + 0.18, wood, -W / 2 + 0.03, DH + 0.045, 0);
   // la porte : pivote sur sa charnière, vers l'intérieur
@@ -595,6 +1358,9 @@ export function buildRoom(scene) {
   const reflection = room.clone();
   mirror.add(reflection);
   const reflectedDoor = reflection.getObjectByName('door');
+  // la chambre sombre derrière la porte (et son reflet, visible dans le miroir par la porte ouverte)
+  const dark = buildDarkRoom(scene, { W: W, H: H, DW: DW, DH: DH, door: door });
+  mirror.add(dark.group.clone());
   const avatar = makeAvatar(); mirror.add(avatar);
   const animate = loadEtoile(avatar, scene);
   // la scène du début prend la main sur l'avatar avec « locked »
@@ -614,15 +1380,31 @@ export function buildRoom(scene) {
     padlock.visible = false;
     reflectedDoor.getObjectByName('padlock').visible = false;
     setDoor(true);
-    if (window.EscapeSave) window.EscapeSave.set('escape-day1-done', true);
-    setTimeout(endOfDay, 1800);
+    if (window.EscapeSave) {
+      window.EscapeSave.set('escape-day1-done', true);
+      window.EscapeSave.set('escape-door-unlocked', true);
+    }
+  };
+  // le cadenas ouvert le reste, même après un rechargement
+  let restored = false;
+  const restoreLock = () => {
+    const save = window.EscapeSave;
+    if (restored || !save) return;
+    restored = true;
+    if (!save.get('escape-door-unlocked', false) && !save.get('escape-day1-done', false)) return;
+    unlocked = true;
+    padlock.visible = false;
+    reflectedDoor.getObjectByName('padlock').visible = false;
+    if (save.get('escape-door-open', false)) { target = 1.6; setAngle(target); }
   };
   const setDoor = (open, instant) => {
+    restoreLock();
     if (open && !unlocked) {                     // verrouillée : on montre le cadenas
       if (!instant && Date.now() - lastTap < 1000) setTimeout(() => showPadlock(unlock), 0);
       return;
     }
     target = open ? 1.6 : 0; if (instant) setAngle(target);
+    else if (window.EscapeSave) window.EscapeSave.set('escape-door-open', !!open);
   };
 
   // la table de Home (boîte à musique, cadres, livre) : construite dès qu'on connaît la caméra
@@ -660,6 +1442,7 @@ export function buildRoom(scene) {
     reach.t = 0;
     lastTap = Date.now();
     // clic sur la porte (à moins de 3 m) : le cadenas s'ouvre en grand
+    restoreLock();
     if (!unlocked && !window._doorAnimating) {
       const ray = new THREE.Raycaster();
       ray.setFromCamera({ x: reach.x, y: reach.y }, view.camera);
@@ -700,6 +1483,8 @@ export function buildRoom(scene) {
       updateHand(dt);
       tickClock();
       if (angle !== target) setAngle(angle + Math.sign(target - angle) * Math.min(Math.abs(target - angle), dt * 2.2));
+      dark.update(dt, angle, view && view.camera);
+      restoreLock();
     },
     // l'ordinateur apparaît aussi dans le miroir (sans dupliquer ses lumières)
     reflect: obj => {
@@ -711,7 +1496,8 @@ export function buildRoom(scene) {
     lamp: lamp,
     animate: (dt, moving) => { if (!body.locked) animate(dt, moving); },
     collide: p => {
-      p.x = Math.max(-W / 2 + 0.3, Math.min(W / 2 - 0.3, p.x));
+      if (dark.collide(p, angle)) return;
+      p.x = Math.max(angle > 1.2 && Math.abs(p.z) < 0.45 ? -Infinity : -W / 2 + 0.3, Math.min(W / 2 - 0.3, p.x));
       p.z = Math.max(-D / 2 + 0.4, Math.min(Math.abs(p.x) < 1.2 ? D / 2 - 0.65 : D / 2 - 0.3, p.z));
     },
     moveAvatar: (x, z, yaw) => { if (body.locked) return; avatar.position.set(x, 0, z); avatar.rotation.y = yaw; }
