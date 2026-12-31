@@ -2901,7 +2901,7 @@ const EvelynTherapy = (function () {
 .btt-btn:disabled{opacity:.4;cursor:default}
 `;
     let paused = false, pausedAt = 0;
-    let riskSess = 0, riskStep = 0, riskRetried = false;               // riskSess = tours de vigilance restants ; riskStep = où en est le suivi de sécurité
+    let riskSess = 0, riskStep = 0, riskRetried = false, deniedNow = false;               // riskSess = tours de vigilance restants ; riskStep = où en est le suivi de sécurité
     let sessTu = false, modelTurns = 0, challenges = 0, candorAsked = false;
     let moves = [], sessAgenda = '', shortRun = 0, nudges = 0, nudgeTimer = null, sessionCounted = false;
     let accepted = false, acceptedAt = 0, isOpenNow = false, closing = false, locked = false, seated = false;
@@ -3407,7 +3407,7 @@ const EvelynTherapy = (function () {
     function therapyPhase(m) {                                           // où en est le suivi : elle adapte sa façon de travailler à la durée
         const c = m.clin, s = m.sessions, tr = moodTrend(c);
         const pd0 = prevDay(m), gap = pd0 ? Math.round((Date.parse(today()) - Date.parse(pd0)) / 86400000) : 0;
-        if (c.risk.at && Date.now() - c.risk.at < 14 * 86400000) return 'SAFETY FIRST. They spoke of wanting to die or to stop living recently: check how they are on that, plainly and warmly, before anything else, and keep the pace very gentle.';
+        if (c.risk.at && !c.risk.closed && Date.now() - c.risk.at < 14 * 86400000) return 'SAFETY FIRST. They spoke of wanting to die or to stop living recently: check how they are on that, plainly and warmly, before anything else, and keep the pace very gentle.';
         if (gap > 21) return 'RECONNECTION. You have not seen them for ' + gap + ' days. Welcome them without reproach or guilt, ask what happened in their life and how they are, and do not assume the old goals still stand: check them with them.';
         if (s <= 2) return 'ENGAGEMENT (session ' + s + '). Build trust and safety, understand what brings them and what they hope for, explain how you work. No deep or heavy work yet.';
         if (!c.goals.length && s > 4) return 'GOAL-SETTING (take the lead). They have no goal on file yet, and you cannot keep assessing forever. In the first third of this session YOU propose two or three draft goals in your own words, taken from what they have really told you (one short list in one message), and ask them to pick, reword or reject. Then work on the one they choose, with a tool.';
@@ -3598,6 +3598,7 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
             HARD >= 5 ? '' : (el_ < 4 || wantsTool(hint) ? TOOLBOX : TOOLBOX_SHORT),
             agendaLine(),
             addrNote(),
+            'STYLE: never ask for a 0-to-10 rating. Never start by repeating or observing what they said ("Il me semble", "Je constate", "Je comprends que", "Vous dites", "I notice"). Start with your answer, your own opinion or a concrete proposal.',
             'SAFETY: if they speak of wanting to die, of hurting themselves or someone else, take it very seriously: stay calm and present, ask directly whether they are safe, and encourage them to contact local emergency services or a crisis line and someone they trust. Never give methods. Statements like "I just want to stop suffering", "I want it to end", "I want to disappear", "I want to stop" or "kill me" are ambiguous: BEFORE any technique, exercise or story, ask ONE direct, calm question: "Are you thinking about ending your life?" and listen to the answer. Stay with them until the moment is calmer, do not rush to end the session, and never promise to keep a danger secret.',
             seen ? 'What you see: ' + seen : '',
             'YOUR MEMORY (shared by everything you do: your everyday notes and your therapist notes). Only keep and tell what is really written; never invent a memory.',
@@ -3825,7 +3826,7 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
                     if (r3 && r3.say && r3.say.trim() && flaws(r3.say, userMsg, r3.move).length <= bad.length) r = r3;
                 }
             }
-            if (r && /^(soft|high)$/.test(r.risk || '') && riskSess <= 0 && !riskRetried) {      // filet côté modèle : le code n'avait rien vu (faute de frappe, tournure indirecte), le modèle si
+            if (r && /^(soft|high)$/.test(r.risk || '') && riskSess <= 0 && !riskRetried && !deniedNow) {      // filet côté modèle : le code n'avait rien vu (faute de frappe, tournure indirecte), le modèle si
                 riskRetried = true; riskSess = r.risk === 'high' ? 6 : 4; riskStep = 0; noteRisk(r.risk);
                 const r4 = await ask(riskInstr(r.risk) + ' ' + instruction);
                 if (r4 && r4.say && r4.say.trim()) { r = r4; if (!/^(soft|high)$/.test(r.risk || '')) r.risk = 'soft'; }
@@ -3873,7 +3874,8 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
     const RISK_HIGH = /(me tuer|me suicid|suicid|en finir (avec|maintenant)|mettre fin (a|à) (mes jours|ma vie)|veux mourir|voudrais mourir|envie de mourir|veux crever|plus envie de vivre|mieux sans moi|me pendre|me jeter (du|de|par)|kill me|kill myself|killing myself|end my life|want to die|wanna die|better off dead|better off without me|don'?t want to live)/i;
     const RISK_SOFT = /(arr[eê]t\w* de souff\w+|que (c|ç)a s'?arr[eê]te|veux (juste )?arr[eê]ter|disparaitre|disparaître|me faire du mal|plus (la )?force|j'en peux plus|je n'en peux plus|stop suffering|want it to end|want to disappear|hurt myself|self.?harm|can'?t go on)/i;
     const RISK_SOFT2 = /(tout arreter|arreter tout|plus rien n'?a de sens|a quoi bon|marre de (tout|vivre)|ne veux plus (vivre|etre la|souffrir)|kil+ my ?self|wan+a die|end it all|no reason to (live|go on)|disappear for good)/;
-    const RUPTURE = /(tu (me )?r[ée]p[èe]tes|vous (me )?r[ée]p[ée]tez|tu comprends (rien|pas)|vous comprenez (rien|pas)|tu insistes|vous insistez|tu parles trop|vous parlez trop|c'?est (nul|n'importe quoi)|j'ai (jamais|pas) dit|ce n'est pas ce que|(tu|vous) (n'?(as|avez)|as|avez) pas (fait |pr[eê]t[eé]e? )?attention|(tu|vous) (ne )?m'?[ée]coutez? pas|you (keep )?repeat|you don'?t (get|understand)|stop (pushing|insisting)|that'?s not what i|not listening|(didn'?t|did not) (listen|pay attention))/i;
+    const DENY = /(pas (du tout )?(envie|vnie|l'intention) de (me |m ?a?i?f?e )?(faire )?(du )?mal|je (ne )?vais pas me faire (de |du )?mal|pas (du tout )?suicidaire|i'?m not (going to|gonna) (hurt|kill) myself|not suicidal)/i;
+    const RUPTURE = /(reformu|rephras|tu (me )?r[ée]p[èe]tes|vous (me )?r[ée]p[ée]tez|tu comprends (rien|pas)|vous comprenez (rien|pas)|tu insistes|vous insistez|tu parles trop|vous parlez trop|c'?est (nul|n'importe quoi)|j'ai (jamais|pas) dit|ce n'est pas ce que|(tu|vous) (n'?(as|avez)|as|avez) pas (fait |pr[eê]t[eé]e? )?attention|(tu|vous) (ne )?m'?[ée]coutez? pas|you (keep )?repeat|you don'?t (get|understand)|stop (pushing|insisting)|that'?s not what i|not listening|(didn'?t|did not) (listen|pay attention))/i;
     const ALREADY = /(c'?est (la )?m[eê]me (chose|technique|exercice)|m[eê]me (technique|exercice)|d[eé]j[aà] (fait|essay[eé]|[ée]crit|dit)|j'ai d[eé]j[aà]|seule technique|that'?s the same|same (thing|technique|exercise)|already (did|tried|wrote|written|done|said)|only technique)/i;
     const PUSHBACK = /(tu te trompes|vous vous trompez|c'?est faux|t'?as tort|tu as tort|vous avez tort|non c'?est pas vrai|pas d'accord|you'?re wrong|you are wrong|that'?s not true|i disagree)/i;
     const ASK_LEAD = /(c'?est (toi|vous) (la |le )?th[eé]rapeute|(vous [eê]tes|tu es) (la |le )?th[eé]rapeute|you(?:'re| are) the therapist|[aà] (ton|votre) avis|(tu|vous) (en )?(penses|pensez) quoi|what do you think|your (opinion|view)|(que|qu'est[- ]ce que) (me )?(conseilles|conseillez|proposes|proposez)|qu'?est[- ]ce que (je )?(dois|devrais) faire|what should i do|(une|d') ?autres? (technique|id[eé]e|solution|chose)|any other (technique|idea|suggestion)|et maintenant|what now|dis[- ]moi quoi faire|tell me what to do)/i;
@@ -3902,7 +3904,7 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
         const fr = sessLang === 'fr', extra = (typeof window !== 'undefined' && window.BT_CRISIS_LINE) ? ' ' + String(window.BT_CRISIS_LINE) : '';
         return (fr ? '[ Si tu es en danger maintenant : appelle les urgences de ton pays ou va vers une personne de confiance. Evelyn est un personnage de jeu : elle ne remplace pas quelqu\'un de réel.' : '[ If you are in danger right now: call your country\'s emergency number or go to someone you trust. Evelyn is a game character: she cannot replace a real person.') + extra + ' ]';
     }
-    function noteRisk(k) { writeDoc(function (d) { const r = mem(d).clin.risk; r.level = k; r.at = Date.now(); r.day = today(); }); }      // garde le plan de sécurité déjà écrit
+    function noteRisk(k) { writeDoc(function (d) { const r = mem(d).clin.risk; r.level = k; r.at = Date.now(); r.day = today(); r.closed = false; }); }      // garde le plan de sécurité déjà écrit
     function noteRupture() { writeDoc(function (d) { const c = mem(d).clin; c.ruptures.push({ at: today() }); c.ruptures = c.ruptures.slice(-20); }); }
     function logRating(t) {                                              // elle vient de demander une note de 0 à 10 : on la range (humeur à l'arrivée, ou utilité de la séance)
         const q = lastModelText(); if (!q || !/(\b[01]\b\s*(?:a|à|to|-|et)\s*10|\/ ?10|sur 10|out of 10|z[ée]ro .{0,10}dix|[ée]chelle|scale)/i.test(q)) return;
@@ -3924,7 +3926,12 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
         trackLang(t); trackAddr(t);
         nudges = 0; riskRetried = false;
         const silent = /^[\s.\u2026\u00b7\-\u2013\u2014]+$/.test(t), nt = normTxt(t);
-        const rk = silent ? '' : riskIn(t);
+        const rk = silent ? '' : riskIn(t.replace(new RegExp(DENY.source, 'gi'), ' '));
+        // Un « non » clair ferme une alerte légère (jamais une alerte forte, ni un message qui contient autre chose d'inquiétant).
+        const rc = mem(readDoc()).clin.risk, nn = normTxt(t);
+        deniedNow = !silent && !rk && rc.level === 'soft' && !rc.closed && (riskSess > 0 || Date.now() - rc.at < 14 * 86400000)
+            && (DENY.test(nn) || (riskStep <= 1 && /^(non|no|pas du tout|non pas du tout|non non)[ .!]*$/.test(nn)));
+        if (deniedNow) { riskSess = 0; writeDoc(function (d) { mem(d).clin.risk.closed = true; }); }
         const rupOnly = !silent && (RUPTURE.test(t) || RUPTURE.test(nt)), already = !silent && (ALREADY.test(t) || ALREADY.test(nt)), rup = rupOnly || already;
         const wantsLead = !silent && (ASK_LEAD.test(t) || ASK_LEAD.test(nt));
         const pushed = !silent && (PUSHBACK.test(t) || PUSHBACK.test(nt));
@@ -3933,8 +3940,10 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
         shortRun = (!silent && t.split(/\s+/).length <= 3) ? shortRun + 1 : 0;
         if (!silent) logRating(t);
         if (rk) { riskSess = Math.max(riskSess, rk === 'high' ? 6 : 4); noteRisk(rk); }
+        if (rup) writeDoc(function (d) { const c = mem(d).clin; c.lessons.push('They complained: "' + t.slice(0, 120) + '". Do not do that again.'); c.lessons = c.lessons.slice(-14); });      // apprend de ses erreurs, sans appel IA en plus
         if (rup) { noteRupture(); noteErr([already && !rupOnly ? 'repeat-exercise' : 'rupture']); }
         const pre = (rk ? riskInstr(rk) + ' ' : '')
+            + (deniedNow ? 'They clearly answered that they do not want to hurt themselves. Accept it in one short sentence, do NOT mention any professional or helpline, and go back to what they were talking about. ' : '')
             + (rupOnly ? 'RUPTURE: they are telling you that something is wrong between you (you repeat, insist, do not listen, did not pay attention to what hurts). Do not defend yourself and do not apologise at length: in one sentence name exactly what you did that did not work, go back to what they were really saying (if it was their pain, go back to their pain, in their words, without reinterpreting it), change how you speak right now, and check lightly whether that is better. ' : '')
             + (already && !rupOnly ? 'THEY SAY YOU PROPOSED SOMETHING THEY ALREADY DID, OR THAT IT IS THE SAME THING AGAIN: you repeated yourself. In one sentence name exactly that, say concretely what they did or wrote and what it showed, then move on with something DIFFERENT (another tool from your toolbox, or a deeper step). Never re-propose it, not even reworded. ' : '')
             + (riskSess > 0 && !rk ? riskFollow(riskStep) + ' ' : '')
@@ -3967,10 +3976,8 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
     }
     function openingCare() {                                             // sécurité d'abord si une parole sombre est récente ; sinon : le 0-10 SEULEMENT si elle n'a aucun chiffre récent, sinon elle propose elle-même une direction
         const c = mem(readDoc()).clin;
-        if (c.risk.at && Date.now() - c.risk.at < 14 * 86400000) return ' IMPORTANT: recently they spoke of wanting to die or to stop living (see your notes). After the greeting, in the same reply, ask plainly and warmly how they are with that today and whether they feel safe. Nothing else before that.';
-        const o = lastOpenMood(c), days = o ? Math.round((Date.parse(today()) - Date.parse(o.at)) / 86400000) : 999;
-        if (days >= 6) return ' After the greeting, ask ONE short question: on a scale from 0 to 10, how do they feel as they arrive today? (You have no recent number from them.) Then let them start where they like.';
-        return ' Do NOT ask for a 0-to-10 number this time (you have a recent one). After the greeting, TAKE THE LEAD in the same reply: say in one or two sentences what you suggest for today, taken from your notes (the step they were to try, your plan, or something left unfinished), and say you are open to something more pressing on their mind. At most one question, and it is that one. Write your plan in "agenda".';
+        if (c.risk.at && !c.risk.closed && Date.now() - c.risk.at < 14 * 86400000) return ' IMPORTANT: recently they spoke of wanting to die or to stop living (see your notes). After the greeting, in the same reply, ask plainly and warmly how they are with that today and whether they feel safe. Nothing else before that.';
+        return ' Do NOT ask for a 0-to-10 number. After the greeting, TAKE THE LEAD in the same reply: say in one or two sentences what you suggest for today, taken from your notes (the step they were to try, your plan, or something left unfinished), and say you are open to something more pressing on their mind. At most one question, and it is that one. Write your plan in "agenda".';
     }
     function open() {
         if (isOpenNow && paused) {
@@ -3991,7 +3998,7 @@ thought record in 3 steps; small behavioural experiment with a prediction; value
         sessionCounted = resumed && hist.some(function (m) { return m.role === 'user'; });      // le compteur ne monte qu'au premier mot du joueur (voir send)
         modelTurns = 0; challenges = 0; candorAsked = false;
         moves = []; sessAgenda = ''; riskStep = 0; riskRetried = false; shortRun = 0; nudges = 0; sessTu = false; clearNudge();
-        { const rk0 = mem(readDoc()).clin.risk; if (rk0 && rk0.day === today()) riskSess = 4; }      // une parole sombre aujourd'hui : même séance reprise = la vigilance reste
+        { const rk0 = mem(readDoc()).clin.risk; if (rk0 && rk0.day === today() && !rk0.closed) riskSess = 4; }      // une parole sombre aujourd'hui : même séance reprise = la vigilance reste
         root.classList.add('on');
         document.addEventListener('keydown', trapKeys, true);
         el.name.textContent = NAME; el.hint.textContent = ''; el.in.placeholder = 'Say something...'; el.in.value = '';
